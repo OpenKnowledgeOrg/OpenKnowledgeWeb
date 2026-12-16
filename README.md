@@ -1,9 +1,10 @@
 # OpenKnowledge Web
 
 Use the Node.js version in `.node-version` and run `npm ci --ignore-scripts`.
-`npm run dev` proxies `/api` to `http://127.0.0.1:8100`. Dev login requires a direct
-connection. Serve the production build from the backend’s `web/` directory and open
-`ok-app` on its numeric loopback address with proxy headers disabled.
+`npm run dev` previews the UI only. The backend rejects development sessions
+through the Vite proxy. For sign-in and search, serve the production build from
+the backend’s `web/` directory. Start `ok-app` with `OK_APP_MODE=dev` and proxy
+headers disabled, then open http://127.0.0.1:8110/ directly.
 
 Each build type-checks the app and replaces `dist/`.
 
