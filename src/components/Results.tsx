@@ -1,7 +1,7 @@
 import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { paperDetails, SearchError } from "../api/client";
-import type { Paper, PaperDetail } from "../api/types";
+import type { Paper, PaperDetail, SearchMeta } from "../api/types";
 import { EMPTY_STATE, MAX_RESULT_WINDOW, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { PaperInspector, ResultCard } from "./ResultCard";
@@ -15,7 +15,7 @@ interface Props {
   notify: (message: string) => void;
 }
 
-const interpretations: Record<string, string> = {
+const interpretations: Record<SearchMeta["interpretation"], string> = {
   paper: "a paper title",
   topic: "a topic",
   DOI: "a DOI",
@@ -316,7 +316,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
           className="ok-panel rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
         >
           <button
-            className="float-right ml-2 text-mut"
+            className="float-right sticky top-0 z-10 -ml-5 text-mut"
             onClick={() => dialog.current?.close()}
             aria-label="Close inspector"
           >

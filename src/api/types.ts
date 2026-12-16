@@ -36,8 +36,7 @@ export interface PaperDetail extends Paper {
 
 export interface SearchMeta {
   flow: Flow;
-  /** How the backend read the query: "paper", "topic", "DOI", "ArXiv", "PubMed", … */
-  interpretation: string;
+  interpretation: Flow | "DOI" | "ArXiv" | "PubMed" | "PubMedCentral" | "MAG" | "ACL" | "DBLP" | "corpusid";
   total: number;
   total_relation: "eq" | "gte";
   limit: number;
@@ -49,5 +48,5 @@ export interface SearchMeta {
 export interface SearchResponse {
   data: Paper[];
   meta: SearchMeta;
-  links: Record<string, unknown>;
+  links: Record<string, string>;
 }
