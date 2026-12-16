@@ -12,6 +12,16 @@ Each build type-checks the app and replaces `dist/`.
 Run `npm run preview` to inspect the last build. For Pages, pass
 `-- --base=/OpenKnowledgeWeb/` and open that path.
 
-Once the organization permits GitHub Pages, select **GitHub Actions** as the
-Pages source. Run **Actions → Checks → Run workflow** on `main` to publish.
-Pushes and pull requests only run checks.
+## GitHub Pages
+
+Use **Actions → Checks → Run workflow** on `main`. Pushes and PRs only run checks.
+Leave both fields blank to publish [main](https://openknowledgeorg.github.io/OpenKnowledgeWeb/)
+and remove any preview. To also publish one PR at `/OpenKnowledgeWeb/pr/<number>/`,
+enter its number and full 40-character lowercase head SHA. Start a new dispatch
+for each deployment. The last preview stays public until replaced or removed.
+
+Only open, non-draft PRs from this repository into `main` qualify. A reviewer
+with write access must approve the exact head. Both paths share the Pages
+origin, so review the code before publishing. The PR runs in a sandboxed
+frame without API, storage or service worker access. Changes to the HTML
+shell, favicon or asset layout require updating the preview checks first.
