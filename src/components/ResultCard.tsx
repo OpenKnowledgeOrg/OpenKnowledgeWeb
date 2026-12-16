@@ -48,7 +48,7 @@ export function ResultCard({
     >
       <div className="space-y-3 min-w-0 flex-1 [overflow-wrap:anywhere]">
         <h3 className="type-paper-title text-ink">
-          <button className="text-left" aria-pressed={selected}>
+          <button className="line-clamp-6 text-left" aria-pressed={selected}>
             {paper.title || "Untitled paper"}
           </button>
         </h3>
@@ -112,7 +112,7 @@ export function IdentifierRow({
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
-      notify(`Copied ${label}: ${value}`);
+      notify(`Copied ${label}`);
     } catch {
       notify(`Could not copy ${label}`);
     }
@@ -153,7 +153,7 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
   const { doi, arxiv, pmid } = paper.ids;
   return (
     <div className="space-y-3 [overflow-wrap:anywhere] motion-safe:animate-[reveal_180ms_ease-out]">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 max-xl:sticky max-xl:top-0 max-xl:pr-7 max-xl:bg-[var(--bg-card)] max-xl:shadow-[0_-1.25rem_var(--bg-card)]">
         <span className="type-h6 text-mut">PAPER INSPECTOR</span>
         <span
           className="font-mono-metric text-xs font-semibold px-2 py-0.5 rounded-full"
