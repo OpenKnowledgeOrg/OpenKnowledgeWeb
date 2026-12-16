@@ -316,6 +316,9 @@ html {
   animation: reveal 220ms ease-out;
 }
 
+/* Reserve the sticky header and the focus outline with its offset. */
+html:has(#home-header, #workspace-header) { scroll-padding-top: calc(4rem + 4px); }
+
 :focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
@@ -333,6 +336,7 @@ html {
   #home-header { display: flex; justify-content: space-between; }
 }
 @media (max-width: 480px) {
+  html:has(#workspace-header) { scroll-padding-top: calc(6.5rem + 4px); }
   #workspace-header {
     position: sticky;
     height: 6.5rem;
