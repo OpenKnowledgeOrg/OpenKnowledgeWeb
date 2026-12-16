@@ -1,0 +1,348 @@
+import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { paperDetails, SearchError } from "../api/client";
+import type { Paper, PaperDetail } from "../api/types";
+import { EMPTY_STATE, MAX_RESULT_WINDOW, type SearchState } from "../search/params";
+import type { SearchResult } from "../search/useSearch";
+import { PaperInspector, ResultCard } from "./ResultCard";
+
+interface Props {
+  state: SearchState;
+  result: SearchResult;
+  onRetry: () => void;
+  onSearch: (next: SearchState) => void;
+  onNavigate: (view: "graph" | "clusters" | "library", paperId?: string) => void;
+  notify: (message: string) => void;
+}
+
+const interpretations: Record<string, string> = {
+  paper: "a paper title",
+  topic: "a topic",
+  DOI: "a DOI",
+  ArXiv: "an arXiv ID",
+  PubMed: "a PubMed ID",
+  PubMedCentral: "a PubMed Central ID",
+  MAG: "a Microsoft Academic Graph ID",
+  ACL: "an ACL Anthology ID",
+  DBLP: "a DBLP key",
+  corpusid: "a Semantic Scholar corpus ID",
+};
+
+const primary = "px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#757baf]";
+const pager = "px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink disabled:opacity-50";
+
+function Skeleton({ inspector = false }: { inspector?: boolean }) {
+  return (
+    <div className="space-y-3 motion-safe:animate-pulse" aria-hidden="true">
+      <div className="ok-recessed rounded-lg h-5 w-4/5" />
+      <div className="ok-recessed rounded-lg h-4 w-3/5" />
+      <div className="ok-recessed rounded-lg h-4 w-2/5" />
+      {inspector && <div className="ok-recessed rounded-lg h-48" />}
+    </div>
+  );
+}
+
+function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify" | "onNavigate" | "onRetry"> & {
+  paper: Paper;
+  snapshot: string | null;
+}) {
+  const [result, setResult] = useState<PaperDetail | SearchError>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+    paperDetails(paper, snapshot, signal).then(
+      (detail) => { if (!controller.signal.aborted) setResult(detail); },
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult(error instanceof SearchError ? error : new SearchError("unexpected", "Could not load paper details."));
+      },
+    );
+    return () => controller.abort();
+  }, [paper, snapshot, attempt]);
+
+  if (!result) return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Loading paper details…</span>
+      <Skeleton inspector />
+    </div>
+  );
+  if (result instanceof SearchError) return (
+    <div role="alert" className="space-y-3 text-xs text-sec">
+      <div className="type-h6 text-mut">PAPER INSPECTOR</div>
+      <p>{result.message}</p>
+      {result.kind === "stale" ? (
+        <button className={primary} onClick={onRetry}>Refresh results</button>
+      ) : (
+        <button className={primary} onClick={() => { setResult(undefined); setAttempt(n => n + 1); }}>Try again</button>
+      )}
+    </div>
+  );
+  return <PaperInspector paper={result} {...actions} />;
+}
+
+const desktop = window.matchMedia("(min-width: 1280px)");
+
+export function Results({ state, result, onRetry, onSearch, onNavigate, notify }: Props) {
+  const [selected, setSelected] = useState<string>();
+  const [collapsed, setCollapsed] = useState(false);
+  const [message, setMessage] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [modalPaper, setModalPaper] = useState<Paper>();
+  const [wide, setWide] = useState(desktop.matches);
+  useEffect(() => {
+    function resize() {
+      if (desktop.matches) dialog.current?.close();
+      setWide(desktop.matches);
+    }
+    desktop.addEventListener("change", resize);
+    return () => desktop.removeEventListener("change", resize);
+  }, []);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const loading = result.status === "loading";
+  const response = result.status === "success" ? result.response : null;
+  const meta = response?.meta;
+  const papers = response?.data ?? [];
+  const active = papers.find((paper) => paper.id === selected) ?? papers[0];
+  const count = meta && `${meta.total.toLocaleString()}${meta.total_relation === "gte" ? "+" : ""} matching`;
+  const actions = { onNavigate, notify };
+
+  function select(paper: Paper) {
+    setSelected(paper.id);
+    if (!wide) {
+      setModalPaper(paper);
+      dialog.current?.showModal();
+    }
+  }
+
+  function page(offset: number) {
+    onSearch({ ...state, offset });
+    heading.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <section id="view-list" className="flex-1 flex gap-4 min-h-0" aria-labelledby="results-heading" aria-busy={loading}>
+      <div className="flex-1 min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 ref={heading} id="results-heading" tabIndex={-1} className="type-h2 text-ink">
+              Ranked Literature
+            </h2>
+            <span
+              id="list-count-pill"
+              role="status"
+              className="font-mono-metric text-xs font-semibold px-2.5 py-1 rounded-full ok-recessed text-sec"
+            >
+              {loading ? "Searching…" : (count ?? "—")}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <select
+              id="list-sort-select"
+              aria-label="Sort results"
+              value={state.sort}
+              onChange={(event) => {
+                const sort = event.target.value;
+                if (sort === "relevance" || sort === "year_desc" || sort === "citations_desc") {
+                  onSearch({ ...state, sort, offset: 0 });
+                }
+              }}
+              className="px-3 max-[350px]:px-1.5 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink min-w-0"
+              disabled={!state.q}
+            >
+              <option value="relevance">Sort: Relevance Score</option>
+              <option value="year_desc">Sort: Newest Year</option>
+              <option value="citations_desc">Sort: Most Cited</option>
+              <option value="semanticSim" disabled>
+                Sort: Semantic Similarity
+              </option>
+            </select>
+            <button
+              onClick={() => notify("Saving searches is unavailable. You can bookmark this page.")}
+              className="px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5 text-[#757baf]" />
+              <span>Save Search</span>
+            </button>
+          </div>
+        </div>
+
+        {result.status === "idle" && (
+          <div className="ok-card rounded-2xl p-10 text-center space-y-3">
+            <h3 className="type-h4 text-ink">Find papers</h3>
+            <p className="text-xs text-sec hidden md:block">
+              Enter a title, identifier or topic in the search box above.
+            </p>
+            <a className="text-xs text-sec underline md:hidden" href={import.meta.env.BASE_URL}>
+              Start a search on Home
+            </a>
+          </div>
+        )}
+        {result.status === "error" && (
+          <div role="alert" className="ok-card rounded-2xl p-10 text-center space-y-3">
+            <h3 className="type-h4 text-ink">
+              {result.error.kind === "access"
+                ? "Access required"
+                : result.error.kind === "invalid"
+                  ? "Check your search"
+                  : "Search unavailable"}
+            </h3>
+            <p className="text-xs text-sec">{result.error.message}</p>
+            {result.error.kind !== "invalid" && result.error.kind !== "preview" && (
+              <button className={primary} onClick={onRetry}>
+                Try again
+              </button>
+            )}
+          </div>
+        )}
+        {response && papers.length === 0 && (
+          <div id="list-empty-state" className="ok-card rounded-2xl p-10 text-center space-y-3">
+            <SearchX className="w-8 h-8 mx-auto text-mut" />
+            <h3 className="type-h4 text-ink">
+              {state.offset ? "No papers on this page" : "No papers match your active filters"}
+            </h3>
+            <p className="text-xs text-sec">Try changing your search or expanding the publication year range.</p>
+            <button
+              className={primary}
+              onClick={() => (state.offset ? page(0) : onSearch({ ...EMPTY_STATE, q: state.q, flow: state.flow }))}
+            >
+              {state.offset ? "Go to the first page" : "Reset Filters"}
+            </button>
+          </div>
+        )}
+
+        <div id="list-cards-container" className="space-y-3.5">
+          {loading &&
+            Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="ok-card rounded-2xl" style={{ paddingBlock: 30 }}>
+                <Skeleton />
+              </div>
+            ))}
+          {papers.map((paper) => (
+            <ResultCard
+              key={paper.id}
+              paper={paper}
+              selected={paper === active}
+              onSelect={() => select(paper)}
+              {...actions}
+            />
+          ))}
+        </div>
+
+        {meta && (
+          <div className="text-xs text-sec space-y-3 [overflow-wrap:anywhere]">
+            <p>
+              Read as {interpretations[meta.interpretation] ?? meta.interpretation}
+              {meta.snapshot && (
+                <>
+                  {" "}
+                  · Search index <span className="font-mono-metric">{meta.snapshot}</span>
+                </>
+              )}
+            </p>
+            {(meta.offset > 0 || meta.next_offset !== null) && (
+              <nav className="flex justify-between items-center gap-2" aria-label="Result pages">
+                <button
+                  className={pager}
+                  disabled={!meta.offset}
+                  onClick={() => page(Math.max(0, meta.offset - meta.limit))}
+                >
+                  ← Previous
+                </button>
+                <span className="font-mono-metric">Page {Math.floor(meta.offset / meta.limit) + 1}</span>
+                <button
+                  className={pager}
+                  disabled={meta.next_offset === null}
+                  onClick={() => meta.next_offset !== null && page(meta.next_offset)}
+                >
+                  Next →
+                </button>
+              </nav>
+            )}
+            {meta.offset + meta.limit >= MAX_RESULT_WINDOW &&
+              (meta.total_relation === "gte" || meta.total > MAX_RESULT_WINDOW) && (
+                <p>Narrow your search to see results beyond the first {MAX_RESULT_WINDOW.toLocaleString()}.</p>
+              )}
+          </div>
+        )}
+      </div>
+      <div className="hidden xl:block shrink-0 relative z-30">
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          title="Toggle Paper Inspector"
+          aria-expanded={!collapsed}
+          aria-controls="right-inspector-aside"
+          className="edge-handle flex items-center justify-center w-6 h-12 rounded-l-xl sticky top-[50vh] -translate-y-1/2 -mr-1"
+        >
+          <span
+            id="right-edge-chevron"
+            className={`inline-flex transition-transform duration-200 ${collapsed ? "rotate-180" : ""}`}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </span>
+        </button>
+      </div>
+      <aside
+        id="right-inspector-aside"
+        aria-label="Paper Inspector"
+        inert={collapsed}
+        className={`hidden xl:block shrink-0 motion-safe:transition-[width,margin,opacity] duration-200 ${collapsed ? "w-0 -ml-4 opacity-0 overflow-hidden" : "w-[360px]"}`}
+      >
+        <div
+          id="paper-inspector-card"
+          key={active?.id}
+          className="ok-panel rounded-2xl p-5 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto w-[360px]"
+        >
+          {loading ? (
+            <Skeleton inspector />
+          ) : active ? (
+            wide && !collapsed && (
+              <Inspector paper={active} snapshot={meta?.snapshot ?? null} onRetry={onRetry} {...actions} />
+            )
+          ) : (
+            <div className="text-xs text-mut text-center py-8">
+              Select a paper to inspect its abstract and citation graph actions.
+            </div>
+          )}
+        </div>
+      </aside>
+      {active && (
+        <dialog
+          ref={dialog}
+          aria-label="Paper Inspector"
+          onClose={() => { setMessage(""); setModalPaper(undefined); }}
+          className="ok-panel rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
+        >
+          <button
+            className="float-right ml-2 text-mut"
+            onClick={() => dialog.current?.close()}
+            aria-label="Close inspector"
+          >
+            <X size={20} />
+          </button>
+          {!wide && modalPaper === active && (
+            <Inspector
+              key={active.id}
+              paper={active}
+              snapshot={meta?.snapshot ?? null}
+              onRetry={onRetry}
+              notify={setMessage}
+              onNavigate={(view, paperId) => {
+                dialog.current?.close();
+                onNavigate(view, paperId);
+              }}
+            />
+          )}
+          <p
+            className="sticky bottom-0 ok-recessed text-xs text-sec rounded-lg p-2 empty:hidden [overflow-wrap:anywhere]"
+            role="status"
+          >
+            {message}
+          </p>
+        </dialog>
+      )}
+    </section>
+  );
+}

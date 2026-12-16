@@ -1,0 +1,146 @@
+import { FileUp, Moon, Search, Sun } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BrandMark, Home, type HomeView } from "./Home";
+import { Filters } from "./components/Filters";
+import { Results } from "./components/Results";
+import { Exploration } from "./components/Exploration";
+import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params";
+import { useSearch } from "./search/useSearch";
+import { useUrlState } from "./search/useUrlState";
+import { AccountButton, SessionProvider } from "./user/Session";
+import { Auth, Bibliography, Library } from "./user/Views";
+
+const tabs = { list: "List", clusters: "Communities", graph: "Graph", library: "Library" } as const;
+
+function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate }: {
+  view: keyof typeof tabs;
+  dark: boolean;
+  toggleTheme: () => void;
+  state: SearchState;
+  onSearch: (next: SearchState) => void;
+  onNavigate: (view: HomeView) => void;
+}) {
+  const Theme = dark ? Sun : Moon;
+  return (
+    <header id="workspace-header" className="ok-nav sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <button aria-label="Home" onClick={() => onNavigate("home")} className="flex items-center gap-2 shrink-0">
+          <BrandMark workspace />
+          <span className="font-display font-bold text-base text-ink hidden sm:inline">OpenKnowledge</span>
+        </button>
+        <span id="header-breadcrumb" className="hidden lg:inline text-xs font-medium text-mut truncate" />
+      </div>
+      <form role="search" className="flex-1 max-w-md hidden md:flex items-center gap-1.5 ok-recessed rounded-xl px-3 py-1.5"
+        onSubmit={event => {
+          event.preventDefault();
+          const q = String(new FormData(event.currentTarget).get("q")).trim();
+          if (q) onSearch({ ...state, q, offset: 0 });
+        }}>
+        <Search className="w-4 h-4 text-mut shrink-0" />
+        <input key={state.q} id="global-search-input" name="q" defaultValue={state.q} required maxLength={MAX_QUERY_LENGTH}
+          aria-label="Search papers" placeholder="Search papers, questions, or DOIs..."
+          className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-mut focus:outline-none" />
+        <button type="button" onClick={() => onNavigate("bib")} title="Import .bib file"
+          className="p-1 rounded-lg text-mut hover:text-ink transition-colors">
+          <FileUp className="w-3.5 h-3.5" />
+        </button>
+      </form>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <nav aria-label="Workspace" className="ok-recessed rounded-xl p-1 flex items-center gap-0.5">
+          {Object.entries(tabs).map(([id, label]) => (
+            <button key={id} id={`nav-${id}`} aria-current={view === id ? "page" : undefined}
+              onClick={() => onNavigate(id as keyof typeof tabs)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === id ? "text-white bg-[#757baf]" : "text-sec hover:text-ink"}`}>
+              {label}
+              {id === "library" && <span className="ml-1.5 font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10" title="Library count unavailable">–</span>}
+            </button>
+          ))}
+        </nav>
+        <button onClick={toggleTheme} title="Toggle light/dark mode" className="w-9 h-9 rounded-xl ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors">
+          <Theme className="w-4 h-4" />
+        </button>
+        <AccountButton className="px-3 py-2 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-opacity">
+          Sign In
+        </AccountButton>
+      </div>
+    </header>
+  );
+}
+
+export function App() {
+  const [state, navigate] = useUrlState();
+  const [panel, setPanel] = useState<Exclude<HomeView, "bib"> | null>(null);
+  const [auth, setAuth] = useState(false);
+  const [bib, setBib] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [paperId, setPaperId] = useState<string>();
+  const [message, setMessage] = useState("");
+  const timer = useRef<number>(undefined);
+  const { result, retry } = useSearch(state);
+  const view = panel ?? (state.q ? "list" : "home");
+  const canvas = view === "clusters" || view === "graph";
+
+  useEffect(() => {
+    const back = () => { setPanel(null); setAuth(false); setBib(false); };
+    window.addEventListener("popstate", back);
+    return () => { window.removeEventListener("popstate", back); window.clearTimeout(timer.current); };
+  }, []);
+  useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
+
+  function notify(text: string) {
+    window.clearTimeout(timer.current);
+    setMessage(text);
+    timer.current = window.setTimeout(() => setMessage(""), 2700);
+  }
+
+  function open(next: HomeView, id?: string) {
+    if (next === "bib") return setBib(true);
+    if (next === "home") navigate(EMPTY_STATE);
+    setPaperId(id);
+    setPanel(next);
+    window.scrollTo(0, 0);
+  }
+
+  function submit(next: SearchState) {
+    setPanel("list");
+    navigate(next);
+    window.scrollTo(0, 0);
+  }
+
+  const theme = { dark, toggleTheme: () => setDark(!dark) };
+  return (
+    <SessionProvider onUnavailable={() => setAuth(true)} notify={notify}>
+      {import.meta.env.MODE === "preview" && (
+        <aside className="ok-recessed px-4 py-2 text-center text-xs text-sec">
+          <strong>Static preview</strong> · Explore the interface. Live search and sign-in are unavailable.
+        </aside>
+      )}
+      {auth ? <Auth {...theme} onBack={() => setAuth(false)} /> :
+        view === "home" || view === "features" ? (
+          <Home {...theme} features={view === "features"} notify={notify} onNavigate={open}
+            onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
+        ) : (
+          <>
+            <WorkspaceHeader {...theme} view={view} state={state} onSearch={submit} onNavigate={open} />
+            {view === "library" ? <Library notify={notify} /> : (
+              <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
+                <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"} />
+                <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
+                  {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
+                    papers={result.status === "success" ? result.response.data : []}
+                    onNavigate={open} notify={notify} /> :
+                    <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} />}
+                </main>
+              </div>
+            )}
+          </>
+        )}
+      {bib && <Bibliography onClose={() => setBib(false)} />}
+      <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
+        {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#757baf] shrink-0" />{message}
+        </div>}
+      </div>
+    </SessionProvider>
+  );
+}

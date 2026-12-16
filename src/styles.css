@@ -1,0 +1,360 @@
+@import "tailwindcss" source("./");
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-standard-normal.woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   1. DESIGN SYSTEM TOKENS — LIGHT & DARK MODE (STRICT BORDERLESS CARDS)
+   ========================================================================== */
+@layer components {
+:root {
+  --bg-canvas: #f9f9f9;
+  --bg-card: #ffffff;
+  --bg-recessed: #f1f2f5;
+  --bg-recessed-soft: #f5f6f8;
+  --bg-hover: #f6f7fa;
+
+  --text-primary: #181b24;
+  --text-secondary: #525866;
+  --text-muted: #7b8190;
+
+  --accent-primary: #757baf;
+  --accent-primary-hover: #63699e;
+  --accent-primary-soft: rgba(117, 123, 175, 0.13);
+  --accent-primary-text: #565c91;
+
+  --accent-secondary: #aea96e;
+  --accent-secondary-soft: rgba(174, 169, 110, 0.16);
+  --accent-secondary-text: #6d6938;
+
+  --c1: #8ea99d;
+  --c2: #a17a9d;
+  --c3: #757baf;
+  --c4: #aea96e;
+  --c5: #d4b344;
+  --c6: #83834e;
+  --c7: #6e91b0;
+  --c8: #a35f70;
+
+  --shadow-nav: 0 2px 12px rgba(15, 23, 42, 0.045);
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-card-hover: 0 8px 24px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-float: 0 12px 32px rgba(15, 23, 42, 0.11), 0 2px 8px rgba(15, 23, 42, 0.05);
+
+  --divider-hairline: rgba(24, 27, 36, 0.07);
+  --highlight-mark: rgba(212, 179, 68, 0.28);
+  --graph-edge-bg: #b8becb;
+  --dot-grid: rgba(24, 27, 36, 0.085);
+}
+
+html.dark {
+  --bg-canvas: #111318;
+  --bg-card: #1a1d26;
+  --bg-recessed: #222633;
+  --bg-recessed-soft: #1e222e;
+  --bg-hover: #252a38;
+
+  --text-primary: #f1f3f7;
+  --text-secondary: #a2a9b8;
+  --text-muted: #767e90;
+
+  --accent-primary: #757baf;
+  --accent-primary-hover: #898fc4;
+  --accent-primary-soft: rgba(117, 123, 175, 0.23);
+  --accent-primary-text: #b4b9e8;
+
+  --accent-secondary: #aea96e;
+  --accent-secondary-soft: rgba(174, 169, 110, 0.21);
+  --accent-secondary-text: #dcd79d;
+
+  --shadow-nav: 0 4px 18px rgba(0, 0, 0, 0.36);
+  --shadow-card: 0 3px 14px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.18);
+  --shadow-card-hover: 0 10px 28px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.26);
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+
+  --divider-hairline: rgba(241, 243, 247, 0.075);
+  --highlight-mark: rgba(212, 179, 68, 0.24);
+  --graph-edge-bg: #535b6d;
+  --dot-grid: rgba(241, 243, 247, 0.065);
+}
+
+/* ==========================================================================
+   2. TYPOGRAPHY HIERARCHY
+   ========================================================================== */
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display { font-family: 'DM Sans', sans-serif; }
+.font-ui { font-family: 'Inter', sans-serif; }
+.font-mono-metric { font-family: 'JetBrains Mono', monospace; }
+
+.type-hero-display { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 40px; line-height: 1.15; letter-spacing: -0.025em; }
+.type-h1 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; }
+.type-h2 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 23px; line-height: 1.3; letter-spacing: -0.015em; }
+.type-h3 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 20px; line-height: 1.35; letter-spacing: -0.01em; }
+.type-h4, .type-paper-title { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 18px; line-height: 1.35; letter-spacing: -0.01em; }
+.type-h5 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 14px; line-height: 1.4; }
+.type-h6 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 11px; line-height: 1.4; letter-spacing: 0.05em; text-transform: uppercase; }
+.type-journal { font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 13px; line-height: 1.4; }
+.type-author { font-family: 'DM Sans', sans-serif; font-weight: 400; font-size: 13px; line-height: 1.4; }
+.type-abstract { font-family: 'Inter', sans-serif; font-weight: 400; font-size: 14px; line-height: 1.6; }
+.type-badge { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 11px; line-height: 1.3; }
+.type-node-label { font-family: 'Inter', sans-serif; font-weight: 500; font-size: 11px; line-height: 1.2; }
+.type-score { font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 15px; line-height: 1.2; }
+
+/* ==========================================================================
+   3. BORDERLESS CARD & ELEVATION UTILITIES
+   ========================================================================== */
+.ok-nav {
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-nav);
+  border: none !important;
+  outline: none !important;
+}
+
+.ok-card {
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  border: none !important;
+  outline: none !important;
+  padding: 1.125rem 1.25rem;
+  transition: box-shadow 0.2s ease, transform 0.18s ease, background-color 0.2s ease;
+}
+
+.ok-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.ok-card-selected {
+  box-shadow: var(--shadow-card-hover);
+  position: relative;
+}
+
+.ok-card-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--accent-primary);
+}
+
+.ok-panel {
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  border: none !important;
+}
+
+.ok-float {
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-float);
+  border: none !important;
+}
+
+.ok-recessed {
+  background-color: var(--bg-recessed);
+  border: none !important;
+}
+
+.ok-recessed-soft {
+  background-color: var(--bg-recessed-soft);
+  border: none !important;
+}
+
+.ok-divider {
+  border-color: var(--divider-hairline);
+}
+
+.text-ink { color: var(--text-primary); }
+.text-sec { color: var(--text-secondary); }
+.text-mut { color: var(--text-muted); }
+
+/* Docked Edge Collapse Handles */
+.edge-handle {
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-float);
+  color: var(--text-secondary);
+  border: none !important;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.edge-handle:hover {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+/* Range Sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-recessed);
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #757baf;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(123, 129, 144, 0.35); border-radius: 999px; }
+
+/* Graph & Constellation */
+.graph-dot-grid {
+  background-image: radial-gradient(var(--dot-grid) 1.1px, transparent 1.1px);
+  background-size: 22px 22px;
+}
+.graph-node-g {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  cursor: pointer;
+}
+.graph-edge-l {
+  transition: opacity 0.2s ease, stroke-width 0.2s ease;
+  cursor: pointer;
+}
+.mark-query {
+  background-color: var(--highlight-mark);
+  color: var(--text-primary);
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+
+/* Homepage Atmosphere & Composer */
+.home-hero-wash {
+  background:
+    radial-gradient(62% 54% at 50% 34%, rgba(117, 123, 175, 0.15) 0%, rgba(117, 123, 175, 0) 70%),
+    radial-gradient(46% 44% at 28% 58%, rgba(174, 169, 110, 0.13) 0%, rgba(174, 169, 110, 0) 72%),
+    radial-gradient(46% 44% at 74% 56%, rgba(142, 169, 157, 0.12) 0%, rgba(142, 169, 157, 0) 72%);
+}
+html.dark .home-hero-wash {
+  background:
+    radial-gradient(62% 54% at 50% 34%, rgba(117, 123, 175, 0.22) 0%, rgba(117, 123, 175, 0) 70%),
+    radial-gradient(46% 44% at 28% 58%, rgba(174, 169, 110, 0.14) 0%, rgba(174, 169, 110, 0) 72%),
+    radial-gradient(46% 44% at 74% 56%, rgba(142, 169, 157, 0.13) 0%, rgba(142, 169, 157, 0) 72%);
+}
+.home-frosted-nav {
+  background-color: rgba(249, 249, 249, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html.dark .home-frosted-nav {
+  background-color: rgba(17, 19, 24, 0.78);
+}
+.ok-composer {
+  background-color: var(--bg-card);
+  box-shadow: 0 14px 40px rgba(17, 19, 24, 0.07), 0 2px 10px rgba(17, 19, 24, 0.035);
+  border: none !important;
+  outline: none !important;
+  transition: box-shadow 0.22s ease, transform 0.2s ease;
+}
+html.dark .ok-composer {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.ok-composer:focus-within {
+  box-shadow: 0 18px 48px rgba(117, 123, 175, 0.16), 0 4px 14px rgba(17, 19, 24, 0.06);
+}
+html {
+  scroll-behavior: smooth;
+}
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+#root:has(#view-graph, #view-clusters) {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#view-home, #view-features, #view-auth, #view-library, #bib-modal, #workspace-shell,
+#home-composer-seed-panel, #graph-inspector, #view-list, #view-clusters, #view-graph, #toast-wrap > div {
+  animation: reveal 220ms ease-out;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 767px) {
+  #home-header { display: flex; justify-content: space-between; }
+}
+@media (max-width: 480px) {
+  #workspace-header {
+    position: sticky;
+    height: 6.5rem;
+    padding-bottom: 2.5rem;
+  }
+  #workspace-header nav {
+    position: absolute;
+    bottom: 0.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 350px) {
+  #home-header { padding-inline: 0.5rem; }
+  #home-header > div { gap: 0.25rem; }
+  #home-header button { white-space: nowrap; }
+}
+
+@media (max-width: 767px) {
+  #graph-inspector {
+    top: 9.5rem;
+    max-height: max(9rem, calc(100% - 24rem));
+    z-index: 25;
+  }
+}
