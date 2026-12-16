@@ -1,7 +1,7 @@
 import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { paperDetails, SearchError } from "../api/client";
-import type { Paper, PaperDetail } from "../api/types";
+import type { Paper, PaperDetail, SearchMeta } from "../api/types";
 import { EMPTY_STATE, MAX_RESULT_WINDOW, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { PaperInspector, ResultCard } from "./ResultCard";
@@ -15,7 +15,7 @@ interface Props {
   notify: (message: string) => void;
 }
 
-const interpretations: Record<string, string> = {
+const interpretations: Record<SearchMeta["interpretation"], string> = {
   paper: "a paper title",
   topic: "a topic",
   DOI: "a DOI",
