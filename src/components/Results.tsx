@@ -11,7 +11,7 @@ interface Props {
   result: SearchResult;
   onRetry: () => void;
   onSearch: (next: SearchState) => void;
-  onNavigate: (view: "graph" | "clusters" | "library", paperId?: string) => void;
+  onNavigate: (view: "home" | "graph" | "clusters" | "library", paperId?: string) => void;
   notify: (message: string) => void;
 }
 
@@ -175,9 +175,9 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
             <p className="text-xs text-sec hidden md:block">
               Enter a title, identifier or topic in the search box above.
             </p>
-            <a className="text-xs text-sec underline md:hidden" href={import.meta.env.BASE_URL}>
+            <button className="text-xs text-sec underline md:hidden" onClick={() => onNavigate("home")}>
               Start a search on Home
-            </a>
+            </button>
           </div>
         )}
         {result.status === "error" && (
