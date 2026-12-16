@@ -43,6 +43,8 @@ jobs:
   preview:
     needs: authorize
     if: inputs.pr != ''
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -56,12 +58,14 @@ jobs:
         run: |
           image=node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
           mkdir "$RUNNER_TEMP/source"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          # Keep project npm settings and source out of the networked install.
+          git archive HEAD package.json package-lock.json | tar -x -C "$RUNNER_TEMP/source"
           opts=(--rm --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)"
                 -e HOME=/tmp -v "$RUNNER_TEMP/source:/app" -w /app)
           marker=$(cat /proc/sys/kernel/random/uuid)
           echo "::stop-commands::$marker"
           docker run "${opts[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund
+          git archive HEAD -- . ':(exclude).npmrc' ':(exclude)node_modules' | tar -x -C "$RUNNER_TEMP/source"
           docker run "${opts[@]}" --network none "$image" npm run build:preview -- --base="/OpenKnowledgeWeb/pr/$PR/"
           tar -C "$RUNNER_TEMP/source" -cf "$RUNNER_TEMP/preview.tar" dist
           echo "::$marker::"
