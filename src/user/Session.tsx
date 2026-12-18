@@ -29,13 +29,21 @@ async function readSession(signal: AbortSignal): Promise<Session> {
   return session;
 }
 
-async function signOut(token: string) {
-  const response = await fetch("/api/v1/auth/logout", {
+function postLogout(token: string) {
+  return fetch("/api/v1/auth/logout", {
     ...request,
     method: "POST",
     headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
     body: "{}",
     signal: AbortSignal.timeout(10000),
+  });
+}
+
+async function signOut(token: string, hosted: boolean) {
+  // A lost response may still leave a hosted sign-out redirect for the same token.
+  const response = await postLogout(token).catch((error: unknown) => {
+    if (!hosted) throw error;
+    return postLogout(token);
   });
   if (!response.ok) throw new Error();
   const { redirect_url }: { redirect_url: unknown } = await response.json();
@@ -44,6 +52,25 @@ async function signOut(token: string) {
   const trusted = (url.protocol === "http:" || url.protocol === "https:") &&
     (url.origin === location.origin || url.origin === "https://api.workos.com");
   location.replace(trusted && !url.username && !url.password ? url.href : "/");
+}
+
+const UNCONFIRMED = "ok-sign-out-unconfirmed";
+
+function takeSignOutNotice(next: Session | null) {
+  try {
+    const mode = sessionStorage.getItem(UNCONFIRMED);
+    if (mode === null) return null;
+    sessionStorage.removeItem(UNCONFIRMED);
+    return unconfirmedNotice(mode === "workos", next);
+  } catch {
+    return null;
+  }
+}
+
+function unconfirmedNotice(hosted: boolean, next: Session | null) {
+  if (next?.authenticated) return "You’re signed in. Check the account before trying again.";
+  if (next && hosted) return "Signed out here. We couldn’t confirm sign-out with your provider.";
+  return next ? null : "Couldn't confirm sign-out. Reload to check.";
 }
 
 const Account = createContext<{
@@ -67,7 +94,10 @@ export function SessionProvider({ children, onUnavailable, notify }: {
       location.replace("/");
       return;
     }
-    if (!session?.authenticated && next?.mode === "dev" && next.authenticated) {
+    const notice = session === undefined ? takeSignOutNotice(next) : null;
+    if (notice) {
+      notify(notice);
+    } else if (!session?.authenticated && next?.mode === "dev" && next.authenticated) {
       notify("Signed in as the local development user.");
     }
     setSession(next);
@@ -105,10 +135,15 @@ export function SessionProvider({ children, onUnavailable, notify }: {
     if (session.csrf_token) {
       setSigningOut(true);
       try {
-        await signOut(session.csrf_token);
+        await signOut(session.csrf_token, session.mode === "workos");
       } catch {
-        setSigningOut(false);
-        notify("Couldn't confirm sign-out. Please try again.");
+        // Start a fresh document so no private state outlives a session that may have ended.
+        try {
+          sessionStorage.setItem(UNCONFIRMED, session.mode);
+        } catch {
+          // The page then reloads without the notice.
+        }
+        location.replace("/");
       }
     } else {
       location.assign(`/api/v1/auth/login?screen=${screen}`);
