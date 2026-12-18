@@ -82,12 +82,27 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
   return <PaperInspector paper={result} {...actions} />;
 }
 
+/** Messages live and die with one mobile inspector, so a reload or late copy cannot label the next paper. */
+function MobileInspector(props: Omit<Parameters<typeof Inspector>[0], "notify">) {
+  const [message, setMessage] = useState("");
+  return (
+    <>
+      <Inspector {...props} notify={setMessage} />
+      <p
+        className="sticky bottom-0 ok-recessed text-xs text-sec rounded-lg p-2 empty:hidden [overflow-wrap:anywhere]"
+        role="status"
+      >
+        {message}
+      </p>
+    </>
+  );
+}
+
 const desktop = window.matchMedia("(min-width: 1280px)");
 
 export function Results({ state, result, onRetry, onSearch, onNavigate, notify }: Props) {
   const [selected, setSelected] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
-  const [message, setMessage] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const [modalPaper, setModalPaper] = useState<Paper>();
   const [wide, setWide] = useState(desktop.matches);
@@ -312,7 +327,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
         <dialog
           ref={dialog}
           aria-label="Paper Inspector"
-          onClose={() => { setMessage(""); setModalPaper(undefined); }}
+          onClose={() => setModalPaper(undefined)}
           className="ok-panel rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
         >
           <button
@@ -323,24 +338,17 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
             <X size={20} />
           </button>
           {!wide && modalPaper === active && (
-            <Inspector
+            <MobileInspector
               key={active.id}
               paper={active}
               snapshot={meta?.snapshot ?? null}
               onRetry={onRetry}
-              notify={setMessage}
               onNavigate={(view, paperId) => {
                 dialog.current?.close();
                 onNavigate(view, paperId);
               }}
             />
           )}
-          <p
-            className="sticky bottom-0 ok-recessed text-xs text-sec rounded-lg p-2 empty:hidden [overflow-wrap:anywhere]"
-            role="status"
-          >
-            {message}
-          </p>
         </dialog>
       )}
     </section>
