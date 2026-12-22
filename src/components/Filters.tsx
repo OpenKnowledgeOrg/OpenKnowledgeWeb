@@ -3,6 +3,7 @@ import {
   ChevronDown, ChevronLeft, Database, FileText, FlaskConical, Map,
   MessageCircle, Package, Sigma, Wrench,
 } from "lucide-react";
+import { GRAPH_ENABLED } from "../features";
 import type { SearchState } from "../search/params";
 
 const archetypes = [
@@ -207,7 +208,7 @@ export function Filters({ state, onNavigate, notify, graph }: Props) {
               );
             })}
           </div>
-          <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
+          <div id="intent-filter-wrap" hidden={!GRAPH_ENABLED} className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
             <div className="flex items-center justify-between">
               <span className="type-h6 text-mut">CITATION INTENT</span>
               {!graph && <span id="intent-lock-pill" className="text-[10px] font-mono-metric px-1.5 py-0.5 rounded ok-recessed text-mut">Graph only</span>}

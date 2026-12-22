@@ -1,24 +1,22 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ComponentProps } from "react";
+import { sameOrigin } from ".";
 
 type Screen = "sign-in" | "sign-up";
 type Session = {
   mode: "disabled" | "dev" | "workos";
+  public_search: boolean;
   authenticated: boolean;
   csrf_token: string | null;
 };
 
-const request = {
-  credentials: "same-origin",
-  mode: "same-origin",
-  redirect: "error",
-  cache: "no-store",
-} satisfies RequestInit;
-
-async function readSession(signal: AbortSignal): Promise<Session> {
-  const response = await fetch("/api/v1/session", { ...request, signal });
+/** Null means refused. Throws if the session could not be read. */
+async function readSession(signal: AbortSignal): Promise<Session | null> {
+  const response = await fetch("/api/v1/session", { ...sameOrigin, signal });
+  if (response.status === 403) return null;
   if (!response.ok) throw new Error();
   const session: Session = await response.json();
   if (!["disabled", "dev", "workos"].includes(session.mode)) throw new Error();
+  if (typeof session.public_search !== "boolean") throw new Error();
   if (session.authenticated === true) {
     if (session.mode === "disabled" || typeof session.csrf_token !== "string" || !session.csrf_token) {
       throw new Error();
@@ -31,7 +29,7 @@ async function readSession(signal: AbortSignal): Promise<Session> {
 
 function postLogout(token: string) {
   return fetch("/api/v1/auth/logout", {
-    ...request,
+    ...sameOrigin,
     method: "POST",
     headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
     body: "{}",
@@ -76,6 +74,7 @@ function unconfirmedNotice(hosted: boolean, next: Session | null) {
 const Account = createContext<{
   dev: boolean;
   authenticated: boolean;
+  publicSearch: boolean | undefined;
   busy: boolean;
   activate: (screen: Screen) => void;
 } | null>(null);
@@ -88,7 +87,10 @@ export function SessionProvider({ children, onUnavailable, notify }: {
   const [session, setSession] = useState<Session | null>();
   const [signingOut, setSigningOut] = useState(false);
 
-  const update = useEffectEvent((next: Session | null) => {
+  // `next` is undefined if the check failed, which says nothing about a session read before.
+  const update = useEffectEvent((checked: Session | null | undefined, restored: boolean) => {
+    if (checked === undefined && session && !(restored && session.authenticated)) return;
+    const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
       location.replace("/");
@@ -106,24 +108,30 @@ export function SessionProvider({ children, onUnavailable, notify }: {
   useEffect(() => {
     if (import.meta.env.MODE === "preview" || signingOut) return;
     let controller: AbortController;
+    // A page from the back cache may predate a sign-out, so it needs a successful check.
+    let restored = false;
     async function refresh() {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      const next = await readSession(AbortSignal.any([signal, AbortSignal.timeout(10000)])).catch(() => null);
-      if (!signal.aborted) update(next);
+      const next = await readSession(AbortSignal.any([signal, AbortSignal.timeout(10000)])).catch(() => undefined);
+      if (signal.aborted) return;
+      update(next, restored);
+      if (next !== undefined) restored = false;
     }
-    function restored(event: PageTransitionEvent) {
-      if (event.persisted) void refresh();
+    function show(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      restored = true;
+      void refresh();
     }
     void refresh();
     window.addEventListener("focus", refresh);
-    window.addEventListener("pageshow", restored);
+    window.addEventListener("pageshow", show);
     window.addEventListener("session-denied", refresh);
     return () => {
       controller.abort();
       window.removeEventListener("focus", refresh);
-      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("pageshow", show);
       window.removeEventListener("session-denied", refresh);
     };
   }, [signingOut]);
@@ -153,10 +161,16 @@ export function SessionProvider({ children, onUnavailable, notify }: {
   const account = {
     dev: session?.mode === "dev",
     authenticated: session?.authenticated === true,
+    publicSearch: session === undefined ? undefined : session?.public_search === true,
     busy: import.meta.env.MODE !== "preview" && (session === undefined || signingOut),
     activate,
   };
   return <Account.Provider value={account}>{children}</Account.Provider>;
+}
+
+/** Whether search works without sign-in. Undefined until the first session check has ended. */
+export function usePublicSearch() {
+  return useContext(Account)!.publicSearch;
 }
 
 export function AccountButton({ screen = "sign-in", children, ...props }:

@@ -1,5 +1,6 @@
 import { ArrowRight, Bookmark, Copy, GitFork } from "lucide-react";
 import type { Paper, PaperDetail } from "../api/types";
+import { GRAPH_ENABLED } from "../features";
 
 interface PaperProps {
   paper: Paper;
@@ -8,6 +9,7 @@ interface PaperProps {
 }
 
 const accent = { background: "var(--accent-primary-soft)", color: "var(--accent-primary-text)" };
+export const abstractsHidden = "Abstracts are hidden for now.";
 const unavailable = "Relevance scores are unavailable for this search.";
 
 function citations(paper: Paper) {
@@ -25,11 +27,13 @@ function PaperActions({ paper, notify, onNavigate, expanded }: PaperProps & { ex
         <Bookmark className="w-3.5 h-3.5" />
         <span>{expanded ? "Save to Library" : "Save"}</span>
       </button>
-      <button className={button} onClick={() => onNavigate("graph", paper.id)}>
-        <GitFork className="w-3.5 h-3.5 text-[#757baf]" />
-        <span>{expanded ? "Open in Graph" : "In Graph"}</span>
-        <ArrowRight className="w-3 h-3 text-mut" />
-      </button>
+      {GRAPH_ENABLED && (
+        <button className={button} onClick={() => onNavigate("graph", paper.id)}>
+          <GitFork className="w-3.5 h-3.5 text-[#757baf]" />
+          <span>{expanded ? "Open in Graph" : "In Graph"}</span>
+          <ArrowRight className="w-3 h-3 text-mut" />
+        </button>
+      )}
     </>
   );
 }
@@ -180,7 +184,7 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
 
       <div className="pt-2 border-t ok-divider space-y-1.5">
         <div className="type-h6 text-mut">ORIGINAL AUTHOR ABSTRACT{paper.abstract_truncated && " · EXCERPT"}</div>
-        <p className="type-abstract text-sec">{paper.abstract || "Abstract unavailable · source unknown"}</p>
+        <p className="type-abstract text-sec">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable · source unknown")}</p>
         {paper.abstract && (
           <div className="text-xs text-mut">
             {paper.abstract_source === "openalex"

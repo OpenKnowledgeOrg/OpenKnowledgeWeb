@@ -20,6 +20,8 @@ import {
 
 import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
+import { GRAPH_ENABLED } from "./features";
+import { useShownError } from "./search/useShownError";
 import { AccountButton } from "./user/Session";
 
 export type HomeView = "home" | "features" | "library" | "clusters" | "graph" | "list" | "bib";
@@ -264,8 +266,9 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
             <button
               key={card.view}
               type="button"
+              disabled={!canOpen(card.view)}
               onClick={() => onNavigate(card.view)}
-              className="ok-card ok-card-interactive rounded-2xl p-4 text-left flex items-center justify-between gap-3 relative overflow-hidden"
+              className={`ok-card ${canOpen(card.view) ? "ok-card-interactive" : ""} rounded-2xl p-4 text-left flex items-center justify-between gap-3 relative overflow-hidden`}
             >
               <span className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: card.bar }} />
               <div className="flex items-center gap-3 min-w-0">
@@ -274,11 +277,12 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
                 </div>
                 <span className="type-h5 text-lg text-ink leading-snug">{card.title}</span>
               </div>
-              <ArrowRight className="w-4 h-4 text-mut shrink-0" aria-hidden="true" />
+              {canOpen(card.view) && <ArrowRight className="w-4 h-4 text-mut shrink-0" aria-hidden="true" />}
             </button>
           ))}
         </div>
       </section>
+      <p className="px-4 pb-6 text-center text-xs text-sec">Run by the OpenKnowledge Team</p>
     </main>
   );
 }
@@ -294,7 +298,8 @@ function SeedPicker({ query, selected, onSelect }: {
     return () => clearTimeout(timer);
   }, [query]);
   const { result } = useSearch(lookup);
-  const pending = query !== lookup.q || result.status === "loading";
+  const error = useShownError(result.status === "error" ? result.error : undefined);
+  const pending = query !== lookup.q || result.status === "loading" || (result.status === "error" && !error);
   const papers = result.status === "success" ? result.response.data.slice(0, 8) : [];
   return (
     <div id="home-composer-seed-panel" className="pt-2 border-t ok-divider space-y-2" aria-busy={pending}>
@@ -310,11 +315,13 @@ function SeedPicker({ query, selected, onSelect }: {
               <span className="line-clamp-2">{paper.title || "Untitled paper"} ({paper.year ?? "Year unknown"})</span>
             </label>
           ))}
-        </div> : <p role="status" className="text-xs text-sec">{result.status === "error" ? result.error.message :
+        </div> : <p role="status" className="text-xs text-sec">{error ? error.message :
           query ? "No matching papers." : "Enter a title or identifier to find a seed paper."}</p>}
     </div>
   );
 }
+
+const canOpen = (view: HomeView) => view !== "graph" || GRAPH_ENABLED;
 
 interface StripCard {
   view: HomeView;
@@ -497,6 +504,7 @@ function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
               </div>
               <button
                 type="button"
+                hidden={!canOpen(card.view)}
                 onClick={() => onNavigate(card.view)}
                 className="text-xs font-semibold inline-flex items-center gap-1.5 hover:underline"
                 style={{ color: card.actionColor }}

@@ -2,8 +2,9 @@ import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
-import { EMPTY_STATE, MAX_RESULT_WINDOW, type SearchState } from "../search/params";
+import { EMPTY_STATE, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
+import { useShownError } from "../search/useShownError";
 import { PaperInspector, ResultCard } from "./ResultCard";
 
 interface Props {
@@ -62,24 +63,25 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
     return () => controller.abort();
   }, [paper, snapshot, attempt]);
 
-  if (!result) return (
+  const error = useShownError(result instanceof SearchError ? result : undefined);
+  if (result && !(result instanceof SearchError)) return <PaperInspector paper={result} {...actions} />;
+  if (!error) return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading paper details…</span>
       <Skeleton inspector />
     </div>
   );
-  if (result instanceof SearchError) return (
+  return (
     <div role="alert" className="space-y-3 text-xs text-sec">
       <div className="type-h6 text-mut">PAPER INSPECTOR</div>
-      <p>{result.message}</p>
-      {result.kind === "stale" ? (
+      <p>{error.message}</p>
+      {error.kind === "stale" ? (
         <button className={primary} onClick={onRetry}>Refresh results</button>
       ) : (
         <button className={primary} onClick={() => { setResult(undefined); setAttempt(n => n + 1); }}>Try again</button>
       )}
     </div>
   );
-  return <PaperInspector paper={result} {...actions} />;
 }
 
 /** Messages live and die with one mobile inspector, so a reload or late copy cannot label the next paper. */
@@ -116,11 +118,16 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
   }, []);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  const loading = result.status === "loading";
+  const error = useShownError(result.status === "error" ? result.error : undefined);
+  const loading = result.status === "loading" || (result.status === "error" && !error);
   const response = result.status === "success" ? result.response : null;
   const meta = response?.meta;
   const papers = response?.data ?? [];
   const active = papers.find((paper) => paper.id === selected) ?? papers[0];
+  const end = meta ? meta.offset + papers.length : 0;
+  // The server ends paging early on a full page although more papers match.
+  const cut = meta?.next_offset === null && papers.length === meta.limit
+    && (meta.total_relation === "gte" || meta.total > end);
   const count = meta && `${meta.total.toLocaleString()}${meta.total_relation === "gte" ? "+" : ""} matching`;
   const actions = { onNavigate, notify };
 
@@ -134,6 +141,11 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
 
   function page(offset: number) {
     onSearch({ ...state, offset });
+    heading.current?.focus({ preventScroll: true });
+  }
+
+  function retry() {
+    onRetry();
     heading.current?.focus({ preventScroll: true });
   }
 
@@ -195,19 +207,24 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
             </button>
           </div>
         )}
-        {result.status === "error" && (
+        {error && (
           <div role="alert" className="ok-card rounded-2xl p-10 text-center space-y-3">
             <h3 className="type-h4 text-ink">
-              {result.error.kind === "access"
+              {error.kind === "access"
                 ? "Access required"
-                : result.error.kind === "invalid"
+                : error.kind === "invalid"
                   ? "Check your search"
                   : "Search unavailable"}
             </h3>
-            <p className="text-xs text-sec">{result.error.message}</p>
-            {result.error.kind !== "invalid" && result.error.kind !== "preview" && (
-              <button className={primary} onClick={onRetry}>
+            <p className="text-xs text-sec">{error.message}</p>
+            {error.kind !== "invalid" && error.kind !== "preview" && (
+              <button className={primary} onClick={retry}>
                 Try again
+              </button>
+            )}
+            {error.kind === "invalid" && state.offset > 0 && (
+              <button className={primary} onClick={() => page(0)}>
+                Go to the first page
               </button>
             )}
           </div>
@@ -276,10 +293,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
                 </button>
               </nav>
             )}
-            {meta.offset + meta.limit >= MAX_RESULT_WINDOW &&
-              (meta.total_relation === "gte" || meta.total > MAX_RESULT_WINDOW) && (
-                <p>Narrow your search to see results beyond the first {MAX_RESULT_WINDOW.toLocaleString()}.</p>
-              )}
+            {cut && <p>Narrow your search to see results beyond the first {end.toLocaleString()}.</p>}
           </div>
         )}
       </div>
@@ -318,7 +332,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
             )
           ) : (
             <div className="text-xs text-mut text-center py-8">
-              Select a paper to inspect its abstract and citation graph actions.
+              Select a paper to see its details.
             </div>
           )}
         </div>

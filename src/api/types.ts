@@ -2,6 +2,20 @@
 
 export type Flow = "paper" | "topic";
 
+/** The body of `POST /api/v1/papers`. Leave a field out instead of sending null. */
+export interface SearchRequest {
+  q: string;
+  flow: Flow;
+  limit: number;
+  offset: number;
+  sort?: "relevance" | "year_desc" | "citations_desc";
+  citation_min?: number;
+  citation_max?: number;
+  year_from?: number;
+  year_to?: number;
+  open_access?: boolean;
+}
+
 export interface PaperIds {
   doi: string | null;
   arxiv: string | null;
@@ -14,6 +28,8 @@ export interface Paper {
   abstract: string | null;
   abstract_source: "s2" | "openalex" | null;
   tldr: string | null;
+  /** The abstract and TLDR are withheld, whether or not this paper has them. */
+  text_hidden: boolean;
   reference_count: number | null;
   authors: (string | null)[] | null;
   author_count: number | null;

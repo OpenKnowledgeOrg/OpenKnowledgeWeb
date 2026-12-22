@@ -1,7 +1,8 @@
 import { Bookmark, ChevronDown, ChevronRight, GitFork, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import type { Paper } from "../api/types";
-import { IdentifierRow } from "./ResultCard";
+import { GRAPH_ENABLED } from "../features";
+import { abstractsHidden, IdentifierRow } from "./ResultCard";
 
 interface Props {
   graph: boolean;
@@ -67,10 +68,10 @@ function CommunityInspector({ notify, onNavigate }: Pick<Props, "notify" | "onNa
               <button className="text-[11px] font-semibold hover:underline text-[var(--accent-primary-text)]"
                 onClick={() => notify("No community is available to save.")}>Save All</button>
             </div>
-            <button className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${accent}`}
+            {GRAPH_ENABLED && <button className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${accent}`}
               onClick={() => onNavigate("graph")}>
               <GitFork className="w-4 h-4" /> Explore Community in Citation Graph
-            </button>
+            </button>}
           </div>
         </div>
       </aside>
@@ -92,7 +93,7 @@ function NodeInspector({ paper, close, notify }: { paper: Paper; close: () => vo
         <span className="text-mut">{paper.citation_count?.toLocaleString() ?? "—"} citations</span>
       </div>
       <IdentifierRow label="DOI" value={paper.ids.doi} url="https://doi.org/" notify={notify} />
-      <p className="text-xs text-sec leading-relaxed">{paper.abstract || "Abstract unavailable"}</p>
+      <p className="text-xs text-sec leading-relaxed">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable")}</p>
       <p className="text-xs text-mut">Semantic Scholar · {paper.release || "release not stated"}
         {paper.abstract_source === "openalex" && " · Abstract from OpenAlex"}</p>
       <button onClick={() => notify("Saving papers is unavailable.")}
