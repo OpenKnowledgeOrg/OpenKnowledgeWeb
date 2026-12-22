@@ -141,13 +141,13 @@ export function Filters({ state, onNavigate, notify, graph }: Props) {
             <button onClick={reset} className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-primary-text)" }}>Reset</button>
           </div>
           {ranking.map(([id, label, max, step, value, text]) => (
-            <div key={id} className="space-y-1.5" title="Ranking controls are unavailable in this search.">
+            <div key={id} className="space-y-1.5" title="Adjusting the ranking isn't available yet.">
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor={`filter-${id}`} className="font-medium text-ink">{label}</label>
                 <span id={`val-${id}`} className="font-mono-metric text-sec">{text}</span>
               </div>
               <input id={`filter-${id}`} type="range" min={0} max={max} step={step} value={value}
-                aria-disabled="true" className="w-full" onChange={() => notify("Ranking controls are unavailable in this search.")} />
+                aria-disabled="true" className="w-full" onChange={() => notify("Adjusting the ranking isn't available yet.")} />
             </div>
           ))}
           <Archetypes notify={notify} />

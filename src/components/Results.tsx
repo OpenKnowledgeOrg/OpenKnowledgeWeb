@@ -187,7 +187,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
               </option>
             </select>
             <button
-              onClick={() => notify("Saving searches is unavailable. You can bookmark this page.")}
+              onClick={() => notify("Saving searches isn't available yet. You can bookmark this page.")}
               className="px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0"
             >
               <BookmarkPlus className="w-3.5 h-3.5 text-[#757baf]" />

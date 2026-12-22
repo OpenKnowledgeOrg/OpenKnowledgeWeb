@@ -23,7 +23,7 @@ function PaperActions({ paper, notify, onNavigate, expanded }: PaperProps & { ex
   const button = `${layout} rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-all flex items-center`;
   return (
     <>
-      <button className={button} onClick={() => notify("Saving papers to your library is unavailable.")}>
+      <button className={button} onClick={() => notify("Saving papers isn't available yet.")}>
         <Bookmark className="w-3.5 h-3.5" />
         <span>{expanded ? "Save to Library" : "Save"}</span>
       </button>
