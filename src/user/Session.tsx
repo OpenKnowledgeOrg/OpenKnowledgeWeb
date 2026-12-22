@@ -74,7 +74,7 @@ function unconfirmedNotice(hosted: boolean, next: Session | null) {
 const Account = createContext<{
   dev: boolean;
   authenticated: boolean;
-  publicSearch: boolean | undefined;
+  signInRequired: boolean | undefined;
   busy: boolean;
   activate: (screen: Screen) => void;
 } | null>(null);
@@ -161,16 +161,16 @@ export function SessionProvider({ children, onUnavailable, notify }: {
   const account = {
     dev: session?.mode === "dev",
     authenticated: session?.authenticated === true,
-    publicSearch: session === undefined ? undefined : session?.public_search === true,
+    signInRequired: session === undefined ? undefined : session?.public_search === false,
     busy: import.meta.env.MODE !== "preview" && (session === undefined || signingOut),
     activate,
   };
   return <Account.Provider value={account}>{children}</Account.Provider>;
 }
 
-/** Whether search works without sign-in. Undefined until the first session check has ended. */
-export function usePublicSearch() {
-  return useContext(Account)!.publicSearch;
+/** Whether search is known to need a sign-in. Undefined until the first session check has ended. */
+export function useSignInRequired() {
+  return useContext(Account)!.signInRequired;
 }
 
 export function AccountButton({ screen = "sign-in", children, ...props }:
