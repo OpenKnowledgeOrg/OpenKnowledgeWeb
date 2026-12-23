@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { PRIVACY_URL } from "../features";
 
 interface TimelineStep {
   label: string;
@@ -553,13 +554,9 @@ export function SupportedByStrip() {
   );
 }
 
-type FooterTopic = "privacy" | "attribution";
+type FooterTopic = "attribution";
 
 const FOOTER_CONTENT: Record<FooterTopic, { title: string; body: string }> = {
-  privacy: {
-    title: "Privacy Policy",
-    body: "OpenKnowledge is designed for transparent, researcher-first literature discovery. Search queries and optional account sessions are used solely to serve your workspace and are never sold or shared for advertising.",
-  },
   attribution: {
     title: "Data Attribution",
     body: "Scholarly metadata, abstracts, citation graphs, and embeddings in OpenKnowledge are built on open academic datasets including Semantic Scholar (AI2) and OpenAlex. Individual paper records display source and release attribution.",
@@ -611,9 +608,9 @@ export function FeaturesFooter({ onNavigate }: { onNavigate: (view: "home" | "co
           <span className="text-ink">Open-source scholarly discovery, mapped by citation intent</span>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-6">
-          <button type="button" onClick={() => setTopic("privacy")} className="hover:text-ink hover:underline transition-colors">
-            Privacy Policy
-          </button>
+          <a href={PRIVACY_URL} className="hover:text-ink hover:underline transition-colors">
+            Privacy
+          </a>
           <button type="button" onClick={() => setTopic("attribution")} className="hover:text-ink hover:underline transition-colors">
             Data Attribution
           </button>

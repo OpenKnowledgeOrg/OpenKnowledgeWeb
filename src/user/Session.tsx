@@ -74,6 +74,7 @@ const Account = createContext<{
   dev: boolean;
   authenticated: boolean;
   signInRequired: boolean | undefined;
+  sessionReady: boolean;
   accountsAvailable: boolean;
   busy: boolean;
   activate: () => void;
@@ -159,12 +160,15 @@ export function SessionProvider({ children, notify }: {
     dev: session?.mode === "dev",
     authenticated: session?.authenticated === true,
     signInRequired: session === undefined ? undefined : session?.public_search === false,
+    sessionReady: import.meta.env.MODE === "preview" || session !== undefined,
     accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
     busy: signingOut,
     activate,
   };
   return <Account.Provider value={account}>{children}</Account.Provider>;
 }
+
+export const REQUEST_ACCOUNT_URL = "https://openknowledgehub.app/#early-access";
 
 /** Whether search is known to need a sign-in. Undefined until the first session check has ended. */
 export function useSignInRequired() {
@@ -178,8 +182,15 @@ export function useAccountsAvailable() {
 
 export function AccountButton({ children, ...props }:
   Pick<ComponentProps<"button">, "children" | "className" | "style">) {
-  const { accountsAvailable, authenticated, dev, busy, activate } = useContext(Account)!;
-  if (!accountsAvailable) return null;
+  const { sessionReady, accountsAvailable, authenticated, dev, busy, activate } = useContext(Account)!;
+  if (!sessionReady) return null;
+  if (!accountsAvailable) {
+    return (
+      <a href={REQUEST_ACCOUNT_URL} className={props.className} style={props.style}>
+        Request access
+      </a>
+    );
+  }
   const label = authenticated ? "Sign out" : dev ? "Dev login" : children;
   return (
     <button type="button" disabled={busy} onClick={activate}

@@ -35,7 +35,7 @@ import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
 import { GRAPH_ENABLED } from "./features";
 import { useShownError } from "./search/useShownError";
-import { AccountButton, useAccountsAvailable } from "./user/Session";
+import { AccountButton, REQUEST_ACCOUNT_URL } from "./user/Session";
 
 export type HomeView = "home" | "features" | "contact" | "library" | "clusters" | "graph" | "list" | "bib";
 export type SearchFlow = "paper" | "topic";
@@ -535,7 +535,6 @@ function HeroCtaActions({
   onNavigate: (view: HomeView) => void;
   className?: string;
 }) {
-  const accountsAvailable = useAccountsAvailable();
   return (
     <div className={`flex flex-col items-center gap-3.5 ${className}`}>
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -562,12 +561,17 @@ function HeroCtaActions({
           <span className="w-2 h-2 rounded-full bg-[#8ea99d] shrink-0" aria-hidden="true" />
           <span>Free — no sign-up required to search</span>
         </span>
-        {accountsAvailable && (
-          <>
-            <span aria-hidden="true" className="text-mut">·</span>
-            <span>Accounts are by invitation at the moment</span>
-          </>
-        )}
+        <span aria-hidden="true" className="text-mut">·</span>
+        <span>
+          <a
+            href={REQUEST_ACCOUNT_URL}
+            className="font-semibold hover:underline transition-colors"
+            style={{ color: "var(--accent-primary-text)" }}
+          >
+            Request an account
+          </a>{" "}
+          to save to library (by invitation)
+        </span>
       </p>
     </div>
   );

@@ -58,10 +58,10 @@ def assemble(site: Path, archive: Path, number: str) -> None:
     files = {}
     with tarfile.open(archive, "r:") as bundle:
         for item in bundle:
-            if item.isdir() and item.name in ("dist", "dist/assets"):
+            if item.isdir() and item.name in ("dist", "dist/assets", "dist/privacy"):
                 continue
             if not item.isfile() or not re.fullmatch(
-                r"dist/(index\.html|favicon\.svg|assets/(index-[\w-]{8}\.(js|css)|[\w-]+\.woff2))",
+                r"dist/((privacy/)?index\.html|favicon\.svg|assets/(index-[\w-]{8}\.(js|css)|[\w-]+\.woff2))",
                 item.name, re.ASCII,
             ):
                 raise SystemExit("Unexpected preview file or link.")
@@ -79,6 +79,7 @@ def assemble(site: Path, archive: Path, number: str) -> None:
         shell = re.sub(r"assets/index-[\w-]+\." + ext, entries[0], shell)
     if (
         files.pop("index.html", None) != shell.encode()
+        or files.pop("privacy/index.html", None) != shell.encode()
         or files.get("favicon.svg") != (site / "favicon.svg").read_bytes()
     ):
         raise SystemExit("Preview must use the main HTML shell and icon with the selected base path.")

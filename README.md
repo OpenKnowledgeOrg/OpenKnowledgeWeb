@@ -9,6 +9,9 @@ headers disabled, then open http://127.0.0.1:8110/ directly.
 A search lives in the URL fragment (`#q=…`) and reaches the API in a request body.
 Never put search text in a path or query string, because servers and proxies log those.
 
+The privacy page is its own document at `/privacy/`, a copy of `index.html`. Update its text
+whenever the processing of personal data changes. A PR preview does not include it.
+
 Each build type-checks the app and replaces `dist/`.
 
 - `npm run build` serves the production app at `/` with a same-origin API under `/api/v1`.
