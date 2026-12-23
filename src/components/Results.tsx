@@ -52,7 +52,8 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
 
   useEffect(() => {
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+    // The app answers within 44 s: 6 for the session, 19 waiting for its turn, 2 for a token and 17 for search.
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(50000)]);
     paperDetails(paper, snapshot, signal).then(
       (detail) => { if (!controller.signal.aborted) setResult(detail); },
       (error: unknown) => {
