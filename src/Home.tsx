@@ -2,11 +2,14 @@ import { useEffect, useState, type CSSProperties, type KeyboardEvent, type React
 import {
   ArrowRight,
   ArrowUp,
+  BookOpen,
   Bookmark,
   Check,
   Compass,
   FolderKanban,
   GitFork,
+  Globe,
+  Layers,
   ListFilter,
   Moon,
   Network,
@@ -15,18 +18,28 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Upload,
   type LucideIcon,
 } from "lucide-react";
 
+import { ContactMain } from "./components/ContactPage";
+import { FeaturePreview, type FeaturePreviewId } from "./components/FeaturePreviews";
+import {
+  FaqSection,
+  FeaturesFooter,
+  SupportedByStrip,
+  TrustBlock,
+  WorkflowStrip,
+} from "./components/FeaturesSections";
 import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
 import { AccountButton } from "./user/Session";
 
-export type HomeView = "home" | "features" | "library" | "clusters" | "graph" | "list" | "bib";
+export type HomeView = "home" | "features" | "contact" | "library" | "clusters" | "graph" | "list" | "bib";
 export type SearchFlow = "paper" | "topic";
 
 export interface HomeProps {
-  features: boolean;
+  page: "home" | "features" | "contact";
   dark: boolean;
   toggleTheme: () => void;
   onNavigate: (view: HomeView) => void;
@@ -52,17 +65,20 @@ const ACTIVE_PILL: CSSProperties = {
 };
 const BRAND: CSSProperties = { backgroundColor: "#757baf" };
 
-const NAV_ACTIVE = "px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors";
-const NAV_INACTIVE = "px-3.5 py-1.5 rounded-full text-xs font-medium text-sec hover:text-ink transition-colors";
+const NAV_ACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors";
+const NAV_INACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-medium text-sec hover:text-ink transition-colors";
 
-const MODE_INACTIVE = "px-3.5 py-1.5 rounded-full ok-recessed text-xs font-semibold text-sec hover:text-ink transition-colors";
+const MODE_ACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors";
+const MODE_INACTIVE = "px-3.5 py-1.5 rounded-full ok-recessed text-sm font-semibold text-sec hover:text-ink transition-colors";
 
-export function Home({ features, dark, toggleTheme, onNavigate, onSearch, notify }: HomeProps) {
+export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: HomeProps) {
   return (
     <>
-      <HomeHeader features={features} dark={dark} toggleTheme={toggleTheme} onNavigate={onNavigate} />
-      {features ? (
+      <HomeHeader page={page} dark={dark} toggleTheme={toggleTheme} onNavigate={onNavigate} />
+      {page === "features" ? (
         <FeaturesMain onNavigate={onNavigate} />
+      ) : page === "contact" ? (
+        <ContactMain onNavigate={onNavigate} notify={notify} />
       ) : (
         <HomeMain onNavigate={onNavigate} onSearch={onSearch} notify={notify} />
       )}
@@ -86,18 +102,20 @@ export function BrandMark({ workspace = false }: { workspace?: boolean }) {
 }
 
 function HomeHeader({
-  features,
+  page,
   dark,
   toggleTheme,
   onNavigate,
-}: Pick<HomeProps, "features" | "dark" | "toggleTheme" | "onNavigate">) {
+}: Pick<HomeProps, "page" | "dark" | "toggleTheme" | "onNavigate">) {
   const ThemeIcon = dark ? Sun : Moon;
+  const isHome = page === "home";
+  const isPlatform = page === "features";
   return (
     <header id="home-header" className="home-frosted-nav sticky top-0 z-40 px-4 sm:px-8 h-16 grid grid-cols-3 items-center">
       <div className="flex items-center">
         <button
           type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "auto" })}
+          onClick={() => (isHome ? window.scrollTo({ top: 0, behavior: "auto" }) : onNavigate("home"))}
           className="flex items-center gap-2.5 focus:outline-none"
         >
           <BrandMark />
@@ -109,20 +127,20 @@ function HomeHeader({
         <button
           type="button"
           onClick={() => onNavigate("home")}
-          className={features ? NAV_INACTIVE : NAV_ACTIVE}
-          style={features ? undefined : ACTIVE_PILL}
-          aria-current={features ? undefined : "page"}
+          className={isHome ? NAV_ACTIVE : NAV_INACTIVE}
+          style={isHome ? ACTIVE_PILL : undefined}
+          aria-current={isHome ? "page" : undefined}
         >
           Home
         </button>
         <button
           type="button"
           onClick={() => onNavigate("features")}
-          className={features ? NAV_ACTIVE : NAV_INACTIVE}
-          style={features ? ACTIVE_PILL : undefined}
-          aria-current={features ? "page" : undefined}
+          className={isPlatform ? NAV_ACTIVE : NAV_INACTIVE}
+          style={isPlatform ? ACTIVE_PILL : undefined}
+          aria-current={isPlatform ? "page" : undefined}
         >
-          Features
+          Platform
         </button>
       </nav>
 
@@ -195,7 +213,7 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
       <section className="flex-1 flex flex-col items-center justify-center text-center px-4 sm:px-8 pt-16 pb-12">
         <h1 className="type-hero-display text-ink max-w-2xl">Discover research beyond the paper</h1>
 
-        <p className="mt-3 text-sm text-sec max-w-xl">
+        <p className="mt-3 text-base text-sec max-w-2xl">
           Start from a research question, select seed papers, or upload a .bib bibliography.
         </p>
 
@@ -227,7 +245,7 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
                 type="button"
                 onClick={() => selectMode("question")}
                 aria-pressed={mode === "question"}
-                className={mode === "question" ? NAV_ACTIVE : MODE_INACTIVE}
+                className={mode === "question" ? MODE_ACTIVE : MODE_INACTIVE}
                 style={mode === "question" ? ACTIVE_PILL : undefined}
               >
                 Research Question
@@ -236,7 +254,7 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
                 type="button"
                 onClick={() => selectMode("seed")}
                 aria-pressed={mode === "seed"}
-                className={mode === "seed" ? NAV_ACTIVE : MODE_INACTIVE}
+                className={mode === "seed" ? MODE_ACTIVE : MODE_INACTIVE}
                 style={mode === "seed" ? ACTIVE_PILL : undefined}
               >
                 Seed Paper
@@ -256,26 +274,32 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
         </div>
       </section>
 
-      <section id="home-features" className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 pb-14 space-y-5">
-        <h2 className="type-h3 text-ink text-center">Everything you need for a complete literature review</h2>
+      <section id="home-features" className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 pb-14 space-y-8">
+        <div className="flex flex-col items-center gap-3.5 text-center">
+          <h2 className="type-h3 text-[22px] text-ink">Everything you need for a complete literature review</h2>
+          <button
+            type="button"
+            onClick={() => onNavigate("features")}
+            className="text-base font-semibold inline-flex items-center gap-1.5 hover:underline"
+            style={{ color: "var(--accent-primary-text)" }}
+          >
+            <span>View features</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {STRIP_CARDS.map((card) => (
-            <button
-              key={card.view}
-              type="button"
-              onClick={() => onNavigate(card.view)}
-              className="ok-card ok-card-interactive rounded-2xl p-4 text-left flex items-center justify-between gap-3 relative overflow-hidden"
+            <div
+              key={card.title}
+              className="ok-card rounded-2xl p-4 text-left flex items-center gap-3 relative overflow-hidden"
             >
               <span className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: card.bar }} />
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={card.chip}>
-                  <card.icon className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <span className="type-h5 text-lg text-ink leading-snug">{card.title}</span>
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={card.chip}>
+                <card.icon className="w-4 h-4" aria-hidden="true" />
               </div>
-              <ArrowRight className="w-4 h-4 text-mut shrink-0" aria-hidden="true" />
-            </button>
+              <span className="type-h5 text-lg text-ink leading-snug">{card.title}</span>
+            </div>
           ))}
         </div>
       </section>
@@ -317,7 +341,6 @@ function SeedPicker({ query, selected, onSelect }: {
 }
 
 interface StripCard {
-  view: HomeView;
   bar: string;
   chip: CSSProperties;
   icon: LucideIcon;
@@ -332,13 +355,14 @@ const STEEL_CHIP: CSSProperties = { background: "rgba(110,145,176,0.18)", color:
 const ROSE_CHIP: CSSProperties = { background: "rgba(163,95,112,0.18)", color: "#8f4c5d" };
 
 const STRIP_CARDS: readonly StripCard[] = [
-  { view: "list", bar: "#757baf", chip: PRIMARY_CHIP, icon: ListFilter, title: "Ranked Lists & Match Score" },
-  { view: "clusters", bar: "#8ea99d", chip: SAGE_CHIP, icon: Network, title: "Verified Communities" },
-  { view: "graph", bar: "#aea96e", chip: OCHRE_CHIP, icon: GitFork, title: "Citation Graphs & Timeline" },
-  { view: "library", bar: "#a17a9d", chip: MAUVE_CHIP, icon: Bookmark, title: "Library & Blind Spot Alerts" },
+  { bar: "#757baf", chip: PRIMARY_CHIP, icon: ListFilter, title: "Ranked Lists & Score" },
+  { bar: "#8ea99d", chip: SAGE_CHIP, icon: Network, title: "Verified Communities" },
+  { bar: "#aea96e", chip: OCHRE_CHIP, icon: GitFork, title: "Citation Graphs" },
+  { bar: "#a17a9d", chip: MAUVE_CHIP, icon: Bookmark, title: "Saved Library" },
 ];
 
 interface FeatureCard {
+  preview: FeaturePreviewId;
   bar: string;
   chip: CSSProperties;
   icon: LucideIcon;
@@ -347,7 +371,6 @@ interface FeatureCard {
   checkClass: string;
   bullets: readonly ReactNode[];
   action: string;
-  actionColor: string;
   view: HomeView;
 }
 
@@ -355,6 +378,7 @@ const Mono = ({ children }: { children: ReactNode }) => <span className="font-mo
 
 const FEATURE_CARDS: readonly FeatureCard[] = [
   {
+    preview: "composer",
     bar: "#757baf",
     chip: PRIMARY_CHIP,
     icon: Compass,
@@ -365,45 +389,45 @@ const FEATURE_CARDS: readonly FeatureCard[] = [
         <Mono>.bib</Mono> bibliography with automatic DOI matching and deduplication.
       </>
     ),
-    checkClass: "w-3.5 h-3.5 text-[#757baf] shrink-0",
+    checkClass: "w-4 h-4 text-[#757baf] shrink-0",
     bullets: ["Research question & seed-paper switching", "One-click BibTeX (.bib) parsing & map launch"],
     action: "Try Composer",
-    actionColor: "var(--accent-primary-text)",
     view: "home",
   },
   {
+    preview: "ranking",
     bar: "#8ea99d",
     chip: SAGE_CHIP,
     icon: SlidersHorizontal,
     title: "Ranked Lists & Anti-Popularity Sliders",
-    body: "Inspect 4.0–5.0 relevance scores, control citation weight vs. semantic similarity in real time, and filter by paper archetypes, publication year, peer review, and open access.",
-    checkClass: "w-3.5 h-3.5 text-[#8ea99d] shrink-0",
+    body: "Inspect 1.0–5.0 relevance scores, control citation weight vs. semantic similarity in real time, and filter by paper archetypes, publication year, peer review, and open access.",
+    checkClass: "w-4 h-4 text-[#8ea99d] shrink-0",
     bullets: [
       "Dynamic Citation Weight & Semantic Sim sliders",
       "8 paper archetypes + expandable sub-types",
       "Side-by-side Paper Inspector with one-click DOI copy",
     ],
     action: "Open Ranked List",
-    actionColor: "#567d6c",
     view: "list",
   },
   {
+    preview: "communities",
     bar: "#a17a9d",
     chip: MAUVE_CHIP,
     icon: Network,
     title: "Verified Communities & Synthesis",
     body: "Explore thematic research clusters across Constellation, Grid, and Outline views with inter-community citation bridges and grounded synthesis claims.",
-    checkClass: "w-3.5 h-3.5 text-[#a17a9d] shrink-0",
+    checkClass: "w-4 h-4 text-[#a17a9d] shrink-0",
     bullets: [
       "Interactive zoom/pan constellation with bridge toggles",
       "Grounded key claims with inline paper citations",
       "Batch-save entire communities or open in Graph",
     ],
     action: "Explore Communities",
-    actionColor: "#835c7f",
     view: "clusters",
   },
   {
+    preview: "graph",
     bar: "#aea96e",
     chip: OCHRE_CHIP,
     icon: GitFork,
@@ -414,35 +438,35 @@ const FEATURE_CARDS: readonly FeatureCard[] = [
         <Mono>differences</Mono>, <Mono>motivation</Mono>, and more) with exact citing sentence excerpts.
       </>
     ),
-    checkClass: "w-3.5 h-3.5 text-[#aea96e] shrink-0",
+    checkClass: "w-4 h-4 text-[#aea96e] shrink-0",
     bullets: [
       "1–3 hop scoping, community hulls, and Timeline axis",
       "Edge inspector showing exact rhetorical citation context",
       "Inject external bridge or peripheral papers live",
     ],
     action: "Open Citation Graph",
-    actionColor: "var(--accent-secondary-text)",
     view: "graph",
   },
   {
+    preview: "library",
     bar: "#6e91b0",
     chip: STEEL_CHIP,
     icon: FolderKanban,
     title: "Personal Library, Folders & Notes",
     body: "Organize saved papers into custom color-coded folders, attach inline reading notes, filter your collection, and re-run saved discovery queries anytime.",
-    checkClass: "w-3.5 h-3.5 text-[#6e91b0] shrink-0",
+    checkClass: "w-4 h-4 text-[#6e91b0] shrink-0",
     bullets: ["Custom folders & instant paper reassignment", "Searchable reading notes & saved query bookmarks"],
     action: "Open My Library",
-    actionColor: "#4d7293",
     view: "library",
   },
   {
+    preview: "alerts",
     bar: "#a35f70",
     chip: ROSE_CHIP,
     icon: ShieldAlert,
     title: "Refutation, Replication & Data Alerts",
     body: "Surface rare refuting citations, track cross-disciplinary replication audits, and spot unindexed preprints with limited Semantic Scholar metadata.",
-    checkClass: "w-3.5 h-3.5 text-[#a35f70] shrink-0",
+    checkClass: "w-4 h-4 text-[#a35f70] shrink-0",
     bullets: [
       <>
         Dedicated <Mono>differences</Mono> intent &amp; <Mono>replication</Mono> filters
@@ -452,86 +476,220 @@ const FEATURE_CARDS: readonly FeatureCard[] = [
       </>,
     ],
     action: "Inspect Refutations",
-    actionColor: "#8f4c5d",
     view: "list",
   },
 ];
 
+interface ScaleStat {
+  chip: CSSProperties;
+  icon: LucideIcon;
+  value: string;
+  title: string;
+  subtitle: string;
+}
+
+const STAT_ROSE_CHIP: CSSProperties = { background: "rgba(163, 95, 112, 0.16)", color: "#a35f70" };
+
+// Placeholder metrics grounded in OpenKnowledge's corpus and capabilities — replace with final figures later.
+const SCALE_STATS: readonly ScaleStat[] = [
+  {
+    chip: PRIMARY_CHIP,
+    icon: BookOpen,
+    value: "200M+",
+    title: "Indexed Papers",
+    subtitle: "via Semantic Scholar & OpenAlex",
+  },
+  {
+    chip: SAGE_CHIP,
+    icon: GitFork,
+    value: "2B+",
+    title: "Citation links",
+    subtitle: "mapped across research fields",
+  },
+  {
+    chip: OCHRE_CHIP,
+    icon: Layers,
+    value: "7",
+    title: "Citation intents",
+    subtitle: "& 8 paper archetypes",
+  },
+  {
+    chip: STAT_ROSE_CHIP,
+    icon: Globe,
+    value: "100%",
+    title: "Open source",
+    subtitle: "& free for researchers",
+  },
+];
+
+function HeroCtaActions({
+  onNavigate,
+  className = "my-12 sm:my-14",
+}: {
+  onNavigate: (view: HomeView) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-col items-center gap-3.5 ${className}`}>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate("home")}
+          className="px-6 py-3 rounded-full text-sm font-semibold text-white inline-flex items-center gap-2 hover:opacity-90 transition-opacity shadow-sm"
+          style={BRAND}
+        >
+          <span>Start your literature review</span>
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate("bib")}
+          className="ok-card ok-card-interactive !px-6 !py-3 rounded-full text-sm font-semibold text-ink inline-flex items-center gap-2"
+        >
+          <Upload className="w-4 h-4 text-[#757baf]" aria-hidden="true" />
+          <span>Import a .bib file</span>
+        </button>
+      </div>
+      <p className="text-sm text-sec flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#8ea99d] shrink-0" aria-hidden="true" />
+          <span>Free — no sign-up required to search</span>
+        </span>
+        <span aria-hidden="true" className="text-mut">·</span>
+        <span>
+          <AccountButton
+            screen="sign-up"
+            className="font-semibold hover:underline transition-colors"
+            style={{ color: "var(--accent-primary-text)" }}
+          >
+            Free account
+          </AccountButton>{" "}
+          required to save to library
+        </span>
+      </p>
+    </div>
+  );
+}
+
 function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
   return (
     <main id="view-features" className="flex-1 home-hero-wash">
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-12 pb-16 space-y-12">
-        <div className="text-center max-w-3xl mx-auto space-y-3">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-12 pb-12">
+        <div className="text-center max-w-5xl mx-auto space-y-3">
           <span className="type-badge px-3 py-1 rounded-full inline-flex items-center gap-1.5" style={PRIMARY_CHIP}>
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>PLATFORM CAPABILITIES</span>
           </span>
-          <h1 className="type-hero-display text-ink">Every tool for transparent literature discovery</h1>
-          <p className="text-sm text-sec leading-relaxed">
-            From multi-modal starting points and anti-popularity ranking to rhetorical citation intent graphs, community
-            synthesis, and personal research libraries.
+          <h1 className="type-hero-display text-ink">Built for transparent literature discovery</h1>
+          <p className="text-base text-sec leading-relaxed max-w-4xl mx-auto">
+            Unbiased ranking, typed citation graphs, and verified communities—grounded in open science
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {FEATURE_CARDS.map((card) => (
+        <HeroCtaActions onNavigate={onNavigate} />
+
+        <section
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          aria-label="OpenKnowledge key metrics"
+        >
+          {SCALE_STATS.map((stat) => (
             <div
-              key={card.title}
-              className="ok-card ok-card-interactive rounded-2xl p-6 flex flex-col justify-between gap-5 relative overflow-hidden"
+              key={stat.title}
+              className="ok-card ok-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-5"
             >
-              <span className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: card.bar }} />
-              <div className="space-y-3">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={card.chip}>
-                  <card.icon className="w-5 h-5" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono-metric text-3xl font-bold text-ink">{stat.value}</div>
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={stat.chip}>
+                  <stat.icon className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <h3 className="type-h4 text-ink">{card.title}</h3>
-                <p className="text-xs text-sec leading-relaxed">{card.body}</p>
-                <ul className="space-y-1.5 text-xs text-sec pt-1">
-                  {card.bullets.map((bullet, index) => (
-                    <li key={index} className="flex items-center gap-2">
-                      <Check className={card.checkClass} aria-hidden="true" />
-                      <span>{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate(card.view)}
-                className="text-xs font-semibold inline-flex items-center gap-1.5 hover:underline"
-                style={{ color: card.actionColor }}
-              >
-                <span>{card.action}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+              <div className="space-y-0.5">
+                <div className="font-display text-lg font-semibold text-ink leading-snug">{stat.title}</div>
+                <p className="text-base text-sec leading-relaxed">{stat.subtitle}</p>
+              </div>
             </div>
           ))}
-        </div>
+        </section>
 
-        <div className="ok-card rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="space-y-1 text-center sm:text-left">
-            <h2 className="type-h3 text-ink">Ready to map your literature review?</h2>
-            <p className="text-xs text-sec">
-              Start with a research question, seed paper, or BibTeX file — 100% free for researchers.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate("home")}
-              className="px-5 py-2.5 rounded-full text-xs font-semibold text-white hover:opacity-90 transition-opacity"
-              style={BRAND}
+        <WorkflowStrip />
+
+        <HeroCtaActions onNavigate={onNavigate} />
+
+        <section aria-labelledby="core-features-heading" className="space-y-6">
+          <div className="text-center space-y-3">
+            <span
+              className="px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 font-mono-metric text-[11px] font-semibold tracking-wider uppercase"
+              style={PRIMARY_CHIP}
             >
-              Start Exploring
-            </button>
-            <AccountButton
-              screen="sign-up"
-              className="px-5 py-2.5 rounded-full ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-opacity"
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>CORE FEATURES</span>
+            </span>
+            <h2
+              id="core-features-heading"
+              className="font-display font-bold text-2xl sm:text-[30px] text-ink tracking-[-0.02em]"
             >
-              Create Free Account
-            </AccountButton>
+              Explore every capability in detail
+            </h2>
           </div>
-        </div>
+
+          <div className="space-y-24 sm:space-y-28">
+            {FEATURE_CARDS.map((card, index) => {
+              const imageLeft = index % 2 === 0;
+              return (
+                <section
+                  key={card.title}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center"
+                >
+                  <div className={`lg:col-span-7 ${imageLeft ? "lg:order-1" : "lg:order-2"}`}>
+                    <FeaturePreview id={card.preview} bar={card.bar} />
+                  </div>
+
+                  <div className={`lg:col-span-5 space-y-4 ${imageLeft ? "lg:order-2" : "lg:order-1"}`}>
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={card.chip}>
+                      <card.icon className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="type-h2 text-ink">{card.title}</h3>
+                    <p className="text-base text-sec leading-relaxed">{card.body}</p>
+                    <ul className="space-y-2.5 text-base text-sec pt-1">
+                      {card.bullets.map((bullet, bulletIndex) => (
+                        <li key={bulletIndex} className="flex items-center gap-2.5">
+                          <Check className={card.checkClass} aria-hidden="true" />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(card.view)}
+                        className="text-base font-semibold inline-flex items-center gap-1.5 hover:underline"
+                        style={{ color: "var(--accent-primary-text)" }}
+                      >
+                        <span>{card.action}</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </section>
+
+        <TrustBlock />
+
+        <FaqSection />
+
+        <section aria-labelledby="cta-ready-heading" className="mt-24 sm:mt-28 mb-12 sm:mb-14 text-center space-y-6">
+          <h2 id="cta-ready-heading" className="type-h2 text-ink">
+            Ready to map your literature review?
+          </h2>
+          <HeroCtaActions onNavigate={onNavigate} className="" />
+        </section>
+
+        <SupportedByStrip />
+
+        <FeaturesFooter onNavigate={onNavigate} />
       </div>
     </main>
   );
