@@ -1,15 +1,15 @@
-import type { Flow } from "../api/types";
+import type { Flow, SearchRequest } from "../api/types";
 
 export const PAGE_SIZE = 10;
 export const MAX_QUERY_LENGTH = 500;
 /** The backend serves offset pages only while offset + limit <= 10,000. */
-export const MAX_RESULT_WINDOW = 10_000;
+const MAX_RESULT_WINDOW = 10_000;
 const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
 
 export type OpenAccessFilter = "any" | "yes" | "no";
 
-/** Everything that defines a search. The URL carries it, so every search can be linked. */
+/** Everything that defines a search. The URL fragment carries it, so every search can be linked. */
 export interface SearchState {
   q: string;
   flow: Flow;
@@ -46,9 +46,9 @@ function parseOffset(raw: string | null): number {
   return offset + PAGE_SIZE <= MAX_RESULT_WINDOW ? offset : 0;
 }
 
-/** Reads a search from a location's query string, dropping anything invalid. */
-export function stateFromUrl(search: string): SearchState {
-  const params = new URLSearchParams(search);
+/** Reads a search from a location's `hash` or, for old links, `search`, dropping anything invalid. */
+export function stateFromUrl(part: string): SearchState {
+  const params = new URLSearchParams(part.slice(1));
   const q = (params.get("q") ?? "").trim().slice(0, MAX_QUERY_LENGTH);
   const flow: Flow = params.get("flow") === "topic" ? "topic" : "paper";
   const sort = params.get("sort");
@@ -82,29 +82,28 @@ export function stateFromUrl(search: string): SearchState {
   };
 }
 
-function filterParams(state: SearchState): URLSearchParams {
-  const params = new URLSearchParams({ q: state.q, flow: state.flow });
-  if (state.sort !== "relevance") params.set("sort", state.sort);
-  if (state.citationMin !== null) params.set("citation_min", String(state.citationMin));
-  if (state.citationMax !== null) params.set("citation_max", String(state.citationMax));
-  if (state.yearFrom !== null) params.set("year_from", String(state.yearFrom));
-  if (state.yearTo !== null) params.set("year_to", String(state.yearTo));
-  if (state.openAccess !== "any") params.set("open_access", state.openAccess === "yes" ? "true" : "false");
-  return params;
+function filters(state: SearchState): Omit<SearchRequest, "limit" | "offset"> {
+  return {
+    q: state.q,
+    flow: state.flow,
+    ...(state.sort !== "relevance" && { sort: state.sort }),
+    ...(state.citationMin !== null && { citation_min: state.citationMin }),
+    ...(state.citationMax !== null && { citation_max: state.citationMax }),
+    ...(state.yearFrom !== null && { year_from: state.yearFrom }),
+    ...(state.yearTo !== null && { year_to: state.yearTo }),
+    ...(state.openAccess !== "any" && { open_access: state.openAccess === "yes" }),
+  };
 }
 
-/** The query string for the browser URL; empty when there is nothing to search. */
-export function urlFromState(state: SearchState): string {
+/** The fragment for the browser URL; empty when there is nothing to search. */
+export function fragmentFromState(state: SearchState): string {
   if (!state.q) return "";
-  const params = filterParams(state);
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters(state))) params.set(key, String(value));
   if (state.offset > 0) params.set("offset", String(state.offset));
-  return `?${params.toString()}`;
+  return `#${params.toString()}`;
 }
 
-/** The query string for `GET /api/v1/papers`. */
-export function apiQuery(state: SearchState): string {
-  const params = filterParams(state);
-  params.set("limit", String(PAGE_SIZE));
-  params.set("offset", String(state.offset));
-  return params.toString();
+export function searchRequest(state: SearchState): SearchRequest {
+  return { ...filters(state), limit: PAGE_SIZE, offset: state.offset };
 }

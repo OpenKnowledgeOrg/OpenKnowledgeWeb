@@ -91,7 +91,7 @@ export function Auth({ dark, toggleTheme, onBack }: AuthProps) {
           </button>
         </div>
       </div>
-      <p className="min-h-4 text-xs text-sec text-center">Sign-in and account creation are unavailable in this build.</p>
+      <p className="min-h-4 text-xs text-sec text-center">Sign-in isn’t available yet.</p>
     </section>
   );
 }
@@ -124,7 +124,7 @@ export function Library({ notify }: { notify: (message: string) => void }) {
               <button
                 aria-expanded={showFolder}
                 onClick={() => {
-                  if (!showFolder) notify("Creating folders is unavailable in this build.");
+                  if (!showFolder) notify("Folders aren't available yet.");
                   setShowFolder(!showFolder);
                 }}
                 className="text-xs font-semibold hover:underline flex items-center gap-1" style={accent}
@@ -156,7 +156,7 @@ export function Library({ notify }: { notify: (message: string) => void }) {
               <h2 className="type-h6 text-mut">SAVED SEARCHES</h2>
               <span id="lib-search-count" className={countClass}>—</span>
             </div>
-            <div id="lib-saved-searches" className="ok-card rounded-2xl p-4 text-xs text-mut">Saved searches are unavailable.</div>
+            <div id="lib-saved-searches" className="ok-card rounded-2xl p-4 text-xs text-mut">Saved searches aren’t available yet.</div>
           </div>
         </div>
         <div className="lg:col-span-8 space-y-3">
@@ -165,7 +165,7 @@ export function Library({ notify }: { notify: (message: string) => void }) {
             <span id="lib-saved-count" className={paperCountClass}>—</span>
           </div>
           <div id="lib-saved-papers" className="ok-card rounded-2xl p-6 text-center text-xs text-mut">
-            Saved papers, notes and folders are unavailable in this build.
+            Saved papers, notes and folders aren’t available yet.
           </div>
         </div>
       </div>
@@ -207,7 +207,7 @@ export function Bibliography({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div className="flex items-center justify-end gap-2 pt-2 border-t ok-divider">
-        <p id="bib-status" className="mr-auto text-xs text-sec">Import is unavailable in this build.</p>
+        <p id="bib-status" className="mr-auto text-xs text-sec">Import isn’t available yet.</p>
         <button onClick={onClose} className="px-3.5 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-sec">Close</button>
       </div>
     </dialog>

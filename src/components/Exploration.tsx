@@ -1,7 +1,8 @@
 import { Bookmark, ChevronDown, ChevronRight, GitFork, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import type { Paper } from "../api/types";
-import { IdentifierRow } from "./ResultCard";
+import { GRAPH_ENABLED } from "../features";
+import { abstractsHidden, IdentifierRow } from "./ResultCard";
 
 interface Props {
   graph: boolean;
@@ -57,7 +58,7 @@ function CommunityInspector({ notify, onNavigate }: Pick<Props, "notify" | "onNa
               <span className="w-2.5 h-2.5 rounded-full bg-[#8ea99d]" />
             </div>
             <h3 className="type-h4 text-ink">No community selected</h3>
-            <p className="text-xs text-sec leading-relaxed">Community detection and synthesis are unavailable in this build.</p>
+            <p className="text-xs text-sec leading-relaxed">Communities aren’t available yet.</p>
             <div className="space-y-2 pt-2 border-t ok-divider">
               <div className="type-h6 text-mut">KEY SYNTHESIS CLAIMS</div>
               <div className="ok-recessed-soft rounded-xl p-2.5 text-xs text-sec">No claims available.</div>
@@ -65,12 +66,12 @@ function CommunityInspector({ notify, onNavigate }: Pick<Props, "notify" | "onNa
             <div className="flex items-center justify-between pt-2 border-t ok-divider">
               <span className="type-h6 text-mut">PAPERS IN COMMUNITY</span>
               <button className="text-[11px] font-semibold hover:underline text-[var(--accent-primary-text)]"
-                onClick={() => notify("No community is available to save.")}>Save All</button>
+                onClick={() => notify("Communities aren't available yet.")}>Save All</button>
             </div>
-            <button className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${accent}`}
+            {GRAPH_ENABLED && <button className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${accent}`}
               onClick={() => onNavigate("graph")}>
               <GitFork className="w-4 h-4" /> Explore Community in Citation Graph
-            </button>
+            </button>}
           </div>
         </div>
       </aside>
@@ -92,10 +93,10 @@ function NodeInspector({ paper, close, notify }: { paper: Paper; close: () => vo
         <span className="text-mut">{paper.citation_count?.toLocaleString() ?? "—"} citations</span>
       </div>
       <IdentifierRow label="DOI" value={paper.ids.doi} url="https://doi.org/" notify={notify} />
-      <p className="text-xs text-sec leading-relaxed">{paper.abstract || "Abstract unavailable"}</p>
+      <p className="text-xs text-sec leading-relaxed">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable")}</p>
       <p className="text-xs text-mut">Semantic Scholar · {paper.release || "release not stated"}
         {paper.abstract_source === "openalex" && " · Abstract from OpenAlex"}</p>
-      <button onClick={() => notify("Saving papers is unavailable.")}
+      <button onClick={() => notify("Saving papers isn't available yet.")}
         className="w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ok-recessed text-ink">
         <Bookmark size={14} /> Save to Library
       </button>
@@ -111,8 +112,8 @@ export function Exploration({ graph, paperId, papers, onNavigate, notify }: Prop
   const selected = paperId ?? papers[0]?.id;
   const [inspect, setInspect] = useState(() => !!paperId || window.matchMedia("(min-width: 768px)").matches);
   const paper = papers.find(p => p.id === selected);
-  const unavailable = () => notify("Citation expansion and graph layouts are unavailable in this build.");
-  const empty = graph ? "Citation expansion is unavailable." : "Community detection is unavailable.";
+  const unavailable = () => notify("The citation graph isn't available yet.");
+  const empty = graph ? "The citation graph isn't available yet." : "Communities aren't available yet.";
   const adjust = (factor: number) => setZoom(current => Math.min(2.5, Math.max(0.5, current * factor)));
 
   return (
@@ -139,7 +140,7 @@ export function Exploration({ graph, paperId, papers, onNavigate, notify }: Prop
                 </button>
                 {add && <div className="ok-float rounded-2xl p-3 w-72 absolute right-0 top-10 z-30 space-y-2 max-sm:fixed max-sm:top-52 max-sm:right-4">
                   <div className="type-h6 text-mut">INJECT PAPER INTO GRAPH</div>
-                  <p className="text-xs text-sec">Adding papers requires a graph. Citation expansion is unavailable.</p>
+                  <p className="text-xs text-sec">The citation graph isn’t available yet.</p>
                 </div>}
               </div>
             </> : <>

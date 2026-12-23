@@ -4,6 +4,7 @@ import { BrandMark, Home, type HomeView } from "./Home";
 import { Filters } from "./components/Filters";
 import { Results } from "./components/Results";
 import { Exploration } from "./components/Exploration";
+import { GRAPH_ENABLED } from "./features";
 import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params";
 import { useSearch } from "./search/useSearch";
 import { useUrlState } from "./search/useUrlState";
@@ -47,7 +48,7 @@ function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate 
       </form>
       <div className="flex items-center gap-1.5 shrink-0">
         <nav aria-label="Workspace" className="ok-recessed rounded-xl p-1 flex items-center gap-0.5">
-          {Object.entries(tabs).map(([id, label]) => (
+          {Object.entries(tabs).filter(([id]) => id !== "graph" || GRAPH_ENABLED).map(([id, label]) => (
             <button key={id} id={`nav-${id}`} aria-current={view === id ? "page" : undefined}
               onClick={() => onNavigate(id as keyof typeof tabs)}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === id ? "text-white bg-[#757baf]" : "text-sec hover:text-ink"}`}>

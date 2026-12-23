@@ -3,6 +3,7 @@ import {
   ChevronDown, ChevronLeft, Database, FileText, FlaskConical, Map,
   MessageCircle, Package, Sigma, Wrench,
 } from "lucide-react";
+import { GRAPH_ENABLED } from "../features";
 import type { SearchState } from "../search/params";
 
 const archetypes = [
@@ -140,13 +141,13 @@ export function Filters({ state, onNavigate, notify, graph }: Props) {
             <button onClick={reset} className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-primary-text)" }}>Reset</button>
           </div>
           {ranking.map(([id, label, max, step, value, text]) => (
-            <div key={id} className="space-y-1.5" title="Ranking controls are unavailable in this search.">
+            <div key={id} className="space-y-1.5" title="Adjusting the ranking isn't available yet.">
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor={`filter-${id}`} className="font-medium text-ink">{label}</label>
                 <span id={`val-${id}`} className="font-mono-metric text-sec">{text}</span>
               </div>
               <input id={`filter-${id}`} type="range" min={0} max={max} step={step} value={value}
-                aria-disabled="true" className="w-full" onChange={() => notify("Ranking controls are unavailable in this search.")} />
+                aria-disabled="true" className="w-full" onChange={() => notify("Adjusting the ranking isn't available yet.")} />
             </div>
           ))}
           <Archetypes notify={notify} />
@@ -207,7 +208,7 @@ export function Filters({ state, onNavigate, notify, graph }: Props) {
               );
             })}
           </div>
-          <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
+          <div id="intent-filter-wrap" hidden={!GRAPH_ENABLED} className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
             <div className="flex items-center justify-between">
               <span className="type-h6 text-mut">CITATION INTENT</span>
               {!graph && <span id="intent-lock-pill" className="text-[10px] font-mono-metric px-1.5 py-0.5 rounded ok-recessed text-mut">Graph only</span>}

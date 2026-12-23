@@ -1,22 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
-import { stateFromUrl, urlFromState, type SearchState } from "./params";
+import { fragmentFromState, stateFromUrl, type SearchState } from "./params";
 
-/** Keeps the search in the address bar, so back, forward and shared links work. */
+/** Opens an old `?q=` link as a fragment. Browsers send the query string to the server, but never the fragment. */
+export function moveQueryToFragment() {
+  const { hash, pathname, search } = window.location;
+  if (!new URLSearchParams(search).has("q")) return;
+  const state = stateFromUrl(stateFromUrl(hash).q ? hash : search);
+  window.history.replaceState(null, "", pathname + fragmentFromState(state));
+}
+
+/** Keeps the search in the URL fragment, so back, forward and shared links work. Other fragments mean no search. */
 export function useUrlState(): [SearchState, (next: SearchState) => void] {
-  const [state, setState] = useState(() => stateFromUrl(window.location.search));
+  const [state, setState] = useState(() => stateFromUrl(window.location.hash));
 
   useEffect(() => {
-    const onPop = () => setState(stateFromUrl(window.location.search));
+    const onPop = () => setState(stateFromUrl(window.location.hash));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const navigate = useCallback((next: SearchState) => {
-    const search = urlFromState(next);
-    if (import.meta.env.MODE !== "preview" && search !== window.location.search) {
-      window.history.pushState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+    const fragment = fragmentFromState(next);
+    const { hash, pathname, search } = window.location;
+    if (import.meta.env.MODE !== "preview" && fragment !== hash) {
+      window.history.pushState(null, "", pathname + search + fragment);
     }
-    setState(stateFromUrl(search));
+    setState(stateFromUrl(fragment));
   }, []);
 
   return [state, navigate];
