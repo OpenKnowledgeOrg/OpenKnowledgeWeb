@@ -17,11 +17,14 @@ Run `npm run preview` to inspect the last build. For Pages, pass
 
 ## GitHub Pages
 
-Use **Actions → Checks → Run workflow** on `main`. Pushes and PRs only run checks.
-Leave both fields blank to publish [main](https://openknowledgeorg.github.io/OpenKnowledgeWeb/)
-and remove any preview. To also publish one PR at `/OpenKnowledgeWeb/pr/<number>/`,
-enter its number and full 40-character lowercase head SHA. Start a new dispatch
-for each deployment. The last preview stays public until replaced or removed.
+Each merge to `main` publishes [main](https://openknowledgeorg.github.io/OpenKnowledgeWeb/)
+once its checks pass, and removes any PR preview. PRs only run checks.
+
+To also publish one PR at `/OpenKnowledgeWeb/pr/<number>/`, use
+**Actions → Checks → Run workflow** on `main` and enter its number and full
+40-character lowercase head SHA. Leave both fields blank to publish `main` again.
+Start a new dispatch for each deployment. A preview stays public until the next
+merge or dispatch.
 
 Only open, non-draft PRs from this repository into `main` qualify. A reviewer
 with write access must approve the exact head. Both paths share the Pages
