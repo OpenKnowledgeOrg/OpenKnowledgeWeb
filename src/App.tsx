@@ -117,8 +117,8 @@ export function App() {
         </aside>
       )}
       {auth ? <Auth {...theme} onBack={() => setAuth(false)} /> :
-        view === "home" || view === "features" ? (
-          <Home {...theme} features={view === "features"} notify={notify} onNavigate={open}
+        view === "home" || view === "features" || view === "contact" ? (
+          <Home {...theme} page={view} notify={notify} onNavigate={open}
             onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
         ) : (
           <>
