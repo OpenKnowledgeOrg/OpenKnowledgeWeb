@@ -63,6 +63,9 @@ export async function searchPapers(state: SearchState, signal: AbortSignal): Pro
     );
   }
   if (response.status === 429) throw busy(response);
+  if (response.status === 504) {
+    throw new SearchError("unavailable", "This search took too long. Try again or change your search terms.");
+  }
   if (!response.ok) throw searchUnavailable();
   // The app validates the full response against the shared v1 schema.
   const page: SearchResponse | null = await response.json().catch(() => null);
