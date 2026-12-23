@@ -408,7 +408,7 @@ html {
   to { opacity: 1; transform: translateY(0); }
 }
 
-#view-home, #view-features, #view-contact, #view-auth, #view-library, #bib-modal, #workspace-shell,
+#view-home, #view-features, #view-contact, #view-library, #bib-modal, #workspace-shell,
 #home-composer-seed-panel, #graph-inspector, #view-list, #view-clusters, #view-graph, #toast-wrap > div {
   animation: reveal 220ms ease-out;
 }

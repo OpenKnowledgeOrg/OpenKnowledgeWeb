@@ -9,7 +9,7 @@ import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params
 import { useSearch } from "./search/useSearch";
 import { useUrlState } from "./search/useUrlState";
 import { AccountButton, SessionProvider } from "./user/Session";
-import { Auth, Bibliography, Library } from "./user/Views";
+import { Bibliography, Library } from "./user/Views";
 
 const tabs = { list: "List", clusters: "Communities", graph: "Graph", library: "Library" } as const;
 
@@ -71,7 +71,6 @@ function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate 
 export function App() {
   const [state, navigate] = useUrlState();
   const [panel, setPanel] = useState<Exclude<HomeView, "bib"> | null>(null);
-  const [auth, setAuth] = useState(false);
   const [bib, setBib] = useState(false);
   const [dark, setDark] = useState(false);
   const [paperId, setPaperId] = useState<string>();
@@ -82,7 +81,7 @@ export function App() {
   const canvas = view === "clusters" || view === "graph";
 
   useEffect(() => {
-    const back = () => { setPanel(null); setAuth(false); setBib(false); };
+    const back = () => { setPanel(null); setBib(false); };
     window.addEventListener("popstate", back);
     return () => { window.removeEventListener("popstate", back); window.clearTimeout(timer.current); };
   }, []);
@@ -110,32 +109,31 @@ export function App() {
 
   const theme = { dark, toggleTheme: () => setDark(!dark) };
   return (
-    <SessionProvider onUnavailable={() => setAuth(true)} notify={notify}>
+    <SessionProvider notify={notify}>
       {import.meta.env.MODE === "preview" && (
         <aside className="ok-recessed px-4 py-2 text-center text-xs text-sec">
           <strong>Static preview</strong> · Explore the interface. Live search and sign-in are unavailable.
         </aside>
       )}
-      {auth ? <Auth {...theme} onBack={() => setAuth(false)} /> :
-        view === "home" || view === "features" || view === "contact" ? (
-          <Home {...theme} page={view} notify={notify} onNavigate={open}
-            onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
-        ) : (
-          <>
-            <WorkspaceHeader {...theme} view={view} state={state} onSearch={submit} onNavigate={open} />
-            {view === "library" ? <Library notify={notify} /> : (
-              <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
-                <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"} />
-                <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
-                  {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
-                    papers={result.status === "success" ? result.response.data : []}
-                    onNavigate={open} notify={notify} /> :
-                    <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} />}
-                </main>
-              </div>
-            )}
-          </>
-        )}
+      {view === "home" || view === "features" || view === "contact" ? (
+        <Home {...theme} page={view} notify={notify} onNavigate={open}
+          onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
+      ) : (
+        <>
+          <WorkspaceHeader {...theme} view={view} state={state} onSearch={submit} onNavigate={open} />
+          {view === "library" ? <Library notify={notify} /> : (
+            <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
+              <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"} />
+              <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
+                {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
+                  papers={result.status === "success" ? result.response.data : []}
+                  onNavigate={open} notify={notify} /> :
+                  <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} />}
+              </main>
+            </div>
+          )}
+        </>
+      )}
       {bib && <Bibliography onClose={() => setBib(false)} />}
       <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
         {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">

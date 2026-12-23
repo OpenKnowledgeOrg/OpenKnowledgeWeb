@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ComponentProps } from "react";
 import { sameOrigin } from ".";
 
-type Screen = "sign-in" | "sign-up";
 type Session = {
   mode: "disabled" | "dev" | "workos";
   public_search: boolean;
@@ -75,13 +74,13 @@ const Account = createContext<{
   dev: boolean;
   authenticated: boolean;
   signInRequired: boolean | undefined;
+  accountsAvailable: boolean;
   busy: boolean;
-  activate: (screen: Screen) => void;
+  activate: () => void;
 } | null>(null);
 
-export function SessionProvider({ children, onUnavailable, notify }: {
+export function SessionProvider({ children, notify }: {
   children: React.ReactNode;
-  onUnavailable: () => void;
   notify: (message: string) => void;
 }) {
   const [session, setSession] = useState<Session | null>();
@@ -136,10 +135,8 @@ export function SessionProvider({ children, onUnavailable, notify }: {
     };
   }, [signingOut]);
 
-  async function activate(screen: Screen) {
-    if (import.meta.env.MODE === "preview") return onUnavailable();
+  async function activate() {
     if (!session) return notify("Unable to check your session. Reload to try again.");
-    if (session.mode === "disabled") return onUnavailable();
     if (session.csrf_token) {
       setSigningOut(true);
       try {
@@ -154,7 +151,7 @@ export function SessionProvider({ children, onUnavailable, notify }: {
         location.replace("/");
       }
     } else {
-      location.assign(`/api/v1/auth/login?screen=${screen}`);
+      location.assign("/api/v1/auth/login?screen=sign-in");
     }
   }
 
@@ -162,7 +159,8 @@ export function SessionProvider({ children, onUnavailable, notify }: {
     dev: session?.mode === "dev",
     authenticated: session?.authenticated === true,
     signInRequired: session === undefined ? undefined : session?.public_search === false,
-    busy: import.meta.env.MODE !== "preview" && (session === undefined || signingOut),
+    accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
+    busy: signingOut,
     activate,
   };
   return <Account.Provider value={account}>{children}</Account.Provider>;
@@ -173,12 +171,18 @@ export function useSignInRequired() {
   return useContext(Account)!.signInRequired;
 }
 
-export function AccountButton({ screen = "sign-in", children, ...props }:
-  Pick<ComponentProps<"button">, "children" | "className" | "style"> & { screen?: Screen }) {
-  const { authenticated, dev, busy, activate } = useContext(Account)!;
+/** False until the first session check has ended. A failed check does not hide accounts. */
+export function useAccountsAvailable() {
+  return useContext(Account)!.accountsAvailable;
+}
+
+export function AccountButton({ children, ...props }:
+  Pick<ComponentProps<"button">, "children" | "className" | "style">) {
+  const { accountsAvailable, authenticated, dev, busy, activate } = useContext(Account)!;
+  if (!accountsAvailable) return null;
   const label = authenticated ? "Sign out" : dev ? "Dev login" : children;
   return (
-    <button type="button" disabled={busy} onClick={() => activate(screen)}
+    <button type="button" disabled={busy} onClick={activate}
       title={dev ? "Local development user" : undefined} {...props}>
       {label}
     </button>
