@@ -105,13 +105,13 @@ jobs:
           name: pr-preview
           path: ${{ runner.temp }}
       - name: Recheck the selected revisions and assemble the site
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         run: python3 .github/pages.py --assemble
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
           HEAD_SHA: ${{ inputs.head_sha }}
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
@@ -119,7 +119,7 @@ jobs:
   deploy:
     if: >-
       !cancelled() && needs.checks.result == 'success' &&
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 12
