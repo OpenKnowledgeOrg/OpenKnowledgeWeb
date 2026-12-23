@@ -342,7 +342,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
           ref={dialog}
           aria-label="Paper Inspector"
           onClose={() => setModalPaper(undefined)}
-          className="ok-panel rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
+          className="ok-panel m-auto rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
         >
           <button
             className="float-right sticky top-0 z-10 -ml-5 text-mut"
