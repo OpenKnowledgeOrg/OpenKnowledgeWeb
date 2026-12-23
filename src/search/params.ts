@@ -46,9 +46,9 @@ function parseOffset(raw: string | null): number {
   return offset + PAGE_SIZE <= MAX_RESULT_WINDOW ? offset : 0;
 }
 
-/** Reads a search from a location's `hash` or, for old links, `search`, dropping anything invalid. */
-export function stateFromUrl(part: string): SearchState {
-  const params = new URLSearchParams(part.slice(1));
+/** Reads a search from a location's `hash`, dropping anything invalid. */
+export function stateFromUrl(hash: string): SearchState {
+  const params = new URLSearchParams(hash.slice(1));
   const q = (params.get("q") ?? "").trim().slice(0, MAX_QUERY_LENGTH);
   const flow: Flow = params.get("flow") === "topic" ? "topic" : "paper";
   const sort = params.get("sort");

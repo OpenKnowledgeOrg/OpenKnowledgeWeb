@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fragmentFromState, stateFromUrl, type SearchState } from "./params";
 
-/** Opens an old `?q=` link as a fragment. Browsers send the query string to the server, but never the fragment. */
-export function moveQueryToFragment() {
-  const { hash, pathname, search } = window.location;
-  if (!new URLSearchParams(search).has("q")) return;
-  const state = stateFromUrl(stateFromUrl(hash).q ? hash : search);
-  window.history.replaceState(null, "", pathname + fragmentFromState(state));
-}
-
 /** Keeps the search in the URL fragment, so back, forward and shared links work. Other fragments mean no search. */
 export function useUrlState(): [SearchState, (next: SearchState) => void] {
   const [state, setState] = useState(() => stateFromUrl(window.location.hash));
