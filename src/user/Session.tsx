@@ -1,4 +1,7 @@
-import { createContext, useContext, useEffect, useEffectEvent, useState, type ComponentProps } from "react";
+import { X } from "lucide-react";
+import {
+  createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps,
+} from "react";
 import { sameOrigin } from ".";
 
 type Session = {
@@ -51,6 +54,7 @@ async function signOut(token: string, hosted: boolean) {
   location.replace(trusted && !url.username && !url.password ? url.href : "/");
 }
 
+const LOGIN = "/api/v1/auth/login?screen=sign-in";
 const UNCONFIRMED = "ok-sign-out-unconfirmed";
 
 function takeSignOutNotice(next: Session | null) {
@@ -86,6 +90,7 @@ export function SessionProvider({ children, notify }: {
 }) {
   const [session, setSession] = useState<Session | null>();
   const [signingOut, setSigningOut] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   // `next` is undefined if the check failed, which says nothing about a session read before.
   const update = useEffectEvent((checked: Session | null | undefined, restored: boolean) => {
@@ -151,8 +156,10 @@ export function SessionProvider({ children, notify }: {
         }
         location.replace("/");
       }
+    } else if (session.mode === "dev") {
+      location.assign(LOGIN);
     } else {
-      location.assign("/api/v1/auth/login?screen=sign-in");
+      setSigningIn(true);
     }
   }
 
@@ -165,7 +172,56 @@ export function SessionProvider({ children, notify }: {
     busy: signingOut,
     activate,
   };
-  return <Account.Provider value={account}>{children}</Account.Provider>;
+  return (
+    <Account.Provider value={account}>
+      {children}
+      {signingIn && !account.authenticated && <SignIn onClose={() => setSigningIn(false)} />}
+    </Account.Provider>
+  );
+}
+
+function SignIn({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  const [remember, setRemember] = useState(false);
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    // The browser would choose the close button.
+    submit.current!.focus();
+    return () => element.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} aria-labelledby="sign-in-title" onCancel={onClose}
+      className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-sm p-5 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px]">
+      <form className="space-y-4" onSubmit={event => {
+        event.preventDefault();
+        location.assign(remember ? `${LOGIN}&remember=true` : LOGIN);
+      }}>
+        <div className="flex items-center justify-between">
+          <h2 id="sign-in-title" className="type-h4 text-ink">Sign in</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className="text-mut hover:text-ink">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)}
+            className="mt-0.5 accent-[#757baf]" />
+          <span>
+            <span className="block text-sm font-semibold text-ink">Keep me signed in</span>
+            <span className="block text-xs text-sec mt-0.5">
+              Uses a cookie that lasts up to 14 days. Otherwise it ends when you close your browser. On a shared
+              computer, always sign out.
+            </span>
+          </span>
+        </label>
+        <button ref={submit} className="w-full px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#757baf] hover:opacity-90 transition-opacity">
+          Continue
+        </button>
+      </form>
+    </dialog>
+  );
 }
 
 export const REQUEST_ACCOUNT_URL = "https://openknowledgehub.app/#early-access";
