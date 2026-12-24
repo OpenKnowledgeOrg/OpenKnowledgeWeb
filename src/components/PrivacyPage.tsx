@@ -26,14 +26,17 @@ export function PrivacyPage() {
         <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-12 pb-16 space-y-10 text-base text-sec leading-relaxed">
           <div className="space-y-3">
             <h1 className="type-hero-display text-ink">Privacy</h1>
-            <p>This page explains which personal data OpenKnowledge processes. Last updated: 23 December 2026.</p>
+            <p>This page explains which personal data OpenKnowledge processes. Last updated: 24 December 2026.</p>
           </div>
 
           <Section title="Who is responsible">
-            <p>
-              OpenKnowledge is a search for scholarly papers, run by the OpenKnowledge Team in Zurich, Switzerland. We
-              do not have a contact address for privacy requests yet.
-            </p>
+            <p>OpenKnowledge is a search for scholarly papers, run by:</p>
+            <address className="not-italic text-ink">
+              OpenKnowledge Team
+              <br />
+              Zurich, Switzerland
+            </address>
+            <p>We do not have an email address for privacy requests yet.</p>
           </Section>
 
           <Section title="What we process and why">
@@ -51,7 +54,15 @@ export function PrivacyPage() {
                 <strong className="text-ink">Technical logs.</strong> For each request we log the time, the type of
                 request, the result and the duration, but not your IP address or search text. For a small sample of
                 requests, Google Cloud also records technical details such as the address of the page, but not your
-                search text. We keep both for 30 days to find and fix faults.
+                search text. When you sign in, the log also gets our ID of your account. We keep all of this for 30
+                days to find and fix faults.
+              </li>
+              <li>
+                <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
+                your email address and, depending on how you sign in, details such as your name, until we delete your
+                account there. Our own database keeps only your WorkOS user ID, our own ID and a few dates, such as
+                your last sign-in. This entry can stay after your account is deleted at WorkOS. When you sign out, we
+                also keep the ID of that session for at least 15 days, so that nobody can use it again.
               </li>
               <li>
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
@@ -60,14 +71,34 @@ export function PrivacyPage() {
             </ul>
             <p>
               The legal basis under the GDPR is our legitimate interest in running a working and secure search for
-              scholarly papers (Art. 6(1)(f)).
+              scholarly papers (Art. 6(1)(f)). For your account, it is providing the account you asked for (Art.
+              6(1)(b)).
             </p>
           </Section>
 
           <Section title="In your browser">
             <p>
-              We set no cookies. Your search is part of the page address after the “#”, so it appears in your browser
-              history and in links you share.
+              Searching without an account sets no cookies. Signing in sets two, which it cannot work without:
+            </p>
+            <ul className={listClass}>
+              <li>
+                <strong className="text-ink">__Host-ok_login</strong> makes sure that a sign-in ends in the browser
+                where it started. It lasts up to 10 minutes.
+              </li>
+              <li>
+                <strong className="text-ink">__Host-ok_session</strong> keeps you signed in for up to 14 days. It is
+                removed when you sign out here, or at the latest 14 days after your last visit.
+              </li>
+            </ul>
+            <p>
+              Both are encrypted. We use no cookies for statistics or advertising, so we do not ask for your consent.
+              The sign-in page belongs to WorkOS, which sets its own cookies there to sign you in and to keep out
+              bots. If we cannot confirm that you were signed out, your browser also remembers that until the page has
+              loaded again.
+            </p>
+            <p>
+              Your search is part of the page address after the “#”, so it appears in your browser history and in links
+              you share.
             </p>
           </Section>
 
@@ -84,22 +115,27 @@ export function PrivacyPage() {
                 database in the Netherlands.
               </li>
               <li>
-                <strong className="text-ink">GitHub (USA)</strong> hosts only the preview at
+                <strong className="text-ink">WorkOS (USA)</strong> runs the sign-in and sends the emails for it. It
+                also sees your IP address and browser when you sign in or out. Google, GitHub or Apple take part only
+                if you choose to sign in with them.
+              </li>
+              <li>
+                <strong className="text-ink">GitHub (USA)</strong> also hosts the preview at
                 openknowledgeorg.github.io and logs the IP addresses of its visitors. The preview sends no searches.
               </li>
             </ul>
             <p>
               Data can therefore reach the USA and, through Cloudflare, other countries. The data processing terms of
-              Cloudflare and Google cover this with the EU standard contractual clauses or a recognised data protection
-              framework.
+              Cloudflare, Google and WorkOS cover this with the EU standard contractual clauses or a recognised data
+              protection framework.
             </p>
           </Section>
 
           <Section title="Your rights">
             <p>
               You can ask us for access to your data, a copy, correction, deletion or restriction, and you can object
-              to its use. We do not store searches together with an IP address or a name, so we usually cannot tell
-              which ones are yours.
+              to its use. We do not store searches together with an IP address, a name or an account, so we usually
+              cannot tell which ones are yours.
             </p>
             <p>
               You can also complain to a data protection authority, for example the Federal Data Protection and
