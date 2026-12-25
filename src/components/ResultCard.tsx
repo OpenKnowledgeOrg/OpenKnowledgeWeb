@@ -1,4 +1,5 @@
-import { ArrowRight, Bookmark, Copy, GitFork } from "lucide-react";
+import { ArrowRight, Bookmark, Copy, ExternalLink, GitFork } from "lucide-react";
+import { paperLinks, type PaperLink } from "../api/links";
 import type { Paper, PaperDetail } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
 
@@ -73,6 +74,7 @@ export function ResultCard({
           <span className="text-xs text-mut">·</span>
           <span className="font-mono-metric text-xs text-mut">{citations(paper)}</span>
         </div>
+        <PaperLinks paper={paper} />
       </div>
 
       <div className="flex flex-col items-end justify-between gap-3 shrink-0">
@@ -94,6 +96,30 @@ export function ResultCard({
   );
 }
 
+/** Plain links out; the card's own click selects the paper, so a link click stops there. */
+function PaperLinks({ paper }: { paper: Paper }) {
+  const links = paperLinks(paper).filter((item) => item.href);
+  if (!links.length) return null;
+  return (
+    <ul aria-label="Read elsewhere" className="flex flex-wrap gap-x-3 gap-y-1 text-xs" onClick={(event) => event.stopPropagation()}>
+      {links.map((item) => (
+        <li key={item.label}>
+          <a
+            href={item.href!}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={item.href!}
+            className="inline-flex items-center gap-1 font-semibold hover:underline text-[var(--accent-primary-text)]"
+          >
+            {item.label}
+            <ExternalLink aria-hidden="true" className="w-3 h-3" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function authors(paper: Paper) {
   if (!paper.authors?.length) return "Authors unavailable";
   const names = paper.authors.map((name) => name || "Unnamed author").join(", ");
@@ -104,14 +130,9 @@ function authors(paper: Paper) {
 export function IdentifierRow({
   label,
   value,
-  url,
+  href,
   notify,
-}: {
-  label: string;
-  value: string | null;
-  url: string;
-  notify: PaperProps["notify"];
-}) {
+}: Omit<PaperLink, "value"> & { value: string | null; notify: PaperProps["notify"] }) {
   async function copy() {
     if (!value) return;
     try {
@@ -122,12 +143,11 @@ export function IdentifierRow({
     }
   }
 
-  const href = value ? url + value.split("/").map(encodeURIComponent).join("/") : undefined;
   return (
     <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl ok-recessed-soft text-xs">
       <div className="flex items-center gap-1.5 min-w-0">
         <span className="type-h6 text-mut shrink-0">{label}</span>
-        {value ? (
+        {value && href ? (
           <a
             href={href}
             target="_blank"
@@ -137,6 +157,8 @@ export function IdentifierRow({
           >
             {value}
           </a>
+        ) : value ? (
+          <span className="font-mono-metric text-[11px] truncate text-sec" title="Not a valid identifier, so not linked">{value}</span>
         ) : (
           <span className="text-mut">Unavailable</span>
         )}
@@ -154,7 +176,7 @@ export function IdentifierRow({
 }
 
 export function PaperInspector({ paper, ...actions }: PaperProps & { paper: PaperDetail }) {
-  const { doi, arxiv, pmid } = paper.ids;
+  const links = paperLinks(paper);
   return (
     <div className="space-y-3 [overflow-wrap:anywhere] motion-safe:animate-[reveal_180ms_ease-out]">
       <div className="flex items-center justify-between gap-2 max-xl:sticky max-xl:top-0 max-xl:pr-7 max-xl:bg-[var(--bg-card)] max-xl:shadow-[0_-1.25rem_var(--bg-card)]">
@@ -176,11 +198,10 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
         <span>·</span>
         <span className="font-mono-metric">{citations(paper)}</span>
       </div>
-      <IdentifierRow label="DOI" value={doi} url="https://doi.org/" notify={actions.notify} />
-      {arxiv && <IdentifierRow label="arXiv" value={arxiv} url="https://arxiv.org/abs/" notify={actions.notify} />}
-      {pmid && (
-        <IdentifierRow label="PMID" value={pmid} url="https://pubmed.ncbi.nlm.nih.gov/" notify={actions.notify} />
-      )}
+      {!paper.ids.doi && <IdentifierRow label="DOI" value={null} href={null} notify={actions.notify} />}
+      {links.map((item) => (
+        <IdentifierRow key={item.label} {...item} notify={actions.notify} />
+      ))}
 
       <div className="pt-2 border-t ok-divider space-y-1.5">
         <div className="type-h6 text-mut">ORIGINAL AUTHOR ABSTRACT{paper.abstract_truncated && " · EXCERPT"}</div>
