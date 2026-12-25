@@ -88,8 +88,8 @@ export function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-ink">__Host-ok_session</strong> keeps you signed in until you close your
-                browser, or for up to 14 days after your last visit if you choose “Keep me signed in”. Signing out
-                here removes it.
+                browser, or for up to 14 days after you sign in if you choose “Keep me signed in”. Signing out here
+                removes it.
               </li>
             </ul>
             <p>
