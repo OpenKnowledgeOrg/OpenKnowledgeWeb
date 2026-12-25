@@ -80,7 +80,7 @@ export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: 
       {page === "features" ? (
         <FeaturesMain onNavigate={onNavigate} />
       ) : page === "contact" ? (
-        <ContactMain onNavigate={onNavigate} notify={notify} />
+        <ContactMain onNavigate={onNavigate} />
       ) : (
         <HomeMain onNavigate={onNavigate} onSearch={onSearch} notify={notify} />
       )}
