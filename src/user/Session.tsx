@@ -9,6 +9,8 @@ type Session = {
   public_search: boolean;
   authenticated: boolean;
   csrf_token: string | null;
+  // Missing from servers before feedback.
+  feedback?: boolean;
 };
 
 /** Null means refused. Throws if the session could not be read. */
@@ -19,6 +21,7 @@ async function readSession(signal: AbortSignal): Promise<Session | null> {
   const session: Session = await response.json();
   if (!["disabled", "dev", "workos"].includes(session.mode)) throw new Error();
   if (typeof session.public_search !== "boolean") throw new Error();
+  if (session.feedback !== undefined && typeof session.feedback !== "boolean") throw new Error();
   if (session.authenticated === true) {
     if (session.mode === "disabled" || typeof session.csrf_token !== "string" || !session.csrf_token) {
       throw new Error();
@@ -80,6 +83,7 @@ const Account = createContext<{
   signInRequired: boolean | undefined;
   sessionReady: boolean;
   accountsAvailable: boolean;
+  feedback: boolean | undefined;
   busy: boolean;
   activate: () => void;
 } | null>(null);
@@ -169,6 +173,7 @@ export function SessionProvider({ children, notify }: {
     signInRequired: session === undefined ? undefined : session?.public_search === false,
     sessionReady: import.meta.env.MODE === "preview" || session !== undefined,
     accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
+    feedback: import.meta.env.MODE === "preview" ? false : session === undefined ? undefined : session?.feedback === true,
     busy: signingOut,
     activate,
   };
@@ -234,6 +239,12 @@ export function useSignInRequired() {
 /** False until the first session check has ended. A failed check does not hide accounts. */
 export function useAccountsAvailable() {
   return useContext(Account)!.accountsAvailable;
+}
+
+/** Whether the server stores feedback: undefined until the first check has ended, null outside the provider. */
+export function useSessionFeedback(): boolean | undefined | null {
+  const account = useContext(Account);
+  return account ? account.feedback : null;
 }
 
 export function AccountButton({ children, ...props }:

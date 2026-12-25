@@ -77,8 +77,8 @@ export function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-ink">Feedback, if you send it.</strong> We keep the topic, your message, the
-                page and the details the form shows before you send it, and your email address only if you enter one,
-                for 365 days.
+                page and the details the form shows before you send it, such as a search you choose to include, and
+                your email address only if you enter one, for 365 days. We do not link it to your account.
               </li>
             </ul>
             <p>
@@ -151,8 +151,9 @@ export function PrivacyPage() {
           <Section title="Your rights">
             <p>
               You can ask us for access to your data, a copy in a common format, correction, deletion or restriction, and you can object
-              to its use. Apart from the searches you save in your library, we do not store searches together with an
-              IP address, a name or an account, so we usually cannot tell which ones are yours.
+              to its use. We store a search with your account only if you save it in your library, and with your email
+              address only if you send it with feedback and enter your address. Otherwise we do not store searches
+              together with an IP address, a name or an account, so we usually cannot tell which ones are yours.
             </p>
             <p>
               You can also complain to a data protection authority, for example the Federal Data Protection and

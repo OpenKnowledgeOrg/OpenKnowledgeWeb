@@ -3,6 +3,7 @@ import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { stateFromUrl } from "../search/params";
 import { sameOrigin } from "../user";
+import { useSessionFeedback } from "../user/Session";
 
 const KINDS = {
   general: "General",
@@ -10,32 +11,53 @@ const KINDS = {
   problem: "Something doesn’t work",
 };
 
-// The server tells whether it stores feedback. Asked once per page.
-let available: Promise<boolean> | undefined;
+let started = false;
 
-function checkAvailable(): Promise<boolean> {
-  if (import.meta.env.MODE === "preview") return Promise.resolve(false);
-  available ??= fetch("/api/v1/session", { ...sameOrigin, signal: AbortSignal.timeout(10000) })
-    .then((response) => (response.ok ? response.json() : {}))
-    .then((session: { feedback?: unknown }) => {
-      if (session.feedback !== true) return false;
-      init({ endpoint: "/api/v1/feedback", app: "openknowledge", lang: "en", kinds: KINDS, button: false });
-      return true;
-    })
-    .catch(() => false);
-  return available;
+function start() {
+  if (started) return;
+  started = true;
+  init({ endpoint: "/api/v1/feedback", app: "openknowledge", lang: "en", kinds: KINDS, button: false });
 }
 
-export function useFeedback(): boolean {
-  const [ready, setReady] = useState(false);
+/** Undefined if the session could not be read. */
+async function readFeedback(signal: AbortSignal): Promise<boolean | undefined> {
+  try {
+    const response = await fetch("/api/v1/session", { ...sameOrigin, signal });
+    if (!response.ok) return response.status === 403 ? false : undefined;
+    const { feedback }: { feedback?: unknown } = await response.json();
+    return feedback === true;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the server stores feedback, undefined until known. Asks the session only outside SessionProvider. */
+export function useFeedback(): boolean | undefined {
+  const shared = useSessionFeedback();
+  const [own, setOwn] = useState<boolean>();
+  const preview = import.meta.env.MODE === "preview";
   useEffect(() => {
-    let current = true;
-    void checkAvailable().then((ok) => current && setReady(ok));
+    if (shared !== null || preview) return;
+    const controller = new AbortController();
+    // After a failed check, the next focus tries again.
+    async function check() {
+      const next = await readFeedback(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]));
+      if (next === undefined || controller.signal.aborted) return;
+      window.removeEventListener("focus", check);
+      setOwn(next);
+    }
+    window.addEventListener("focus", check);
+    void check();
     return () => {
-      current = false;
+      controller.abort();
+      window.removeEventListener("focus", check);
     };
-  }, []);
-  return ready;
+  }, [shared, preview]);
+  const available = preview ? false : (shared ?? own);
+  useEffect(() => {
+    if (available) start();
+  }, [available]);
+  return available;
 }
 
 /** The form, about one paper if given. The search is offered, sent only if ticked. */

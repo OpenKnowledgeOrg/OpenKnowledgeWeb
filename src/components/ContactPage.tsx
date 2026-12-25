@@ -38,7 +38,7 @@ export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => vo
 
               <div className="space-y-4">
                 <h2 className="type-h3 text-ink">Send us feedback</h2>
-                {feedback ? (
+                {feedback === undefined ? null : feedback ? (
                   <>
                     <p className="text-base text-sec leading-relaxed">
                       Tell us about a problem, wrong paper data or an idea. The form shows everything it sends, and
