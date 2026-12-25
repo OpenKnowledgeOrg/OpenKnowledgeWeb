@@ -53,10 +53,11 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   // Cancels the account's work a moment after unmounting, so a remount (StrictMode) keeps it.
   const ending = useRef<number>(undefined);
   const queue = useRef<WriteQueue>(null);
-  queue.current ??= new WriteQueue(life.current.signal, setWrites, (error, change) => {
+  queue.current ??= new WriteQueue(life.current.signal, setWrites, (error) => {
     if (error.kind === "unavailable") setStatus("unavailable");
-    // A refused note stays on screen with its text, so the list is not read again over it.
-    if (error.kind === "missing" && !change.key.startsWith("note:")) void latest.current();
+    // A refused note stays on screen with its text, so the list is not read again over it,
+    // unless its paper is gone.
+    if (error.kind === "missing") void latest.current();
     notify(error.message);
   });
   const writer = queue.current;
@@ -93,6 +94,12 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     const error = reason instanceof LibraryError ? reason : null;
     if (error?.kind === "unavailable") setStatus("unavailable");
     notify(error?.message ?? "Something went wrong in the library. Try again.");
+  }
+
+  /** A refused note whose paper is gone is nothing left to save. */
+  function forget(id: string) {
+    refusedText.current.delete(id);
+    setRefusedNotes(({ [id]: _, ...others }) => others);
   }
 
   function remember(papers: SavedPaper[]) {
@@ -267,7 +274,10 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       label: shown ? `removing “${titleOf(shown)}”` : "removing a paper",
       run: (signal) => library.remove(options(signal), id),
       // Its folders were not known, so their counts are read again.
-      done: () => { if (typeof saved !== "object" && loaded.current) void latest.current(); },
+      done: () => {
+        forget(id);
+        if (typeof saved !== "object" && loaded.current) void latest.current();
+      },
       undo: () => {
         if (shown) setPage((page) => page.data.some((s) => s.paper.id === id) ? page
           : { ...page, data: insert(page.data, index, shown), total: page.total + 1 });
@@ -295,7 +305,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       run: (signal) => library.note(options(signal), id, note),
       // A newer edit carries the whole text, so its success also ends an older refusal.
       done: () => settle(),
-      undo: (error) => settle(error.message),
+      undo: (error) => error.kind === "missing" ? forget(id) : settle(error.message),
     });
   }
 
