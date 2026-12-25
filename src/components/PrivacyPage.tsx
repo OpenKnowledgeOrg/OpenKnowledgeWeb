@@ -60,10 +60,15 @@ export function PrivacyPage() {
               <li>
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
                 your email address and, depending on how you sign in, details such as your name, until we delete your
-                account there. Our own database keeps only your WorkOS user ID, our own ID and a few dates, such as
-                your last sign-in. We delete this entry within 30 days after your account is removed. If you take part
-                in our user study, we may keep it until the study has ended. When you sign out, we also keep the ID
-                of that session for at least 15 days, so that nobody can use it again.
+                account there. Apart from your library, our own database keeps only your WorkOS user ID, our own ID
+                and a few dates, such as your last sign-in. We delete this entry within 30 days after your account is
+                removed. If you take part in our user study, we may keep it until the study has ended. When you sign
+                out, we also keep the ID of that session for at least 15 days, so that nobody can use it again.
+              </li>
+              <li>
+                <strong className="text-ink">Your library, if you use it.</strong> We store the papers, notes, folders
+                and searches you save with your account, so that you find them again. You can delete them at any time.
+                Otherwise we delete them together with our entry for your account.
               </li>
               <li>
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
@@ -72,8 +77,8 @@ export function PrivacyPage() {
             </ul>
             <p>
               The legal basis under the GDPR is our legitimate interest in running a working and secure search for
-              scholarly papers (Art. 6(1)(f)). For your account, it is providing the account you asked for (Art.
-              6(1)(b)).
+              scholarly papers (Art. 6(1)(f)). For your account and your library, it is providing the service you
+              asked for (Art. 6(1)(b)).
             </p>
           </Section>
 
@@ -140,8 +145,8 @@ export function PrivacyPage() {
           <Section title="Your rights">
             <p>
               You can ask us for access to your data, a copy in a common format, correction, deletion or restriction, and you can object
-              to its use. We do not store searches together with an IP address, a name or an account, so we usually
-              cannot tell which ones are yours.
+              to its use. Apart from the searches you save in your library, we do not store searches together with an
+              IP address, a name or an account, so we usually cannot tell which ones are yours.
             </p>
             <p>
               You can also complain to a data protection authority, for example the Federal Data Protection and
