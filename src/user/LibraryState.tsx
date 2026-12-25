@@ -4,7 +4,7 @@ import {
   type SavedSearch,
 } from "../api/library";
 import type { SearchRequest } from "../api/types";
-import { WriteQueue, type QueueState } from "./queue";
+import { sleep, WriteQueue, type QueueState } from "./queue";
 import { sessionEnded, setSignOutGuard, useAccount } from "./Session";
 
 export type LibraryStatus = "loading" | "ready" | "signed-out" | "unavailable" | "error";
@@ -410,7 +410,8 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
         return await library.export(options(), format, folder, notes);
       } catch (reason) {
         if (!(reason instanceof LibraryError) || reason.kind !== "busy" || attempt >= tries || life.current.signal.aborted) throw reason;
-        await new Promise((resolve) => setTimeout(resolve, Math.min(reason.wait ?? 5000, 10_000)));
+        await sleep(Math.min(reason.wait ?? 5000, 10_000), life.current.signal);
+        if (life.current.signal.aborted) throw reason;
       }
     }
   }

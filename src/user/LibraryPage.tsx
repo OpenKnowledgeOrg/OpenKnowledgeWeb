@@ -1,5 +1,5 @@
 import { Download, Folder as FolderIcon, FolderPlus, Layers, Pencil, Search, Trash2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   cleanNote, COLOURS, MAX_FILTER, MAX_NAME, MAX_NOTE, PAGE, type Colour, type ExportFormat, type Folder, type SavedPaper,
   type SavedSearch,
@@ -216,6 +216,12 @@ function Note({ saved }: { saved: SavedPaper }) {
   const current = useRef(saved);
   current.current = saved;
   const timer = useRef<number>(undefined);
+  // Where the caret goes once a cleaned paste is shown, instead of the end of the note.
+  const caret = useRef<{ field: HTMLTextAreaElement; at: number } | null>(null);
+  useLayoutEffect(() => {
+    caret.current?.field.setSelectionRange(caret.current.at, caret.current.at);
+    caret.current = null;
+  }, [draft]);
   const id = useId();
   const key = `note:${saved.paper.id}`;
   const title = saved.paper.title || "Untitled paper";
@@ -267,7 +273,9 @@ function Note({ saved }: { saved: SavedPaper }) {
       <textarea id={id} autoFocus value={draft} maxLength={MAX_NOTE} rows={4}
         onChange={(event) => {
           // The field shows the text as it is stored: pasted control characters are left out.
-          const text = cleanNote(event.target.value);
+          const field = event.currentTarget;
+          const text = cleanNote(field.value);
+          if (text !== field.value && text !== draft) caret.current = { field, at: cleanNote(field.value.slice(0, field.selectionStart)).length };
           setDraft(text);
           typed.current = text;
           drafting(key, text !== sent.current);

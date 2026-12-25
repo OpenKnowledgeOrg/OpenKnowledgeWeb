@@ -26,7 +26,8 @@ export interface QueueState {
 const TRIES = 5;
 /** A longer Retry-After is not waited out: the change is shown as not saved at once. */
 const LONGEST_WAIT = 30_000;
-const sleep = (ms: number, signal: AbortSignal) =>
+/** Waits, or stops waiting early when the signal aborts. */
+export const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
