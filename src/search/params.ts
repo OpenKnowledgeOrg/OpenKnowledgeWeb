@@ -107,3 +107,12 @@ export function fragmentFromState(state: SearchState): string {
 export function searchRequest(state: SearchState): SearchRequest {
   return { ...filters(state), limit: PAGE_SIZE, offset: state.offset };
 }
+
+/** A saved search as a new search, checked like a link. */
+export function stateFromRequest(request: SearchRequest): SearchState {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(request)) {
+    if (key !== "limit" && key !== "offset" && value !== undefined && value !== null) params.set(key, String(value));
+  }
+  return stateFromUrl(`#${params.toString()}`);
+}
