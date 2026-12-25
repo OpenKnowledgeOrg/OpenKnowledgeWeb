@@ -26,7 +26,7 @@ export function PrivacyPage() {
         <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-12 pb-16 space-y-10 text-base text-sec leading-relaxed">
           <div className="space-y-3">
             <h1 className="type-hero-display text-ink">Privacy</h1>
-            <p>This page explains which personal data OpenKnowledge processes. Last updated: 24 December 2026.</p>
+            <p>This page explains which personal data OpenKnowledge processes. Last updated: 25 December 2026.</p>
           </div>
 
           <Section title="Who is responsible">
@@ -61,8 +61,9 @@ export function PrivacyPage() {
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
                 your email address and, depending on how you sign in, details such as your name, until we delete your
                 account there. Our own database keeps only your WorkOS user ID, our own ID and a few dates, such as
-                your last sign-in. This entry can stay after your account is deleted at WorkOS. When you sign out, we
-                also keep the ID of that session for at least 15 days, so that nobody can use it again.
+                your last sign-in. We delete this entry within 30 days after your account is removed. If you take part
+                in our user study, we may keep it until the study has ended. When you sign out, we also keep the ID
+                of that session for at least 15 days, so that nobody can use it again.
               </li>
               <li>
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
@@ -86,12 +87,14 @@ export function PrivacyPage() {
                 where it started. It lasts up to 10 minutes.
               </li>
               <li>
-                <strong className="text-ink">__Host-ok_session</strong> keeps you signed in for up to 14 days. It is
-                removed when you sign out here, or at the latest 14 days after your last visit.
+                <strong className="text-ink">__Host-ok_session</strong> keeps you signed in until you close your
+                browser, or for up to 14 days after your last visit if you choose “Keep me signed in”. Signing out
+                here removes it.
               </li>
             </ul>
             <p>
-              Both are encrypted. We use no cookies for statistics or advertising, so we do not ask for your consent.
+              Both are encrypted. We use no cookies for statistics or advertising. You can block cookies in your
+              browser, but then you cannot sign in.
               The sign-in page belongs to WorkOS, which sets its own cookies there to sign you in and to keep out
               bots. If we cannot confirm that you were signed out, your browser also remembers that until the page has
               loaded again.
@@ -125,15 +128,18 @@ export function PrivacyPage() {
               </li>
             </ul>
             <p>
-              Data can therefore reach the USA and, through Cloudflare, other countries. The data processing terms of
-              Cloudflare, Google and WorkOS cover this with the EU standard contractual clauses or a recognised data
-              protection framework.
+              Data can therefore reach the USA and, through Cloudflare, other countries. Cloudflare, Google and GitHub
+              are certified under the EU-US and Swiss-US Data Privacy Frameworks. For WorkOS, and for Cloudflare in
+              other countries, the EU standard contractual clauses apply. You find them in the data processing terms
+              of{" "}
+              <a href="https://workos.com/legal/dpa" className="text-ink underline">WorkOS</a> and{" "}
+              <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" className="text-ink underline">Cloudflare</a>.
             </p>
           </Section>
 
           <Section title="Your rights">
             <p>
-              You can ask us for access to your data, a copy, correction, deletion or restriction, and you can object
+              You can ask us for access to your data, a copy in a common format, correction, deletion or restriction, and you can object
               to its use. We do not store searches together with an IP address, a name or an account, so we usually
               cannot tell which ones are yours.
             </p>
