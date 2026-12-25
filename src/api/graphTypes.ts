@@ -61,6 +61,7 @@ export interface GraphExploreRequest {
 export interface GraphProvenance {
   /** Release per source, null if the source did not state it. */
   releases: Record<string, string | null>;
+  /** Behind similar papers, clusters or scores. Different models are joined by ", ". */
   embedding_model: string | null;
   intent_model: string | null;
   archetype_model: string | null;
@@ -83,12 +84,20 @@ export interface ScoreSignalDetail {
   raw: number | null;
   /** 0 to 1. */
   normalized: number | null;
-  /** The share of the total after unavailable signals gave up theirs. */
+  /** As in the preset or `custom_weights`. Only the ratios between signals matter. */
+  requested_weight: number;
+  /** The share of the total after unavailable signals gave up theirs, 0 to 1. */
   weight_effective: number;
+  /** `normalized` times `weight_effective`. The contributions add up to the total. */
+  contribution: number;
+  explanation: string;
 }
 
 export interface NodeOKScore {
+  /** 0 to 1. */
   total: number;
+  /** The total on a scale from 0 to 5, rounded for display. */
+  display_score: number;
   preset: OKScorePreset;
   active_signals: SignalName[];
   missing_signals: SignalName[];

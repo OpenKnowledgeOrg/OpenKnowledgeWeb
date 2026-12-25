@@ -37,6 +37,7 @@ export interface ScoreRow {
   text: string;
   /** What the signal adds to the total, null if it is not available. */
   contribution: number | null;
+  explanation: string;
 }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -44,16 +45,17 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 /** Lists the signals of a score by their contribution, the unavailable ones last. */
 export function formatScoreBreakdown(score: NodeOKScore): ScoreRow[] {
   return score.breakdown
-    .map(({ signal, available, normalized, weight_effective }): ScoreRow => {
+    .map(({ signal, available, normalized, weight_effective, contribution, explanation }): ScoreRow => {
       const label = SIGNAL_LABELS[signal];
       return available && normalized !== null
         ? {
             signal,
             label,
             text: `${percent(normalized)} × ${percent(weight_effective)} weight`,
-            contribution: normalized * weight_effective,
+            contribution,
+            explanation,
           }
-        : { signal, label, text: "Not available", contribution: null };
+        : { signal, label, text: "Not available", contribution: null, explanation };
     })
     .sort((a, b) => (b.contribution ?? -1) - (a.contribution ?? -1));
 }

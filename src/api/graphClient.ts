@@ -11,6 +11,14 @@ export class GraphError extends Error {
   }
 }
 
+function busy(response: Response) {
+  const seconds = response.headers.get("Retry-After") ?? "";
+  const wait = !/^[1-9]\d{0,4}$/.test(seconds) ? "a moment" : seconds === "1" ? "1 second" : `${seconds} seconds`;
+  return new GraphError("unavailable", `The citation graph is busy. Try again in ${wait}.`);
+}
+
+const isObject = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** Explores the citations around the seeds. Sends nothing while `GRAPH_ENABLED` is false. */
 export async function exploreGraph(request: GraphExploreRequest, signal: AbortSignal): Promise<GraphExploreResponse> {
   if (!GRAPH_ENABLED) throw new GraphError("disabled", "The citation graph isn’t available yet.");
@@ -26,7 +34,7 @@ export async function exploreGraph(request: GraphExploreRequest, signal: AbortSi
     throw new GraphError("network", "Check your connection and try again.");
   }
   if (response.status === 400) throw new GraphError("invalid", "Check the selected papers and settings, then try again.");
-  if (response.status === 429) throw new GraphError("unavailable", "The citation graph is busy. Try again in a moment.");
+  if (response.status === 429) throw busy(response);
   if (response.status === 504) {
     throw new GraphError("unavailable", "This graph took too long. Try again with fewer papers or hops.");
   }
@@ -39,7 +47,7 @@ export async function exploreGraph(request: GraphExploreRequest, signal: AbortSi
   if (graph?.schema_version !== 1) {
     throw new GraphError("unexpected", "The citation graph has an unknown format. Reload the page and try again.");
   }
-  if (!graph.provenance || ![graph.nodes, graph.edges, graph.hierarchy].every(Array.isArray)) {
+  if (!isObject(graph.provenance) || ![graph.nodes, graph.edges, graph.hierarchy].every(Array.isArray)) {
     throw new GraphError("unexpected", "The citation graph returned an unreadable response.");
   }
   return graph;
