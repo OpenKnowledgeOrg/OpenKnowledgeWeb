@@ -1,14 +1,17 @@
 import { CloudUpload, FileUp, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Busy, RESOLVE_BATCH, resolveReferences, SearchError } from "../api/client";
+import { Busy, NotAvailable, RESOLVE_BATCH, resolveReferences, SearchError } from "../api/client";
 import type { Paper, Resolution } from "../api/types";
 import { type BibProblem, decode, parseBibtex } from "./parse";
 import { type BibReference, bibReference } from "./references";
 
-// Larger lists take long to check, and the server takes 12 batches at once, then 20 a minute.
+// Larger lists take long to check: the server takes 12 batches in a row, then 20 a minute.
 const MAX_REFERENCES = 500;
 const MAX_BYTES = 10 * 1024 * 1024;
-const BUSY_RETRIES = 5;
+// One list at a time is matched for everyone, so a busy answer can come a few times in a row.
+const BUSY_RETRIES = 10;
+// Problems listed, the rest only counted.
+const MAX_PROBLEMS = 100;
 
 interface Row extends BibReference {
   result?: Resolution | undefined;
@@ -21,6 +24,8 @@ interface Import {
   rows: Row[];
   problems: BibProblem[];
   legacy: boolean;
+  /** References sent for matching, and how many of them have been. */
+  queued: number;
   checked: number;
   waiting?: number | undefined;
   done: boolean;
@@ -88,8 +93,13 @@ export function BibImport({ onClose }: { onClose: () => void }) {
 
   useLayoutEffect(() => {
     const element = dialog.current!;
+    const opener = document.activeElement;
     element.showModal();
-    return () => element.close();
+    return () => {
+      element.close();
+      // The dialog leaves the page with its opener's focus, so give it back.
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, []);
   useEffect(() => () => running.current?.abort(), []);
 
@@ -114,7 +124,7 @@ export function BibImport({ onClose }: { onClose: () => void }) {
       else if (queue.length >= MAX_REFERENCES) row.skipped = `Not checked: only the first ${MAX_REFERENCES} references of a file are checked.`;
       else queue.push(row);
     }
-    let current: Import = { name: file.name, rows, problems, legacy, checked: 0, done: false };
+    let current: Import = { name: file.name, rows, problems, legacy, queued: queue.length, checked: 0, done: false };
     const update = (change: Partial<Import>) => {
       current = { ...current, ...change };
       if (!signal.aborted) setState(current);
@@ -126,7 +136,11 @@ export function BibImport({ onClose }: { onClose: () => void }) {
       for (let attempt = 0; ; attempt++) {
         try {
           const result = await resolveReferences(batch.map((row) => row.reference!), signal);
-          batch.forEach((row, i) => { row.result = result.data[i]; });
+          batch.forEach((row, i) => {
+            const answer = result.data[i]!;
+            if (answer.status === "not_checked") row.skipped = "Not checked: its search took too long. Try again later.";
+            else row.result = answer;
+          });
           break;
         } catch (error) {
           if (signal.aborted) return;
@@ -138,7 +152,7 @@ export function BibImport({ onClose }: { onClose: () => void }) {
             continue;
           }
           const reason = error instanceof SearchError ? error.message : "Matching failed.";
-          if (error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy)) {
+          if (error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy || error instanceof NotAvailable)) {
             for (const row of queue.slice(start)) row.skipped = `Not checked: ${reason}`;
             return update({ waiting: undefined, checked: start, done: true, error: reason });
           }
@@ -163,14 +177,14 @@ export function BibImport({ onClose }: { onClose: () => void }) {
     missing: rows.filter((row) => row.result?.status === "not_found"),
     skipped: rows.filter((row) => row.skipped),
   };
-  const total = rows.length - groups.skipped.length;
+  const answered = rows.filter((row) => row.result).length;
   const status = !state
     ? message || "Choose a .bib file to match its references to papers in the index."
     : !state.done
       ? state.waiting
         ? `The server is busy. Going on in ${state.waiting} seconds…`
-        : `Checked ${state.checked.toLocaleString()} of ${total.toLocaleString()} references…`
-      : state.error ?? `Checked ${total.toLocaleString()} of ${rows.length.toLocaleString()} references.`;
+        : `Checked ${state.checked.toLocaleString()} of ${state.queued.toLocaleString()} references…`
+      : state.error ?? `Checked ${answered.toLocaleString()} of ${rows.length.toLocaleString()} references.`;
 
   return (
     <dialog
@@ -242,17 +256,27 @@ export function BibImport({ onClose }: { onClose: () => void }) {
               {groups.missing.map((row, i) => <Entry key={i} row={row} />)}
             </Group>
             <Group title="NOT CHECKED" count={groups.skipped.length}>
-              {groups.skipped.map((row, i) => (
+              {groups.skipped.slice(0, MAX_REFERENCES).map((row, i) => (
                 <Entry key={i} row={row}><div className="text-sec">{row.skipped}</div></Entry>
               ))}
+              {groups.skipped.length > MAX_REFERENCES && (
+                <li className="py-1.5 border-t ok-divider text-mut">
+                  And {(groups.skipped.length - MAX_REFERENCES).toLocaleString()} more.
+                </li>
+              )}
             </Group>
             <Group title="COULD NOT BE READ" count={state.problems.length} open>
-              {state.problems.map((problem, i) => (
+              {state.problems.slice(0, MAX_PROBLEMS).map((problem, i) => (
                 <li key={i} className="py-1.5 border-t ok-divider first:border-t-0 text-sec">
                   Line {problem.line.toLocaleString()}
                   {problem.key && <span className="font-mono-metric"> {problem.key}</span>}: {problem.message}
                 </li>
               ))}
+              {state.problems.length > MAX_PROBLEMS && (
+                <li className="py-1.5 border-t ok-divider text-mut">
+                  And {(state.problems.length - MAX_PROBLEMS).toLocaleString()} more.
+                </li>
+              )}
             </Group>
           </div>
         </div>

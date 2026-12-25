@@ -84,6 +84,13 @@ export class Busy extends SearchError {
   }
 }
 
+/** The server has no matching, or something other than the app answers. */
+export class NotAvailable extends SearchError {
+  constructor() {
+    super("unavailable", "Matching references isn’t available here.");
+  }
+}
+
 export async function resolveReferences(references: Reference[], signal: AbortSignal): Promise<ResolveResponse> {
   const response = await read("/api/v1/papers/resolve", signal, { references });
   if (response.status === 429) {
@@ -91,7 +98,9 @@ export async function resolveReferences(references: Reference[], signal: AbortSi
     throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
   }
   if (response.status === 400) throw new SearchError("invalid", "Some references could not be read by the server.");
+  if (response.status === 404 || response.status === 405) throw new NotAvailable();
   if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
+  if (!response.headers.get("content-type")?.includes("json")) throw new NotAvailable();
   const result: ResolveResponse | null = await response.json().catch(() => null);
   if (!Array.isArray(result?.data) || result.data.length !== references.length) {
     throw new SearchError("unexpected", "Matching returned an unreadable response.");

@@ -78,7 +78,7 @@ export interface Reference {
 }
 
 export interface Resolution {
-  status: "matched" | "uncertain" | "not_found";
+  status: "matched" | "uncertain" | "not_found" | "not_checked";
   by: "doi" | "arxiv" | "title" | null;
   papers: Paper[];
 }
