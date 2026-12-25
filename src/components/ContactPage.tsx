@@ -1,9 +1,10 @@
 import { ArrowLeft, Code2, ExternalLink, Mail, MessageSquare, ShieldAlert } from "lucide-react";
 import type { HomeView } from "../Home";
-import { FEEDBACK_AVAILABLE, FeedbackForm } from "../feedback/Feedback";
+import { openFeedback, useFeedback } from "../feedback/Feedback";
 import { FeaturesFooter } from "./FeaturesSections";
 
 export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => void }) {
+  const feedback = useFeedback();
   return (
     <main id="view-contact" className="flex-1 home-hero-wash">
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-10 pb-12">
@@ -37,8 +38,21 @@ export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => vo
 
               <div className="space-y-4">
                 <h2 className="type-h3 text-ink">Send us feedback</h2>
-                {FEEDBACK_AVAILABLE ? (
-                  <FeedbackForm />
+                {feedback ? (
+                  <>
+                    <p className="text-base text-sec leading-relaxed">
+                      Tell us about a problem, wrong paper data or an idea. The form shows everything it sends, and
+                      we only see your email address if you enter one.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openFeedback()}
+                      className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[#757baf] hover:opacity-90 transition-opacity inline-flex items-center gap-1.5"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Write feedback</span>
+                    </button>
+                  </>
                 ) : (
                   <>
                     <p className="text-base text-sec leading-relaxed">

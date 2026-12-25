@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { BrandMark } from "../Home";
-import { FeedbackDialog } from "../feedback/Feedback";
+import { FeedbackButton } from "../feedback/Feedback";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -70,6 +70,11 @@ export function PrivacyPage() {
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
                 their papers. They come from Semantic Scholar and stay in our database as long as the paper does.
               </li>
+              <li>
+                <strong className="text-ink">Feedback, if you send it.</strong> We keep the topic, your message, the
+                page and the details the form shows before you send it, and your email address only if you enter one,
+                for 365 days.
+              </li>
             </ul>
             <p>
               The legal basis under the GDPR is our legitimate interest in running a working and secure search for
@@ -124,10 +129,6 @@ export function PrivacyPage() {
                 if you choose to sign in with them.
               </li>
               <li>
-                <strong className="text-ink">Sentry (USA)</strong> receives what you send with the feedback form and
-                sees your IP address while it does. It keeps feedback for up to 90 days.
-              </li>
-              <li>
                 <strong className="text-ink">GitHub (USA)</strong> also hosts the preview at
                 openknowledgeorg.github.io and logs the IP addresses of its visitors. The preview sends no searches.
               </li>
@@ -155,7 +156,7 @@ export function PrivacyPage() {
           </Section>
         </div>
       </main>
-      <FeedbackDialog />
+      <FeedbackButton />
     </>
   );
 }
