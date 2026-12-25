@@ -1,6 +1,6 @@
 import { searchRequest, type SearchState } from "../search/params";
 import { AccessDenied, sessionFetch } from "../user";
-import type { Paper, PaperDetail, SearchRequest, SearchResponse } from "./types";
+import type { Paper, PaperDetail, Reference, ResolveResponse, SearchRequest, SearchResponse } from "./types";
 
 export class SearchError extends Error {
   constructor(
@@ -21,7 +21,7 @@ function busy(response: Response) {
   return new SearchError("unavailable", `Search is busy. Try again in ${wait}.`);
 }
 
-async function read(path: string, signal: AbortSignal, body?: SearchRequest) {
+async function read(path: string, signal: AbortSignal, body?: SearchRequest | { references: Reference[] }) {
   if (import.meta.env.MODE === "preview") {
     throw new SearchError("preview", "This preview isn’t connected to the paper index. Your query stays in this browser.");
   }
@@ -73,4 +73,28 @@ export async function searchPapers(state: SearchState, signal: AbortSignal): Pro
     throw new SearchError("unexpected", "Search returned an unreadable response.");
   }
   return page;
+}
+
+/** Sent a few references at a time, as the server takes at most this many. */
+export const RESOLVE_BATCH = 25;
+
+export class Busy extends SearchError {
+  constructor(readonly seconds: number) {
+    super("unavailable", "Matching is busy.");
+  }
+}
+
+export async function resolveReferences(references: Reference[], signal: AbortSignal): Promise<ResolveResponse> {
+  const response = await read("/api/v1/papers/resolve", signal, { references });
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get("Retry-After"));
+    throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
+  }
+  if (response.status === 400) throw new SearchError("invalid", "Some references could not be read by the server.");
+  if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
+  const result: ResolveResponse | null = await response.json().catch(() => null);
+  if (!Array.isArray(result?.data) || result.data.length !== references.length) {
+    throw new SearchError("unexpected", "Matching returned an unreadable response.");
+  }
+  return result;
 }

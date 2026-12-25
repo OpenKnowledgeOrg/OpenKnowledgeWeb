@@ -1,0 +1,266 @@
+import { CloudUpload, FileUp, X } from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Busy, RESOLVE_BATCH, resolveReferences, SearchError } from "../api/client";
+import type { Paper, Resolution } from "../api/types";
+import { type BibProblem, decode, parseBibtex } from "./parse";
+import { type BibReference, bibReference } from "./references";
+
+// Larger lists take long to check, and the server takes 12 batches at once, then 20 a minute.
+const MAX_REFERENCES = 500;
+const MAX_BYTES = 10 * 1024 * 1024;
+const BUSY_RETRIES = 5;
+
+interface Row extends BibReference {
+  result?: Resolution | undefined;
+  /** Why it was not checked. */
+  skipped?: string;
+}
+
+interface Import {
+  name: string;
+  rows: Row[];
+  problems: BibProblem[];
+  legacy: boolean;
+  checked: number;
+  waiting?: number | undefined;
+  done: boolean;
+  error?: string | undefined;
+}
+
+const button = "px-3.5 py-1.5 rounded-xl text-xs font-semibold";
+const link = "hover:underline text-[var(--accent-primary-text)]";
+
+function paperUrl(paper: Paper) {
+  return `#q=${encodeURIComponent(`corpusid:${paper.id}`)}`;
+}
+
+function PaperLink({ paper }: { paper: Paper }) {
+  const first = paper.authors?.[0];
+  return (
+    <a href={paperUrl(paper)} target="_blank" rel="noopener" className={link}>
+      {paper.title || "Untitled paper"}
+      <span className="text-mut"> · {[paper.year ?? "year unknown", first].filter(Boolean).join(" · ")}</span>
+    </a>
+  );
+}
+
+function Entry({ row, children }: { row: Row; children?: ReactNode }) {
+  return (
+    <li className="py-2 space-y-1 border-t ok-divider first:border-t-0">
+      <div className="text-ink">{row.title || "No title"}</div>
+      <div className="text-mut">
+        <span className="font-mono-metric">{row.entry.key}</span>
+        {row.authors && ` · ${row.authors}`}
+        {row.year && ` · ${row.year}`}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+const BY = { doi: "by DOI", arxiv: "by arXiv ID", title: "by title, year and first author" };
+
+function Group({ title, count, open, children }: { title: string; count: number; open?: boolean; children: ReactNode }) {
+  if (!count) return null;
+  return (
+    <details open={open} className="rounded-xl ok-recessed-soft px-3 py-2">
+      <summary className="cursor-pointer type-h6 text-sec">
+        {title} <span className="font-mono-metric">{count.toLocaleString()}</span>
+      </summary>
+      <ul className="text-xs pt-1">{children}</ul>
+    </details>
+  );
+}
+
+function wait(seconds: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, seconds * 1000);
+    signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+  });
+}
+
+export function BibImport({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const running = useRef<AbortController>(null);
+  const [state, setState] = useState<Import>();
+  const [message, setMessage] = useState("");
+
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  useEffect(() => () => running.current?.abort(), []);
+
+  async function check(file: File) {
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
+    const { signal } = controller;
+    if (file.size > MAX_BYTES) {
+      setState(undefined);
+      setMessage("This file is larger than 10 MB. Split it and import the parts.");
+      return;
+    }
+    setMessage("Reading the file…");
+    const { text, legacy } = decode(await file.arrayBuffer());
+    if (signal.aborted) return;
+    const { entries, problems } = parseBibtex(text);
+    const rows: Row[] = entries.map(bibReference);
+    const queue: Row[] = [];
+    for (const row of rows) {
+      if (!row.reference) row.skipped = "No DOI, arXiv ID or title to match.";
+      else if (queue.length >= MAX_REFERENCES) row.skipped = `Not checked: only the first ${MAX_REFERENCES} references of a file are checked.`;
+      else queue.push(row);
+    }
+    let current: Import = { name: file.name, rows, problems, legacy, checked: 0, done: false };
+    const update = (change: Partial<Import>) => {
+      current = { ...current, ...change };
+      if (!signal.aborted) setState(current);
+    };
+    update({});
+    setMessage("");
+    for (let start = 0; start < queue.length; start += RESOLVE_BATCH) {
+      const batch = queue.slice(start, start + RESOLVE_BATCH);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const result = await resolveReferences(batch.map((row) => row.reference!), signal);
+          batch.forEach((row, i) => { row.result = result.data[i]; });
+          break;
+        } catch (error) {
+          if (signal.aborted) return;
+          if (error instanceof Busy && attempt < BUSY_RETRIES) {
+            update({ waiting: error.seconds });
+            await wait(error.seconds, signal).catch(() => undefined);
+            if (signal.aborted) return;
+            update({ waiting: undefined });
+            continue;
+          }
+          const reason = error instanceof SearchError ? error.message : "Matching failed.";
+          if (error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy)) {
+            for (const row of queue.slice(start)) row.skipped = `Not checked: ${reason}`;
+            return update({ waiting: undefined, checked: start, done: true, error: reason });
+          }
+          batch.forEach((row) => { row.skipped = `Not checked: ${reason}`; });
+          break;
+        }
+      }
+      update({ checked: Math.min(start + RESOLVE_BATCH, queue.length), rows: [...rows] });
+    }
+    update({ done: true });
+  }
+
+  function choose(files: FileList | null) {
+    const file = files?.[0];
+    if (file) check(file).catch(() => setMessage("This file could not be read."));
+  }
+
+  const rows = state?.rows ?? [];
+  const groups = {
+    matched: rows.filter((row) => row.result?.status === "matched"),
+    uncertain: rows.filter((row) => row.result?.status === "uncertain"),
+    missing: rows.filter((row) => row.result?.status === "not_found"),
+    skipped: rows.filter((row) => row.skipped),
+  };
+  const total = rows.length - groups.skipped.length;
+  const status = !state
+    ? message || "Choose a .bib file to match its references to papers in the index."
+    : !state.done
+      ? state.waiting
+        ? `The server is busy. Going on in ${state.waiting} seconds…`
+        : `Checked ${state.checked.toLocaleString()} of ${total.toLocaleString()} references…`
+      : state.error ?? `Checked ${total.toLocaleString()} of ${rows.length.toLocaleString()} references.`;
+
+  return (
+    <dialog
+      ref={dialog}
+      id="bib-modal"
+      aria-labelledby="bib-title"
+      aria-describedby="bib-status"
+      className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-2xl max-h-[90dvh] p-5 space-y-4 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px] [overflow-wrap:anywhere]"
+      onCancel={onClose}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        choose(event.dataTransfer.files);
+      }}
+    >
+      <div className="flex items-center justify-between pb-3 border-b ok-divider">
+        <div className="flex items-center gap-2">
+          <FileUp className="w-4 h-4 text-[#757baf]" />
+          <h3 id="bib-title" className="type-h4 text-ink">Import BibTeX (.bib) Reference List</h3>
+        </div>
+        <button aria-label="Close import dialog" onClick={onClose} className="text-mut hover:text-ink"><X className="w-4 h-4" /></button>
+      </div>
+      <p className="text-xs text-sec">
+        Match the references in a <span className="font-mono-metric">.bib</span> file to papers in the index. The file
+        stays in your browser. Only each reference’s DOI, arXiv ID, title, first author and year are sent.
+      </p>
+      <div className="rounded-2xl ok-recessed-soft p-4 text-center space-y-2">
+        {!state && <CloudUpload className="w-7 h-7 mx-auto text-[#757baf]" />}
+        <input ref={input} type="file" accept=".bib,.bibtex,text/x-bibtex,text/plain" className="sr-only" tabIndex={-1}
+          aria-hidden="true" onChange={(event) => { choose(event.target.files); event.target.value = ""; }} />
+        <button onClick={() => input.current?.click()} className={`${button} ok-card text-ink`}>
+          {state ? "Choose another .bib file" : "Choose local .bib file"}
+        </button>
+        {state && <p className="text-xs text-mut font-mono-metric">{state.name}</p>}
+      </div>
+      {state && (
+        <div className="space-y-3">
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            {([["Matched", groups.matched], ["Uncertain", groups.uncertain], ["Not found", groups.missing], ["Not checked", [...groups.skipped, ...state.problems]]] as const).map(([label, group]) => (
+              <div key={label} className="rounded-xl ok-recessed-soft py-2">
+                <dt className="type-h6 text-mut">{label}</dt>
+                <dd className="type-h4 text-ink font-mono-metric">{group.length.toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
+          {state.legacy && <p className="text-xs text-sec">This file is not UTF-8, so it was read as Windows-1252. Check accented names.</p>}
+          <div className="space-y-2 max-h-[45dvh] overflow-y-auto">
+            <Group title="MATCHED" count={groups.matched.length}>
+              {groups.matched.map((row, i) => (
+                <Entry key={i} row={row}>
+                  <div>
+                    <PaperLink paper={row.result!.papers[0]!} />
+                    <span className="text-mut"> · {BY[row.result!.by!]}</span>
+                  </div>
+                </Entry>
+              ))}
+            </Group>
+            <Group title="UNCERTAIN" count={groups.uncertain.length} open>
+              {groups.uncertain.map((row, i) => (
+                <Entry key={i} row={row}>
+                  <div className="text-sec">May be:</div>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {row.result!.papers.map((paper) => <li key={paper.id}><PaperLink paper={paper} /></li>)}
+                  </ul>
+                </Entry>
+              ))}
+            </Group>
+            <Group title="NOT FOUND" count={groups.missing.length}>
+              {groups.missing.map((row, i) => <Entry key={i} row={row} />)}
+            </Group>
+            <Group title="NOT CHECKED" count={groups.skipped.length}>
+              {groups.skipped.map((row, i) => (
+                <Entry key={i} row={row}><div className="text-sec">{row.skipped}</div></Entry>
+              ))}
+            </Group>
+            <Group title="COULD NOT BE READ" count={state.problems.length} open>
+              {state.problems.map((problem, i) => (
+                <li key={i} className="py-1.5 border-t ok-divider first:border-t-0 text-sec">
+                  Line {problem.line.toLocaleString()}
+                  {problem.key && <span className="font-mono-metric"> {problem.key}</span>}: {problem.message}
+                </li>
+              ))}
+            </Group>
+          </div>
+        </div>
+      )}
+      <div className="flex items-center justify-end gap-2 pt-2 border-t ok-divider">
+        <p id="bib-status" role="status" className="mr-auto text-xs text-sec">{status}</p>
+        <button onClick={onClose} className={`${button} ok-recessed text-sec`}>Close</button>
+      </div>
+    </dialog>
+  );
+}

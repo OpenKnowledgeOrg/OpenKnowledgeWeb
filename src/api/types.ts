@@ -66,3 +66,24 @@ export interface SearchResponse {
   meta: SearchMeta;
   links: Record<string, string>;
 }
+
+/** One entry of `POST /api/v1/papers/resolve`. Only these fields of a reference list leave the browser. */
+export interface Reference {
+  doi?: string;
+  arxiv?: string;
+  title?: string;
+  /** The first author's family name. */
+  author?: string;
+  year?: number;
+}
+
+export interface Resolution {
+  status: "matched" | "uncertain" | "not_found";
+  by: "doi" | "arxiv" | "title" | null;
+  papers: Paper[];
+}
+
+export interface ResolveResponse {
+  data: Resolution[];
+  snapshot: string | null;
+}
