@@ -1,5 +1,6 @@
 import { Bookmark, ChevronDown, ChevronRight, GitFork, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
+import { doiLink } from "../api/links";
 import type { Paper } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
 import { abstractsHidden, IdentifierRow } from "./ResultCard";
@@ -92,7 +93,7 @@ function NodeInspector({ paper, close, notify }: { paper: Paper; close: () => vo
         <span className="px-2 py-0.5 rounded ok-recessed text-ink">Score —</span>
         <span className="text-mut">{paper.citation_count?.toLocaleString() ?? "—"} citations</span>
       </div>
-      <IdentifierRow label="DOI" value={paper.ids.doi} url="https://doi.org/" notify={notify} />
+      <IdentifierRow {...(doiLink(paper.ids.doi) ?? { label: "DOI", value: null, href: null })} notify={notify} />
       <p className="text-xs text-sec leading-relaxed">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable")}</p>
       <p className="text-xs text-mut">Semantic Scholar · {paper.release || "release not stated"}
         {paper.abstract_source === "openalex" && " · Abstract from OpenAlex"}</p>
