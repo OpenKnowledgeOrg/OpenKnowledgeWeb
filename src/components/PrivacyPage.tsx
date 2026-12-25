@@ -62,8 +62,7 @@ export function PrivacyPage() {
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
                 your email address and, depending on how you sign in, details such as your name, until we delete your
                 account there. Apart from your library and feedback you link to it, our own database keeps only your
-                WorkOS user ID, our own ID
-                and a few dates, such as your last sign-in. We delete this entry within 30 days after your account is
+                WorkOS user ID, our own ID and a few dates, such as your last sign-in. We delete this entry within 30 days after your account is
                 removed. If you take part in our user study, we may keep it until the study has ended. When you sign
                 out, we also keep the ID of that session for at least 15 days, so that nobody can use it again.
               </li>
@@ -102,8 +101,8 @@ export function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-ink">__Host-ok_session</strong> keeps you signed in until you close your
-                browser, or for up to 14 days after your last visit if you choose “Keep me signed in”. Signing out
-                here removes it.
+                browser, or for up to 14 days after you sign in if you choose “Keep me signed in”. Signing out here
+                removes it.
               </li>
             </ul>
             <p>
@@ -156,8 +155,7 @@ export function PrivacyPage() {
               You can ask us for access to your data, a copy in a common format, correction, deletion or restriction, and you can object
               to its use. We store a search with your account only if you save it in your library or send it with
               feedback that you link to your account, and with your email address only if you send it with feedback
-              and enter your address. Otherwise we do not store searches
-              together with an IP address, a name or an account, so we usually cannot tell which ones are yours.
+              and enter your address. Otherwise we do not store searches together with an IP address, a name or an account, so we usually cannot tell which ones are yours.
             </p>
             <p>
               You can also complain to a data protection authority, for example the Federal Data Protection and
