@@ -12,6 +12,8 @@ export type ClusteringMethod =
 export type OKScorePreset = "balanced" | "foundational" | "recent_rising" | "custom";
 export type SignalName = "relevance" | "recency_velocity" | "graph_authority" | "archetype_boost";
 export type LabelSource = "ctfidf" | "llm";
+/** How a paper got into the graph: requested, over citations, or by similarity to the seeds. */
+export type DiscoverySource = "seed" | "citation" | "semantic_ann";
 /** The v0.5 taxonomy. A paper can have several tags. */
 export type ArchetypeTag =
   | "empirical" | "methodological" | "survey" | "dataset_benchmark" | "theoretical"
@@ -36,6 +38,11 @@ export interface GraphExploreRequest {
   max_nodes?: number;
   /** 0 to 20000. Default 5000. */
   max_edges?: number;
+  /** Papers similar to the seeds to add where citations leave room under `max_nodes`, 0 to 500. Default 0, which is off. */
+  semantic_expansion_limit?: number;
+  /** Inclusive publication years, 0 to 9999. They restrict only those similar papers. */
+  expansion_year_min?: number | null;
+  expansion_year_max?: number | null;
   /** Default "hybrid_leiden". */
   clustering_method?: ClusteringMethod;
   /** Layers of the hierarchy, 1 to 4. Default 2. */
@@ -61,6 +68,12 @@ export interface GraphProvenance {
   /** As requested. `clustering_engine` is what ran, which can be a fallback. */
   clustering_method: ClusteringMethod;
   clustering_engine: string;
+  /** `max_nodes` left out papers. */
+  nodes_truncated: boolean;
+  /** `max_edges` left out citations between the papers shown. */
+  edges_truncated: boolean;
+  /** Nodes whose `discovery_source` is "semantic_ann". */
+  semantic_candidates_added: number;
   elapsed_ms: number;
 }
 
@@ -90,7 +103,8 @@ export interface NodeArchetype {
 
 export interface GraphNode {
   id: CorpusId;
-  /** 0 for a seed. */
+  discovery_source: DiscoverySource;
+  /** 0 for seeds only. A paper found by similarity counts as one step away. */
   hop: number;
   title: string | null;
   year: number | null;

@@ -1,6 +1,6 @@
 /** Everything a view needs to request and describe a citation graph. */
 
-import type { ArchetypeTag, ClusterLayer, GraphNode, NodeOKScore, SignalName } from "../api/graphTypes";
+import type { ArchetypeTag, ClusterLayer, DiscoverySource, GraphNode, NodeOKScore, SignalName } from "../api/graphTypes";
 
 export { exploreGraph, GraphError } from "../api/graphClient";
 export type * from "../api/graphTypes";
@@ -15,6 +15,12 @@ export const ARCHETYPE_LABELS: Record<ArchetypeTag, string> = {
   opinion: "Opinion",
   interpretive: "Interpretive",
   non_research: "Non-research",
+};
+
+export const DISCOVERY_LABELS: Record<DiscoverySource, string> = {
+  seed: "Starting paper",
+  citation: "Found through citations",
+  semantic_ann: "Found by similarity",
 };
 
 export const SIGNAL_LABELS: Record<SignalName, string> = {
