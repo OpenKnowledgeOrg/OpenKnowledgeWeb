@@ -91,8 +91,8 @@ export class NotAvailable extends SearchError {
   }
 }
 
-// Longer than the server takes for a batch, including its wait for a free place.
-const RESOLVE_SECONDS = 30;
+// Longer than the server takes for a batch (up to 17 s), including its wait for the place (15 s).
+const RESOLVE_SECONDS = 40;
 const STATUSES = new Set(["matched", "uncertain", "not_found", "not_checked"]);
 
 /** Each answer has a known status and papers with IDs, so the dialog can show it. */
@@ -116,7 +116,8 @@ export async function resolveReferences(references: Reference[], signal: AbortSi
       const seconds = Number(response.headers.get("Retry-After"));
       throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
     }
-    if (response.status === 400) throw new SearchError("invalid", "Some references could not be read by the server.");
+    // 413: the batch is larger than the server accepts. Skip it like an unreadable one.
+    if (response.status === 400 || response.status === 413) throw new SearchError("invalid", "Some references could not be read by the server.");
     if (response.status === 404 || response.status === 405) throw new NotAvailable();
     if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
     if (!response.headers.get("content-type")?.includes("json")) throw new NotAvailable();

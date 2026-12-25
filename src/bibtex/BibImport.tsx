@@ -271,7 +271,10 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
           ? `Matching failed. Trying again in ${state.waiting} seconds…`
           : `The server is busy. Going on in ${state.waiting} seconds…`
         : `Checked ${state.checked.toLocaleString()} of ${state.queued.toLocaleString()} references…`
-      : state.error ?? `Checked ${answered.toLocaleString()} of ${rows.length.toLocaleString()} references.`;
+      : (state.error ??
+        (rows.length
+          ? `Checked ${answered.toLocaleString()} of ${rows.length.toLocaleString()} references.`
+          : "No references were found in this file."));
 
   return (
     <dialog

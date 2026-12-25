@@ -19,7 +19,7 @@ function arxiv(fields: BibEntry["fields"], found?: string) {
     /^10\.48550\/arxiv\.(.+)$/i.exec(found ?? "")?.[1],
     /arxiv\.org\/abs\/([^\s?#}]+)/i.exec(fields.url ?? "")?.[1],
   ];
-  return candidates.map((value) => plain(value ?? "").replace(/^arxiv:/i, "")).find((value) => ARXIV.test(value));
+  return candidates.map((value) => plain(value ?? "").replace(/^arxiv:/i, "")).find((value) => value.length <= 64 && ARXIV.test(value));
 }
 
 /** At most 60 words as the search counts them, each CJK character and symbol as one. */

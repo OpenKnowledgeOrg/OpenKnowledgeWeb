@@ -39,6 +39,10 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   const pageRequest = useRef<AbortController>(undefined);
   const asked = useRef(new Set<string>());
   const lookups = useRef<string[]>([]);
+  // True while lookups run, one request after another.
+  const looking = useRef(false);
+  // Reloads asked for while one runs become one more, not one each.
+  const reloading = useRef<"idle" | "running" | "again">("idle");
   // Notes typed but not handed to the queue yet.
   const drafts = useRef(new Set<string>());
   // Set once the person chose to sign out, so the browser does not ask again.
@@ -182,20 +186,51 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     if (!csrf || asked.current.has(id)) return;
     asked.current.add(id);
     lookups.current.push(id);
-    if (lookups.current.length === 1) setTimeout(lookup, 0);
+    if (!looking.current) {
+      looking.current = true;
+      setTimeout(lookup, 0);
+    }
   }
 
+  /** One request at a time, since the server reads one body per client and refuses the rest. */
   async function lookup() {
-    const ids = lookups.current.splice(0, 100);
-    if (lookups.current.length) setTimeout(lookup, 0);
-    try {
-      const saved = new Set((await library.saved(options(), ids)).ids);
-      setKnown((known) => ({ ...Object.fromEntries(ids.map((id) => [id, saved.has(id)])), ...known }));
-    } catch (reason) {
-      // The button still saves; it only cannot show the saved state yet.
-      for (const id of ids) asked.current.delete(id);
-      if (reason instanceof LibraryError && reason.kind === "unavailable") setStatus("unavailable");
+    const signal = life.current.signal;
+    let busy = 0;
+    while (lookups.current.length && !signal.aborted) {
+      const ids = lookups.current.splice(0, 100);
+      try {
+        const saved = new Set((await library.saved(options(), ids)).ids);
+        setKnown((known) => ({ ...Object.fromEntries(ids.map((id) => [id, saved.has(id)])), ...known }));
+        busy = 0;
+      } catch (reason) {
+        const error = reason instanceof LibraryError ? reason : null;
+        if (error?.kind === "busy" && busy < 3 && !signal.aborted) {
+          busy += 1;
+          lookups.current.unshift(...ids);
+          await new Promise((resolve) => setTimeout(resolve, Math.min(error.wait ?? 1000 * busy, 10_000)));
+          continue;
+        }
+        // The button still saves; it only cannot show the saved state yet.
+        for (const id of ids) asked.current.delete(id);
+        if (error?.kind === "unavailable") setStatus("unavailable");
+      }
     }
+    looking.current = false;
+  }
+
+  /** Reads the library again once, however many saves ask for it while it is read. */
+  async function reload() {
+    if (reloading.current !== "idle") {
+      reloading.current = "again";
+      return;
+    }
+    // Read through a call: a save may ask again while the library is read.
+    const askedAgain = () => reloading.current === "again";
+    do {
+      reloading.current = "running";
+      await latest.current();
+    } while (askedAgain() && !life.current.signal.aborted);
+    reloading.current = "idle";
   }
 
   function confirm(text: string, confirm: string) {
@@ -239,7 +274,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
         setPage((page) => page.folder === null && page.offset === 0 && !page.q && !page.data.some((s) => s.paper.id === id)
           ? { ...page, data: [saved, ...page.data].slice(0, PAGE), total: page.total + 1 }
           : page);
-        if (before === undefined && loaded.current) void latest.current();
+        if (before === undefined && loaded.current) void reload();
       },
       undo: () => {
         setKnown((known) => ({ ...known, [id]: false }));
@@ -276,7 +311,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       // Its folders were not known, so their counts are read again.
       done: () => {
         forget(id);
-        if (typeof saved !== "object" && loaded.current) void latest.current();
+        if (typeof saved !== "object" && loaded.current) void reload();
       },
       undo: () => {
         if (shown) setPage((page) => page.data.some((s) => s.paper.id === id) ? page
