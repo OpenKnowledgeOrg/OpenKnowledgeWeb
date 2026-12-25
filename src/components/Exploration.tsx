@@ -1,8 +1,9 @@
-import { Bookmark, ChevronDown, ChevronRight, GitFork, Minus, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, GitFork, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { doiLink } from "../api/links";
 import type { Paper } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
+import { SaveButton } from "../user/SaveButton";
 import { abstractsHidden, IdentifierRow } from "./ResultCard";
 
 interface Props {
@@ -97,10 +98,8 @@ function NodeInspector({ paper, close, notify }: { paper: Paper; close: () => vo
       <p className="text-xs text-sec leading-relaxed">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable")}</p>
       <p className="text-xs text-mut">Semantic Scholar · {paper.release || "release not stated"}
         {paper.abstract_source === "openalex" && " · Abstract from OpenAlex"}</p>
-      <button onClick={() => notify("Saving papers isn't available yet.")}
-        className="w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ok-recessed text-ink">
-        <Bookmark size={14} /> Save to Library
-      </button>
+      <SaveButton id={paper.id} label="Save to Library"
+        className="w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ok-recessed text-ink" />
     </div>
   );
 }

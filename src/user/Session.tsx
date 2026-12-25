@@ -57,6 +57,18 @@ async function signOut(token: string, hosted: boolean) {
 const LOGIN = "/api/v1/auth/login?screen=sign-in";
 const UNCONFIRMED = "ok-sign-out-unconfirmed";
 
+let signOutGuard: (() => Promise<boolean>) | null = null;
+let unsaved: (() => boolean) | null = null;
+
+/**
+ * Lets unsaved changes delay a sign-out, or stop it. While `pending` says something is
+ * unsaved, an ended session does not reload the page, so typed text stays to be copied.
+ */
+export function setSignOutGuard(guard: typeof signOutGuard, pending: typeof unsaved = null) {
+  signOutGuard = guard;
+  unsaved = pending;
+}
+
 function takeSignOutNotice(next: Session | null) {
   try {
     const mode = sessionStorage.getItem(UNCONFIRMED);
@@ -80,6 +92,7 @@ const Account = createContext<{
   signInRequired: boolean | undefined;
   sessionReady: boolean;
   accountsAvailable: boolean;
+  csrf: string | null;
   busy: boolean;
   activate: () => void;
 } | null>(null);
@@ -91,6 +104,7 @@ export function SessionProvider({ children, notify }: {
   const [session, setSession] = useState<Session | null>();
   const [signingOut, setSigningOut] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [ended, setEnded] = useState(false);
 
   // `next` is undefined if the check failed, which says nothing about a session read before.
   const update = useEffectEvent((checked: Session | null | undefined, restored: boolean) => {
@@ -98,7 +112,8 @@ export function SessionProvider({ children, notify }: {
     const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
-      location.replace("/");
+      if (unsaved?.()) setEnded(true);
+      else location.replace("/");
       return;
     }
     const notice = session === undefined ? takeSignOutNotice(next) : null;
@@ -144,6 +159,7 @@ export function SessionProvider({ children, notify }: {
   async function activate() {
     if (!session) return notify("Unable to check your session. Reload to try again.");
     if (session.csrf_token) {
+      if (signOutGuard && !(await signOutGuard())) return;
       setSigningOut(true);
       try {
         await signOut(session.csrf_token, session.mode === "workos");
@@ -169,6 +185,7 @@ export function SessionProvider({ children, notify }: {
     signInRequired: session === undefined ? undefined : session?.public_search === false,
     sessionReady: import.meta.env.MODE === "preview" || session !== undefined,
     accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
+    csrf: session?.csrf_token ?? null,
     busy: signingOut,
     activate,
   };
@@ -176,6 +193,12 @@ export function SessionProvider({ children, notify }: {
     <Account.Provider value={account}>
       {children}
       {signingIn && !account.authenticated && <SignIn onClose={() => setSigningIn(false)} />}
+      {ended && (
+        <div role="alert" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 ok-float rounded-2xl px-4 py-3 w-max max-w-[calc(100vw-2rem)] flex flex-wrap items-center gap-3 text-xs text-ink">
+          <span className="min-w-0 flex-1">Your session has ended. Copy any text you still need, then reload to sign in again.</span>
+          <button onClick={() => location.replace("/")} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf]">Reload</button>
+        </div>
+      )}
     </Account.Provider>
   );
 }
@@ -234,6 +257,12 @@ export function useSignInRequired() {
 /** False until the first session check has ended. A failed check does not hide accounts. */
 export function useAccountsAvailable() {
   return useContext(Account)!.accountsAvailable;
+}
+
+/** The signed-in session's CSRF token, whether accounts can be used here, and the sign-in window. */
+export function useAccount() {
+  const { csrf, sessionReady, accountsAvailable, activate } = useContext(Account)!;
+  return { csrf, sessionReady, accountsAvailable, signIn: activate };
 }
 
 export function AccountButton({ children, ...props }:

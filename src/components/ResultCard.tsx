@@ -1,7 +1,8 @@
-import { ArrowRight, Bookmark, Copy, ExternalLink, GitFork } from "lucide-react";
+import { ArrowRight, Copy, ExternalLink, GitFork } from "lucide-react";
 import { paperLinks, type PaperLink } from "../api/links";
 import type { Paper, PaperDetail } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
+import { SaveButton } from "../user/SaveButton";
 
 interface PaperProps {
   paper: Paper;
@@ -19,15 +20,12 @@ function citations(paper: Paper) {
     : `${paper.citation_count.toLocaleString()} citations`;
 }
 
-function PaperActions({ paper, notify, onNavigate, expanded }: PaperProps & { expanded?: boolean }) {
+function PaperActions({ paper, onNavigate, expanded }: PaperProps & { expanded?: boolean }) {
   const layout = expanded ? "flex-1 py-2 px-3 justify-center gap-1.5" : "px-2.5 py-1.5 gap-1";
   const button = `${layout} rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-all flex items-center`;
   return (
     <>
-      <button className={button} onClick={() => notify("Saving papers isn't available yet.")}>
-        <Bookmark className="w-3.5 h-3.5" />
-        <span>{expanded ? "Save to Library" : "Save"}</span>
-      </button>
+      <SaveButton id={paper.id} label={expanded ? "Save to Library" : "Save"} className={button} />
       {GRAPH_ENABLED && (
         <button className={button} onClick={() => onNavigate("graph", paper.id)}>
           <GitFork className="w-3.5 h-3.5 text-[#757baf]" />

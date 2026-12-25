@@ -9,9 +9,24 @@ import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params
 import { useSearch } from "./search/useSearch";
 import { useUrlState } from "./search/useUrlState";
 import { AccountButton, SessionProvider } from "./user/Session";
-import { Bibliography, Library } from "./user/Views";
+import { LibraryPage } from "./user/LibraryPage";
+import { LibraryProvider, useLibrary } from "./user/LibraryState";
+import { Bibliography } from "./user/Views";
 
 const tabs = { list: "List", clusters: "Communities", graph: "Graph", library: "Library" } as const;
+
+function LibraryCount() {
+  const { status, total } = useLibrary();
+  if (status !== "ready" || total === null) return null;
+  return (
+    <>
+      <span className="ml-1.5 inline-block font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10">
+        {total.toLocaleString()}
+      </span>
+      <span className="sr-only"> saved</span>
+    </>
+  );
+}
 
 function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate }: {
   view: keyof typeof tabs;
@@ -53,7 +68,7 @@ function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate 
               onClick={() => onNavigate(id as keyof typeof tabs)}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === id ? "text-white bg-[#757baf]" : "text-sec hover:text-ink"}`}>
               {label}
-              {id === "library" && <span className="ml-1.5 font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10" title="Library count unavailable">–</span>}
+              {id === "library" && <LibraryCount />}
             </button>
           ))}
         </nav>
@@ -110,36 +125,38 @@ export function App() {
   const theme = { dark, toggleTheme: () => setDark(!dark) };
   return (
     <SessionProvider notify={notify}>
-      {import.meta.env.MODE === "preview" && (
-        <aside className="ok-recessed px-4 py-2 text-center text-xs text-sec">
-          <strong>Static preview</strong> · Explore the interface. Live search and sign-in are unavailable.
-        </aside>
-      )}
-      {view === "home" || view === "features" || view === "contact" ? (
-        <Home {...theme} page={view} notify={notify} onNavigate={open}
-          onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
-      ) : (
-        <>
-          <WorkspaceHeader {...theme} view={view} state={state} onSearch={submit} onNavigate={open} />
-          {view === "library" ? <Library notify={notify} /> : (
-            <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
-              <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"} />
-              <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
-                {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
-                  papers={result.status === "success" ? result.response.data : []}
-                  onNavigate={open} notify={notify} /> :
-                  <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} />}
-              </main>
-            </div>
-          )}
-        </>
-      )}
-      {bib && <Bibliography onClose={() => setBib(false)} />}
-      <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
-        {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#757baf] shrink-0" />{message}
-        </div>}
-      </div>
+      <LibraryProvider notify={notify}>
+        {import.meta.env.MODE === "preview" && (
+          <aside className="ok-recessed px-4 py-2 text-center text-xs text-sec">
+            <strong>Static preview</strong> · Explore the interface. Live search and sign-in are unavailable.
+          </aside>
+        )}
+        {view === "home" || view === "features" || view === "contact" ? (
+          <Home {...theme} page={view} notify={notify} onNavigate={open}
+            onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
+        ) : (
+          <>
+            <WorkspaceHeader {...theme} view={view} state={state} onSearch={submit} onNavigate={open} />
+            {view === "library" ? <LibraryPage onSearch={submit} /> : (
+              <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
+                <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"} />
+                <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
+                  {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
+                    papers={result.status === "success" ? result.response.data : []}
+                    onNavigate={open} notify={notify} /> :
+                    <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} />}
+                </main>
+              </div>
+            )}
+          </>
+        )}
+        {bib && <Bibliography onClose={() => setBib(false)} />}
+        <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
+          {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#757baf] shrink-0" />{message}
+          </div>}
+        </div>
+      </LibraryProvider>
     </SessionProvider>
   );
 }
