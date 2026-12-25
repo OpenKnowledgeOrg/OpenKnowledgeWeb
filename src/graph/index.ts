@@ -46,7 +46,8 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 export function formatScoreBreakdown(score: NodeOKScore): ScoreRow[] {
   return score.breakdown
     .map(({ signal, available, normalized, weight_effective, contribution, explanation }): ScoreRow => {
-      const label = SIGNAL_LABELS[signal];
+      // A newer server can send a signal that this version does not know.
+      const label = SIGNAL_LABELS[signal] ?? signal;
       return available && normalized !== null
         ? {
             signal,
@@ -63,7 +64,7 @@ export function formatScoreBreakdown(score: NodeOKScore): ScoreRow[] {
 /** Names a paper's clusters from coarse to fine, for example "Machine Learning › Cluster 3". */
 export function clusterPathLabel(node: Pick<GraphNode, "cluster_path">, hierarchy: ClusterLayer[]): string {
   return node.cluster_path
-    .map((id, depth) => hierarchy[depth]?.clusters.find(c => c.cluster_id === id)?.label || `Cluster ${id + 1}`)
+    .map((id, depth) => hierarchy[depth]?.clusters.find(c => c.cluster_id === id)?.label.trim() || `Cluster ${id + 1}`)
     // A cluster that the next layer leaves whole often keeps its label.
     .filter((label, depth, labels) => label !== labels[depth - 1])
     .join(" › ");

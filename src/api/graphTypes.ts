@@ -2,7 +2,8 @@
  * Wire types for the v1 graph exploration route.
  *
  * Mirrors `packages/contracts/src/openknowledge_contracts/graph.py` in OpenKnowledgeHub, field by
- * field. `export_json_schema()` in its `services/graph/explore.py` describes the same JSON.
+ * field. `export_json_schema()` in its `services/graph/explore.py` describes the same JSON. A newer
+ * server can send fields that are missing here.
  */
 
 export type Direction = "out" | "in" | "both";
@@ -14,6 +15,8 @@ export type SignalName = "relevance" | "recency_velocity" | "graph_authority" | 
 export type LabelSource = "ctfidf" | "llm";
 /** How a paper got into the graph: requested, over citations, or by similarity to the seeds. */
 export type DiscoverySource = "seed" | "citation" | "semantic_ann";
+/** The parts of an exploration that can fail without failing the request. */
+export type OptionalStage = "semantic_expansion" | "vectors" | "intents" | "archetypes";
 /** The v0.5 taxonomy. A paper can have several tags. */
 export type ArchetypeTag =
   | "empirical" | "methodological" | "survey" | "dataset_benchmark" | "theoretical"
@@ -61,7 +64,7 @@ export interface GraphExploreRequest {
 export interface GraphProvenance {
   /** Release per source, null if the source did not state it. */
   releases: Record<string, string | null>;
-  /** Behind similar papers, clusters or scores. Different models are joined by ", ". */
+  /** Behind similar papers, clusters or scores, which never mix two models. */
   embedding_model: string | null;
   intent_model: string | null;
   archetype_model: string | null;
@@ -69,12 +72,14 @@ export interface GraphProvenance {
   /** As requested. `clustering_engine` is what ran, which can be a fallback. */
   clustering_method: ClusteringMethod;
   clustering_engine: string;
-  /** `max_nodes` left out papers. */
+  /** `max_nodes` left out papers. A graph that citations fill is not searched for similar papers, which does not count. */
   nodes_truncated: boolean;
   /** `max_edges` left out citations between the papers shown. */
   edges_truncated: boolean;
   /** Nodes whose `discovery_source` is "semantic_ann". */
   semantic_candidates_added: number;
+  /** Stages that failed or took too long, so that the response does without them. */
+  degraded: OptionalStage[];
   elapsed_ms: number;
 }
 
@@ -154,6 +159,7 @@ export interface ClusterSummary {
   keyphrases: string[];
   /** Empty if labels were not requested or no member has usable text. */
   label: string;
+  /** Like the label, plain text that a model can have written. */
   summary: string | null;
   label_source: LabelSource;
   /** Papers per tag, leaving out those the model was unsure about. Null without archetypes. */

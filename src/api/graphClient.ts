@@ -17,7 +17,7 @@ function busy(response: Response) {
   return new GraphError("unavailable", `The citation graph is busy. Try again in ${wait}.`);
 }
 
-const isObject = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Explores the citations around the seeds. Sends nothing while `GRAPH_ENABLED` is false. */
 export async function exploreGraph(request: GraphExploreRequest, signal: AbortSignal): Promise<GraphExploreResponse> {
@@ -44,11 +44,11 @@ export async function exploreGraph(request: GraphExploreRequest, signal: AbortSi
     if (signal.aborted) throw error;
     return null;
   });
-  if (graph?.schema_version !== 1) {
+  const unreadable = () => new GraphError("unexpected", "The citation graph returned an unreadable response.");
+  if (!isObject(graph)) throw unreadable();
+  if (graph.schema_version !== 1) {
     throw new GraphError("unexpected", "The citation graph has an unknown format. Reload the page and try again.");
   }
-  if (!isObject(graph.provenance) || ![graph.nodes, graph.edges, graph.hierarchy].every(Array.isArray)) {
-    throw new GraphError("unexpected", "The citation graph returned an unreadable response.");
-  }
+  if (!isObject(graph.provenance) || ![graph.nodes, graph.edges, graph.hierarchy].every(Array.isArray)) throw unreadable();
   return graph;
 }
