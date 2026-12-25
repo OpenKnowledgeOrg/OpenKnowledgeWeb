@@ -241,10 +241,13 @@ export function useAccountsAvailable() {
   return useContext(Account)!.accountsAvailable;
 }
 
-/** Whether the server stores feedback: undefined until the first check has ended, null outside the provider. */
-export function useSessionFeedback(): boolean | undefined | null {
+/**
+ * Whether the server stores feedback, undefined until the first check has ended, and whether the person is signed in.
+ * Null outside the provider.
+ */
+export function useSessionFeedback(): { feedback: boolean | undefined; signedIn: boolean } | null {
   const account = useContext(Account);
-  return account ? account.feedback : null;
+  return account ? { feedback: account.feedback, signedIn: account.authenticated } : null;
 }
 
 export function AccountButton({ children, ...props }:

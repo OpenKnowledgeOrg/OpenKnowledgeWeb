@@ -11,21 +11,28 @@ const KINDS = {
   problem: "Something doesn’t work",
 };
 
+type Known = { feedback: boolean | undefined; signedIn: boolean };
+
 let started = false;
+// Asked each time the form opens: signed in, a tick to be contacted through the account replaces the address.
+let signedIn = false;
 
 function start() {
   if (started) return;
   started = true;
-  init({ endpoint: "/api/v1/feedback", app: "openknowledge", lang: "en", kinds: KINDS, button: false });
+  init({
+    endpoint: "/api/v1/feedback", app: "openknowledge", lang: "en", kinds: KINDS, button: false,
+    account: () => signedIn,
+  });
 }
 
 /** Undefined if the session could not be read. */
-async function readFeedback(signal: AbortSignal): Promise<boolean | undefined> {
+async function readFeedback(signal: AbortSignal): Promise<Known | undefined> {
   try {
     const response = await fetch("/api/v1/session", { ...sameOrigin, signal });
-    if (!response.ok) return response.status === 403 ? false : undefined;
-    const { feedback }: { feedback?: unknown } = await response.json();
-    return feedback === true;
+    if (!response.ok) return response.status === 403 ? { feedback: false, signedIn: false } : undefined;
+    const { feedback, authenticated }: { feedback?: unknown; authenticated?: unknown } = await response.json();
+    return { feedback: feedback === true, signedIn: authenticated === true };
   } catch {
     return undefined;
   }
@@ -34,10 +41,11 @@ async function readFeedback(signal: AbortSignal): Promise<boolean | undefined> {
 /** Whether the server stores feedback, undefined until known. Asks the session only outside SessionProvider. */
 export function useFeedback(): boolean | undefined {
   const shared = useSessionFeedback();
-  const [own, setOwn] = useState<boolean>();
+  const outside = shared === null;
+  const [own, setOwn] = useState<Known>();
   const preview = import.meta.env.MODE === "preview";
   useEffect(() => {
-    if (shared !== null || preview) return;
+    if (!outside || preview) return;
     const controller = new AbortController();
     // After a failed check, the next focus tries again.
     async function check() {
@@ -52,11 +60,14 @@ export function useFeedback(): boolean | undefined {
       controller.abort();
       window.removeEventListener("focus", check);
     };
-  }, [shared, preview]);
-  const available = preview ? false : (shared ?? own);
+  }, [outside, preview]);
+  const known = shared ?? own;
+  const available = preview ? false : known?.feedback;
+  const person = known?.signedIn === true;
   useEffect(() => {
+    signedIn = person;
     if (available) start();
-  }, [available]);
+  }, [available, person]);
   return available;
 }
 
