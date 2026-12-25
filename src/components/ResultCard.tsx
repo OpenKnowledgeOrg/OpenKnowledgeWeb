@@ -1,6 +1,7 @@
 import { ArrowRight, Bookmark, Copy, GitFork } from "lucide-react";
 import type { Paper, PaperDetail } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
+import { FEEDBACK_AVAILABLE, openFeedback } from "../feedback/Feedback";
 
 interface PaperProps {
   paper: Paper;
@@ -224,6 +225,12 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
               ? "Retracted"
               : "Not marked as retracted"}
         </p>
+        {FEEDBACK_AVAILABLE && (
+          <button type="button" onClick={() => openFeedback(paper.id)} className="font-semibold hover:underline"
+            style={{ color: "var(--accent-primary-text)" }}>
+            Something wrong with this paper?
+          </button>
+        )}
       </div>
     </div>
   );

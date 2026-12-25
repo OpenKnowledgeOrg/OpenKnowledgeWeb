@@ -1,5 +1,6 @@
 import { ArrowLeft, Code2, ExternalLink, Mail, MessageSquare, ShieldAlert } from "lucide-react";
 import type { HomeView } from "../Home";
+import { FEEDBACK_AVAILABLE, FeedbackForm } from "../feedback/Feedback";
 import { FeaturesFooter } from "./FeaturesSections";
 
 export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => void }) {
@@ -36,19 +37,25 @@ export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => vo
 
               <div className="space-y-4">
                 <h2 className="type-h3 text-ink">Send us feedback</h2>
-                <p className="text-base text-sec leading-relaxed">
-                  There is no feedback form yet. To report a problem, wrong paper data or an idea, open an issue on
-                  GitHub. Issues are public, so leave out anything private.
-                </p>
-                <a
-                  href="https://github.com/OpenKnowledgeOrg/OpenKnowledgeWeb/issues/new"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[#757baf] hover:opacity-90 transition-opacity inline-flex items-center gap-1.5"
-                >
-                  <span>Open a GitHub issue</span>
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
+                {FEEDBACK_AVAILABLE ? (
+                  <FeedbackForm />
+                ) : (
+                  <>
+                    <p className="text-base text-sec leading-relaxed">
+                      There is no feedback form yet. To report a problem, wrong paper data or an idea, open an issue
+                      on GitHub. Issues are public, so leave out anything private.
+                    </p>
+                    <a
+                      href="https://github.com/OpenKnowledgeOrg/OpenKnowledgeWeb/issues/new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[#757baf] hover:opacity-90 transition-opacity inline-flex items-center gap-1.5"
+                    >
+                      <span>Open a GitHub issue</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </>
+                )}
               </div>
             </div>
 

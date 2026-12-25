@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { BrandMark } from "../Home";
+import { FeedbackDialog } from "../feedback/Feedback";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -120,6 +121,10 @@ export function PrivacyPage() {
                 if you choose to sign in with them.
               </li>
               <li>
+                <strong className="text-ink">Sentry (USA)</strong> receives what you send with the feedback form and
+                sees your IP address while it does. It keeps feedback for up to 90 days.
+              </li>
+              <li>
                 <strong className="text-ink">GitHub (USA)</strong> also hosts the preview at
                 openknowledgeorg.github.io and logs the IP addresses of its visitors. The preview sends no searches.
               </li>
@@ -144,6 +149,7 @@ export function PrivacyPage() {
           </Section>
         </div>
       </main>
+      <FeedbackDialog />
     </>
   );
 }
