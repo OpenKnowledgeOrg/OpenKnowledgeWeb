@@ -68,12 +68,22 @@ export class LibraryError extends Error {
 
 const UNREADABLE = new LibraryError("outage", "The library sent an answer we couldn’t read. Try again in a moment.");
 
-async function problem(response: Response, limit: string): Promise<LibraryError> {
+/** What the library refuses in a note: control characters other than line breaks and tabs. */
+export const cleanNote = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+
+/** `invalid` says what the library refused in this call. */
+type Refusals = { limit?: string; invalid?: string };
+
+async function problem(response: Response, { limit = "", invalid = "Check what you entered and try again." }: Refusals): Promise<LibraryError> {
   const code = (await response.json().catch(() => null))?.code;
   const seconds = response.headers.get("Retry-After") ?? "";
   const wait = /^[1-9]\d{0,3}$/.test(seconds) ? Number(seconds) * 1000 : undefined;
   if (response.status === 401 || response.status === 403) {
     return new LibraryError("signed-out", "Your session has ended. Sign in again to use your library.");
+  }
+  // Rebuilding a too large export does not help, so these are not repeated.
+  if (code === "export_too_large" || code === "export_timeout") {
+    return new LibraryError("invalid", `This export is too large${code === "export_timeout" ? " to build in time" : ""}. Export one folder at a time, or without notes.`);
   }
   if (code === "library_unavailable") {
     return new LibraryError("unavailable", "The library isn’t available here.");
@@ -88,7 +98,7 @@ async function problem(response: Response, limit: string): Promise<LibraryError>
   if (code === "paper_not_found") return new LibraryError("missing", "This paper is no longer in the search index.");
   if (response.status === 404) return new LibraryError("missing", "That item no longer exists. The library has been reloaded.");
   if (response.status === 400 || response.status === 422) {
-    return new LibraryError("invalid", "Check what you entered and try again. Names need 1 to 100 characters on one line.");
+    return new LibraryError("invalid", invalid);
   }
   return new LibraryError("outage", "The library is temporarily unavailable. Try again in a moment.");
 }
@@ -100,14 +110,15 @@ async function problem(response: Response, limit: string): Promise<LibraryError>
 async function call(
   method: "GET" | "PUT" | "POST" | "PATCH" | "DELETE",
   path: string,
-  { signal, csrf, body, limit = "" }: { signal: AbortSignal; csrf: string; body?: object; limit?: string },
+  { signal, csrf, body, wait = 30_000, ...refusals }: { signal: AbortSignal; csrf: string; body?: object; wait?: number } & Refusals,
 ): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/v1/library${path}`, {
       ...sameOrigin,
       method,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+      // The timeout also covers reading the answer, such as a whole export.
+      signal: AbortSignal.any([signal, AbortSignal.timeout(wait)]),
       headers: {
         Accept: "application/json, application/problem+json",
         ...(method !== "GET" && { "X-CSRF-Token": csrf }),
@@ -123,7 +134,7 @@ async function call(
   if ((response.status === 401 || response.status === 403) && !signal.aborted) {
     window.dispatchEvent(new Event("session-denied"));
   }
-  throw await problem(response, limit);
+  throw await problem(response, refusals);
 }
 
 async function json<T>(response: Promise<Response>, valid: (value: T) => boolean): Promise<T> {
@@ -136,6 +147,8 @@ const list = (value: { data?: unknown }) => Array.isArray(value.data);
 const savedPaper = (value: SavedPaper) => typeof value.paper?.id === "string" && Array.isArray(value.folders);
 
 type Options = { signal: AbortSignal; csrf: string };
+const FOLDER_NAME = "Folder names need 1 to 100 characters on one line.";
+const FILTER = "Filter with up to 100 characters on one line.";
 const id = encodeURIComponent;
 
 export const library = {
@@ -143,7 +156,7 @@ export const library = {
   papers: (o: Options, folder: string | null, offset: number, q: string) =>
     json<SavedPapers>(
       q
-        ? call("POST", "/papers/query", { ...o, body: { q, ...(folder && { folder }), limit: PAGE, offset } })
+        ? call("POST", "/papers/query", { ...o, body: { q, ...(folder && { folder }), limit: PAGE, offset }, invalid: FILTER })
         : call("GET", `/papers?limit=${PAGE}&offset=${offset}${folder ? `&folder=${id(folder)}` : ""}`, o),
       (page) => list(page) && typeof page.meta?.total === "number",
     ),
@@ -154,30 +167,36 @@ export const library = {
     json(call("PUT", `/papers/${id(paper)}`, { ...o, limit: "Your library is full. Remove papers to save new ones." }), savedPaper),
   remove: (o: Options, paper: string) => call("DELETE", `/papers/${id(paper)}`, o),
   note: (o: Options, paper: string, note: string) =>
-    json(call("PUT", `/papers/${id(paper)}/note`, { ...o, body: { note } }), savedPaper),
+    json(call("PUT", `/papers/${id(paper)}/note`, { ...o, body: { note }, invalid: "The library couldn’t store this note as written. Shorten it or remove unusual characters." }), savedPaper),
   folders: (o: Options) => json<{ data: Folder[] }>(call("GET", "/folders", o), list),
   /** The ID is made here, so that a repeated request never creates a second folder. */
   createFolder: (o: Options, folder: string, name: string, colour: Colour) =>
     json<Folder>(
-      call("POST", "/folders", { ...o, body: { id: folder, name, colour }, limit: "You have as many folders as the library allows. Delete one to add another." }),
+      call("POST", "/folders", { ...o, body: { id: folder, name, colour }, invalid: FOLDER_NAME, limit: "You have as many folders as the library allows. Delete one to add another." }),
       (folder) => typeof folder.id === "string",
     ),
   changeFolder: (o: Options, folder: string, change: { name?: string; colour?: Colour }) =>
-    json<Folder>(call("PATCH", `/folders/${id(folder)}`, { ...o, body: change }), (f) => typeof f.id === "string"),
+    json<Folder>(call("PATCH", `/folders/${id(folder)}`, { ...o, body: change, invalid: FOLDER_NAME }), (f) => typeof f.id === "string"),
   deleteFolder: (o: Options, folder: string) => call("DELETE", `/folders/${id(folder)}`, o),
   file: (o: Options, folder: string, paper: string, inside: boolean) =>
     call(inside ? "PUT" : "DELETE", `/folders/${id(folder)}/papers/${id(paper)}`, o),
   searches: (o: Options) => json<{ data: SavedSearch[] }>(call("GET", "/searches", o), list),
   saveSearch: (o: Options, search: string, name: string, request: SearchRequest) =>
     json<SavedSearch>(
-      call("POST", "/searches", { ...o, body: { id: search, name, request }, limit: "You have as many saved searches as the library allows. Delete one to save another." }),
+      call("POST", "/searches", { ...o, body: { id: search, name, request }, invalid: "The library couldn’t save this search. Its name needs 1 to 100 characters on one line.", limit: "You have as many saved searches as the library allows. Delete one to save another." }),
       (search) => typeof search.id === "string",
     ),
   deleteSearch: (o: Options, search: string) => call("DELETE", `/searches/${id(search)}`, o),
   export: async (o: Options, format: ExportFormat, folder: string | null, notes: boolean) => {
     const query = `format=${format}&notes=${notes}${folder ? `&folder=${id(folder)}` : ""}`;
-    const response = await call("GET", `/export?${query}`, o);
+    // The server builds for up to 20 s and sends for up to 40 s; its requests end after 60 s.
+    const response = await call("GET", `/export?${query}`, { ...o, wait: 65_000 });
     const name = /filename="([\w.-]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
-    return { blob: await response.blob(), name: name ?? "openknowledge-library" };
+    // A connection that breaks while the file arrives fails here, so a partial file is never saved.
+    const blob = await response.blob().catch((error: unknown) => {
+      if (o.signal.aborted) throw error;
+      throw new LibraryError("network", "The export stopped before it was complete. Nothing was downloaded. Try again.");
+    });
+    return { blob, name: name ?? "openknowledge-library" };
   },
 };

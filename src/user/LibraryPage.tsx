@@ -1,7 +1,7 @@
 import { Download, Folder as FolderIcon, FolderPlus, Layers, Pencil, Search, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  COLOURS, MAX_FILTER, MAX_NAME, MAX_NOTE, PAGE, type Colour, type ExportFormat, type Folder, type SavedPaper,
+  cleanNote, COLOURS, MAX_FILTER, MAX_NAME, MAX_NOTE, PAGE, type Colour, type ExportFormat, type Folder, type SavedPaper,
   type SavedSearch,
 } from "../api/library";
 import { stateFromRequest, type SearchState } from "../search/params";
@@ -266,7 +266,8 @@ function Note({ saved }: { saved: SavedPaper }) {
       <label htmlFor={id} className="sr-only">Private note on {title}</label>
       <textarea id={id} autoFocus value={draft} maxLength={MAX_NOTE} rows={4}
         onChange={(event) => {
-          const text = event.target.value;
+          // The field shows the text as it is stored: pasted control characters are left out.
+          const text = cleanNote(event.target.value);
           setDraft(text);
           typed.current = text;
           drafting(key, text !== sent.current);
