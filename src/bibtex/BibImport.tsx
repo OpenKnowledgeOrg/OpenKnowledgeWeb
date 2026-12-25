@@ -4,6 +4,8 @@ import { Busy, NotAvailable, RESOLVE_BATCH, resolveReferences, SearchError } fro
 import type { Paper, Resolution } from "../api/types";
 import { type BibProblem, decode, parseBibtex } from "./parse";
 import { type BibReference, bibReference } from "./references";
+import { useLibrary } from "../user/LibraryState";
+import { SaveButton } from "../user/SaveButton";
 
 // Larger lists take long to check: the server takes 12 batches in a row, then 20 a minute.
 const MAX_REFERENCES = 500;
@@ -34,6 +36,7 @@ interface Import {
 
 const button = "px-3.5 py-1.5 rounded-xl text-xs font-semibold";
 const link = "hover:underline text-[var(--accent-primary-text)]";
+const save = "shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg ok-recessed text-[11px] font-semibold text-sec disabled:opacity-60";
 
 function paperUrl(paper: Paper) {
   return `#q=${encodeURIComponent(`corpusid:${paper.id}`)}`;
@@ -82,6 +85,42 @@ function wait(seconds: number, signal: AbortSignal) {
     const timer = setTimeout(resolve, seconds * 1000);
     signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
   });
+}
+
+/**
+ * Saves every matched paper through the library's queue, one change per paper. It says they are saved only
+ * once the server confirmed each, and offers to try again here, since the dialog covers the page's notice.
+ */
+function SaveMatched({ ids }: { ids: string[] }) {
+  const { status, known, writes, save: keep, resume } = useLibrary();
+  const signedIn = status !== "signed-out" && status !== "unavailable";
+  const pending = ids.filter((id) => writes.pending.has(`paper:${id}`)).length;
+  const stopped = ids.filter((id) => writes.stopped.some((s) => s.key === `paper:${id}`)).length;
+  const saved = signedIn ? ids.filter((id) => known[id] && !writes.pending.has(`paper:${id}`)).length : 0;
+  const missing = ids.filter((id) => !known[id]);
+  function saveAll() {
+    // Without an account the first save says why nothing was saved, once.
+    if (!signedIn) keep(ids[0]!);
+    else for (const id of missing) keep(id);
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-sec">
+      <span aria-live="polite">
+        {stopped ? `${stopped.toLocaleString()} not saved yet. ${writes.reason?.message ?? ""}`
+          : pending ? `Saving ${pending.toLocaleString()} papers…`
+          : saved === ids.length ? "All matched papers are in your library."
+          : saved ? `${saved.toLocaleString()} of ${ids.length.toLocaleString()} matched papers are in your library.` : ""}
+      </span>
+      {stopped && writes.reason?.kind !== "signed-out" ? (
+        <button onClick={resume} className={`${button} text-white bg-[#757baf]`}>Try again</button>
+      ) : (
+        <button onClick={saveAll} disabled={pending > 0 || (signedIn && !missing.length)}
+          className={`${button} ok-card text-ink disabled:opacity-60`}>
+          Save {ids.length === 1 ? "the matched paper" : `all ${ids.length.toLocaleString()} matched papers`}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function BibImport({ onClose }: { onClose: () => void }) {
@@ -177,6 +216,8 @@ export function BibImport({ onClose }: { onClose: () => void }) {
     missing: rows.filter((row) => row.result?.status === "not_found"),
     skipped: rows.filter((row) => row.skipped),
   };
+  // A paper can match several entries, such as a duplicate; it is saved once.
+  const matchedIds = [...new Set(groups.matched.map((row) => row.result!.papers[0]!.id))];
   const answered = rows.filter((row) => row.result).length;
   const status = !state
     ? message || "Choose a .bib file to match its references to papers in the index."
@@ -231,13 +272,17 @@ export function BibImport({ onClose }: { onClose: () => void }) {
             ))}
           </dl>
           {state.legacy && <p className="text-xs text-sec">This file is not UTF-8, so it was read as Windows-1252. Check accented names.</p>}
+          {state.done && matchedIds.length > 0 && <SaveMatched ids={matchedIds} />}
           <div className="space-y-2 max-h-[45dvh] overflow-y-auto">
             <Group title="MATCHED" count={groups.matched.length}>
               {groups.matched.map((row, i) => (
                 <Entry key={i} row={row}>
-                  <div>
-                    <PaperLink paper={row.result!.papers[0]!} />
-                    <span className="text-mut"> · {BY[row.result!.by!]}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <PaperLink paper={row.result!.papers[0]!} />
+                      <span className="text-mut"> · {BY[row.result!.by!]}</span>
+                    </div>
+                    <SaveButton id={row.result!.papers[0]!.id} label="Save" className={save} />
                   </div>
                 </Entry>
               ))}
@@ -247,7 +292,14 @@ export function BibImport({ onClose }: { onClose: () => void }) {
                 <Entry key={i} row={row}>
                   <div className="text-sec">May be:</div>
                   <ul className="list-disc pl-4 space-y-0.5">
-                    {row.result!.papers.map((paper) => <li key={paper.id}><PaperLink paper={paper} /></li>)}
+                    {row.result!.papers.map((paper) => (
+                      <li key={paper.id}>
+                        <div className="flex items-start justify-between gap-2">
+                          <PaperLink paper={paper} />
+                          <SaveButton id={paper.id} label="Save" className={save} />
+                        </div>
+                      </li>
+                    ))}
                   </ul>
                 </Entry>
               ))}
