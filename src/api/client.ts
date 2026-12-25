@@ -1,6 +1,6 @@
 import { searchRequest, type SearchState } from "../search/params";
 import { AccessDenied, sessionFetch } from "../user";
-import type { Paper, PaperDetail, Reference, ResolveResponse, SearchRequest, SearchResponse } from "./types";
+import type { Paper, PaperDetail, Reference, Resolution, ResolveResponse, SearchRequest, SearchResponse } from "./types";
 
 export class SearchError extends Error {
   constructor(
@@ -91,19 +91,46 @@ export class NotAvailable extends SearchError {
   }
 }
 
+// Longer than the server takes for a batch, including its wait for a free place.
+const RESOLVE_SECONDS = 30;
+const STATUSES = new Set(["matched", "uncertain", "not_found", "not_checked"]);
+
+/** Each answer has a known status and papers with IDs, so the dialog can show it. */
+function readable(answer: Resolution | undefined) {
+  const papers = answer?.papers;
+  return !!answer && STATUSES.has(answer.status) && Array.isArray(papers)
+    && papers.every((paper) => typeof paper?.id === "string" && paper.id !== "")
+    && (answer.status === "matched" || answer.status === "uncertain" ? papers.length > 0 : true);
+}
+
 export async function resolveReferences(references: Reference[], signal: AbortSignal): Promise<ResolveResponse> {
-  const response = await read("/api/v1/papers/resolve", signal, { references });
-  if (response.status === 429) {
-    const seconds = Number(response.headers.get("Retry-After"));
-    throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
+  // Gives up on an answer that does not come, without ending the import that ``signal`` belongs to.
+  const timed = new AbortController();
+  const timer = setTimeout(() => timed.abort(new DOMException("Matching took too long.", "TimeoutError")), RESOLVE_SECONDS * 1000);
+  const stop = () => timed.abort(signal.reason);
+  signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) stop();
+  try {
+    const response = await read("/api/v1/papers/resolve", timed.signal, { references });
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
+    }
+    if (response.status === 400) throw new SearchError("invalid", "Some references could not be read by the server.");
+    if (response.status === 404 || response.status === 405) throw new NotAvailable();
+    if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
+    if (!response.headers.get("content-type")?.includes("json")) throw new NotAvailable();
+    const result: ResolveResponse | null = await response.json().catch(() => null);
+    if (timed.signal.aborted && !signal.aborted) throw timed.signal.reason;
+    if (!Array.isArray(result?.data) || result.data.length !== references.length || !result.data.every(readable)) {
+      throw new SearchError("unexpected", "Matching returned an unreadable response.");
+    }
+    return result;
+  } catch (error) {
+    if (!signal.aborted && timed.signal.aborted) throw new SearchError("unavailable", "Matching took too long.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
   }
-  if (response.status === 400) throw new SearchError("invalid", "Some references could not be read by the server.");
-  if (response.status === 404 || response.status === 405) throw new NotAvailable();
-  if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
-  if (!response.headers.get("content-type")?.includes("json")) throw new NotAvailable();
-  const result: ResolveResponse | null = await response.json().catch(() => null);
-  if (!Array.isArray(result?.data) || result.data.length !== references.length) {
-    throw new SearchError("unexpected", "Matching returned an unreadable response.");
-  }
-  return result;
 }

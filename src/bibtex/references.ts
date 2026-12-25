@@ -86,7 +86,8 @@ export function bibReference(entry: BibEntry): BibReference {
   return {
     entry,
     title,
-    authors: people.map(family).join(", "),
+    // Consortium papers list thousands of authors; the first ten are enough to recognise it.
+    authors: people.slice(0, 10).map(family).join(", ") + (people.length > 10 ? ` and ${(people.length - 10).toLocaleString()} more` : ""),
     year,
     reference: reference.doi || reference.arxiv || reference.title ? reference : undefined,
   };

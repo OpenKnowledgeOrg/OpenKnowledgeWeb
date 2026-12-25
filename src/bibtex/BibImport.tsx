@@ -2,7 +2,7 @@ import { CloudUpload, FileUp, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Busy, NotAvailable, RESOLVE_BATCH, resolveReferences, SearchError } from "../api/client";
 import type { Paper, Resolution } from "../api/types";
-import { type BibProblem, decode, parseBibtex } from "./parse";
+import { type BibProblem, decode, parseBibtex, TooLarge } from "./parse";
 import { type BibReference, bibReference } from "./references";
 import { useLibrary } from "../user/LibraryState";
 import { SaveButton } from "../user/SaveButton";
@@ -14,6 +14,10 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const BUSY_RETRIES = 10;
 // Problems listed, the rest only counted.
 const MAX_PROBLEMS = 100;
+// After a failed batch, one more try after a pause; a second failure ends the import.
+const FAILURE_PAUSE = 5;
+// Characters of a title shown.
+const MAX_TITLE = 300;
 
 interface Row extends BibReference {
   result?: Resolution | undefined;
@@ -30,6 +34,8 @@ interface Import {
   queued: number;
   checked: number;
   waiting?: number | undefined;
+  /** The wait is for another try after a failed batch, not for a busy server. */
+  retrying?: boolean | undefined;
   done: boolean;
   error?: string | undefined;
 }
@@ -55,7 +61,7 @@ function PaperLink({ paper }: { paper: Paper }) {
 function Entry({ row, children }: { row: Row; children?: ReactNode }) {
   return (
     <li className="py-2 space-y-1 border-t ok-divider first:border-t-0">
-      <div className="text-ink">{row.title || "No title"}</div>
+      <div className="text-ink">{row.title.length > MAX_TITLE ? `${row.title.slice(0, MAX_TITLE)}…` : row.title || "No title"}</div>
       <div className="text-mut">
         <span className="font-mono-metric">{row.entry.key}</span>
         {row.authors && ` · ${row.authors}`}
@@ -88,15 +94,33 @@ function wait(seconds: number, signal: AbortSignal) {
 }
 
 /**
- * Saves every matched paper through the library's queue, one change per paper. It says they are saved only
- * once the server confirmed each, and offers to try again here, since the dialog covers the page's notice.
+ * The library's notices, here since the dialog covers the page's: what the last library action said, and
+ * changes the server has not confirmed, with Try again. People always see whether a change was saved.
  */
+function LibraryNotice({ notice }: { notice: string }) {
+  const { writes, resume } = useLibrary();
+  const stopped = writes.stopped.length;
+  if (!stopped && !notice) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ok-recessed-soft px-3 py-2 text-xs text-ink">
+      <span>
+        {stopped ? `${stopped === 1 ? "1 library change isn’t" : `${stopped.toLocaleString()} library changes aren’t`} saved yet. ${writes.reason?.message ?? ""}` : notice}
+      </span>
+      {stopped > 0 && writes.reason?.kind !== "signed-out" && (
+        <button onClick={resume} className={`${button} text-white bg-[#757baf]`}>Try again</button>
+      )}
+    </div>
+  );
+}
+
+/** Saves every matched paper through the library's queue, one change per paper, and says they are saved only once the server confirmed each. */
 function SaveMatched({ ids }: { ids: string[] }) {
-  const { status, known, writes, save: keep, resume } = useLibrary();
+  const { status, known, writes, save: keep } = useLibrary();
   const signedIn = status !== "signed-out" && status !== "unavailable";
-  const pending = ids.filter((id) => writes.pending.has(`paper:${id}`)).length;
-  const stopped = ids.filter((id) => writes.stopped.some((s) => s.key === `paper:${id}`)).length;
-  const saved = signedIn ? ids.filter((id) => known[id] && !writes.pending.has(`paper:${id}`)).length : 0;
+  const waiting = (id: string) => writes.pending.has(`paper:${id}`);
+  // A removal of one of them is pending too, but it is not a save.
+  const saving = ids.filter((id) => known[id] && waiting(id)).length;
+  const saved = signedIn ? ids.filter((id) => known[id] && !waiting(id)).length : 0;
   const missing = ids.filter((id) => !known[id]);
   function saveAll() {
     // Without an account the first save says why nothing was saved, once.
@@ -106,24 +130,20 @@ function SaveMatched({ ids }: { ids: string[] }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-sec">
       <span aria-live="polite">
-        {stopped ? `${stopped.toLocaleString()} not saved yet. ${writes.reason?.message ?? ""}`
-          : pending ? `Saving ${pending.toLocaleString()} papers…`
+        {saving ? `Saving ${saving.toLocaleString()} ${saving === 1 ? "paper" : "papers"}…`
           : saved === ids.length ? "All matched papers are in your library."
           : saved ? `${saved.toLocaleString()} of ${ids.length.toLocaleString()} matched papers are in your library.` : ""}
       </span>
-      {stopped && writes.reason?.kind !== "signed-out" ? (
-        <button onClick={resume} className={`${button} text-white bg-[#757baf]`}>Try again</button>
-      ) : (
-        <button onClick={saveAll} disabled={pending > 0 || (signedIn && !missing.length)}
-          className={`${button} ok-card text-ink disabled:opacity-60`}>
-          Save {ids.length === 1 ? "the matched paper" : `all ${ids.length.toLocaleString()} matched papers`}
-        </button>
-      )}
+      <button onClick={saveAll} disabled={ids.some(waiting) || (signedIn && !missing.length)}
+        className={`${button} ok-card text-ink disabled:opacity-60`}>
+        Save {ids.length === 1 ? "the matched paper" : `all ${ids.length.toLocaleString()} matched papers`}
+      </button>
     </div>
   );
 }
 
-export function BibImport({ onClose }: { onClose: () => void }) {
+/** ``notice``: the page's latest message, shown here since the dialog covers it. */
+export function BibImport({ onClose, notice }: { onClose: () => void; notice: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const running = useRef<AbortController>(null);
@@ -147,8 +167,19 @@ export function BibImport({ onClose }: { onClose: () => void }) {
     const controller = new AbortController();
     running.current = controller;
     const { signal } = controller;
-    if (file.size > MAX_BYTES) {
+    // A new file replaces the last one's results, also when it cannot be read.
+    setState(undefined);
+    try {
+      await run(file, signal);
+    } catch (error) {
+      if (signal.aborted) return;
       setState(undefined);
+      setMessage(error instanceof TooLarge ? `This file can’t be imported. ${error.message}` : "This file could not be read.");
+    }
+  }
+
+  async function run(file: File, signal: AbortSignal) {
+    if (file.size > MAX_BYTES) {
       setMessage("This file is larger than 10 MB. Split it and import the parts.");
       return;
     }
@@ -168,10 +199,13 @@ export function BibImport({ onClose }: { onClose: () => void }) {
       current = { ...current, ...change };
       if (!signal.aborted) setState(current);
     };
+    // Only references the server answered count as checked.
+    const checked = () => queue.filter((row) => row.result).length;
     update({});
     setMessage("");
     for (let start = 0; start < queue.length; start += RESOLVE_BATCH) {
       const batch = queue.slice(start, start + RESOLVE_BATCH);
+      let failed = false;
       for (let attempt = 0; ; attempt++) {
         try {
           const result = await resolveReferences(batch.map((row) => row.reference!), signal);
@@ -191,22 +225,32 @@ export function BibImport({ onClose }: { onClose: () => void }) {
             continue;
           }
           const reason = error instanceof SearchError ? error.message : "Matching failed.";
-          if (error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy || error instanceof NotAvailable)) {
-            for (const row of queue.slice(start)) row.skipped = `Not checked: ${reason}`;
-            return update({ waiting: undefined, checked: start, done: true, error: reason });
+          const final = error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy || error instanceof NotAvailable);
+          // The server could not read these references: another try would not help, the next batch may.
+          if (!final && error instanceof SearchError && error.kind === "invalid") {
+            batch.forEach((row) => { row.skipped = `Not checked: ${reason}`; });
+            break;
           }
-          batch.forEach((row) => { row.skipped = `Not checked: ${reason}`; });
-          break;
+          if (!final && !failed) {
+            failed = true;
+            update({ waiting: FAILURE_PAUSE, retrying: true });
+            await wait(FAILURE_PAUSE, signal).catch(() => undefined);
+            if (signal.aborted) return;
+            update({ waiting: undefined, retrying: undefined });
+            continue;
+          }
+          for (const row of queue.slice(start)) row.skipped = `Not checked: ${reason}`;
+          return update({ waiting: undefined, retrying: undefined, checked: checked(), done: true, error: reason, rows: [...rows] });
         }
       }
-      update({ checked: Math.min(start + RESOLVE_BATCH, queue.length), rows: [...rows] });
+      update({ checked: checked(), rows: [...rows] });
     }
     update({ done: true });
   }
 
   function choose(files: FileList | null) {
     const file = files?.[0];
-    if (file) check(file).catch(() => setMessage("This file could not be read."));
+    if (file) void check(file);
   }
 
   const rows = state?.rows ?? [];
@@ -223,7 +267,9 @@ export function BibImport({ onClose }: { onClose: () => void }) {
     ? message || "Choose a .bib file to match its references to papers in the index."
     : !state.done
       ? state.waiting
-        ? `The server is busy. Going on in ${state.waiting} seconds…`
+        ? state.retrying
+          ? `Matching failed. Trying again in ${state.waiting} seconds…`
+          : `The server is busy. Going on in ${state.waiting} seconds…`
         : `Checked ${state.checked.toLocaleString()} of ${state.queued.toLocaleString()} references…`
       : state.error ?? `Checked ${answered.toLocaleString()} of ${rows.length.toLocaleString()} references.`;
 
@@ -252,6 +298,7 @@ export function BibImport({ onClose }: { onClose: () => void }) {
         Match the references in a <span className="font-mono-metric">.bib</span> file to papers in the index. The file
         stays in your browser. Only each reference’s DOI, arXiv ID, title, first author and year are sent.
       </p>
+      <LibraryNotice notice={notice} />
       <div className="rounded-2xl ok-recessed-soft p-4 text-center space-y-2">
         {!state && <CloudUpload className="w-7 h-7 mx-auto text-[#757baf]" />}
         <input ref={input} type="file" accept=".bib,.bibtex,text/x-bibtex,text/plain" className="sr-only" tabIndex={-1}

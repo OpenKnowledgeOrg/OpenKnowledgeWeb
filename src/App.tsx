@@ -150,7 +150,7 @@ export function App() {
             )}
           </>
         )}
-        {bib && <BibImport onClose={() => setBib(false)} />}
+        {bib && <BibImport onClose={() => setBib(false)} notice={message} />}
         <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
           {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#757baf] shrink-0" />{message}
