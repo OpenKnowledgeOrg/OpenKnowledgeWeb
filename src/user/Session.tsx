@@ -59,6 +59,12 @@ const UNCONFIRMED = "ok-sign-out-unconfirmed";
 
 let signOutGuard: (() => Promise<boolean>) | null = null;
 let unsaved: (() => boolean) | null = null;
+let over = false;
+
+/** True once the session ended while changes were unsaved: the page stays, but the library stops. */
+export function sessionEnded() {
+  return over;
+}
 
 /**
  * Lets unsaved changes delay a sign-out, or stop it. While `pending` says something is
@@ -105,6 +111,7 @@ export function SessionProvider({ children, notify }: {
   const [signingOut, setSigningOut] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [ended, setEnded] = useState(false);
+  const guarding = useRef(false);
 
   // `next` is undefined if the check failed, which says nothing about a session read before.
   const update = useEffectEvent((checked: Session | null | undefined, restored: boolean) => {
@@ -112,7 +119,10 @@ export function SessionProvider({ children, notify }: {
     const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
-      if (unsaved?.()) setEnded(true);
+      if (unsaved?.()) {
+        over = true;
+        setEnded(true);
+      }
       else location.replace("/");
       return;
     }
@@ -159,7 +169,12 @@ export function SessionProvider({ children, notify }: {
   async function activate() {
     if (!session) return notify("Unable to check your session. Reload to try again.");
     if (session.csrf_token) {
-      if (signOutGuard && !(await signOutGuard())) return;
+      // A second click while the library finishes its changes does nothing.
+      if (guarding.current) return;
+      guarding.current = true;
+      const go = !signOutGuard || await signOutGuard();
+      guarding.current = false;
+      if (!go) return;
       setSigningOut(true);
       try {
         await signOut(session.csrf_token, session.mode === "workos");

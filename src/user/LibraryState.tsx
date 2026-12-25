@@ -5,7 +5,7 @@ import {
 } from "../api/library";
 import type { SearchRequest } from "../api/types";
 import { WriteQueue, type QueueState } from "./queue";
-import { setSignOutGuard, useAccount } from "./Session";
+import { sessionEnded, setSignOutGuard, useAccount } from "./Session";
 
 export type LibraryStatus = "loading" | "ready" | "signed-out" | "unavailable" | "error";
 type Page = { folder: string | null; offset: number; q: string; data: SavedPaper[]; total: number; loading: boolean };
@@ -48,6 +48,10 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   // Callbacks of the queue outlive a render: they reload through the newest one.
   const latest = useRef<() => Promise<void>>(async () => {});
   const [refusedNotes, setRefusedNotes] = useState<Record<string, string>>({});
+  // The text of refused notes, which a reload must not replace with the server's older one.
+  const refusedText = useRef(new Map<string, string>());
+  // Cancels the account's work a moment after unmounting, so a remount (StrictMode) keeps it.
+  const ending = useRef<number>(undefined);
   const queue = useRef<WriteQueue>(null);
   queue.current ??= new WriteQueue(life.current.signal, setWrites, (error, change) => {
     if (error.kind === "unavailable") setStatus("unavailable");
@@ -56,12 +60,17 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     notify(error.message);
   });
   const writer = queue.current;
-  const unsaved = () => writer.busy || drafts.current.size > 0;
+  const unsaved = () => writer.busy || drafts.current.size > 0 || refusedText.current.size > 0;
 
-  const options = (signal = life.current.signal) => ({ signal, csrf: csrf! });
+  const options = (signal = life.current.signal) => {
+    // Another account may own the cookie now: nothing more is read or sent for this one.
+    if (sessionEnded()) throw new LibraryError("signed-out", "Your session has ended. Sign in again to use your library.");
+    return { signal, csrf: csrf! };
+  };
   const count = (change: number) => setTotal((total) => total === null ? null : total + change);
 
   useEffect(() => {
+    window.clearTimeout(ending.current);
     const leave = (event: BeforeUnloadEvent) => {
       if (!leaving.current && unsaved()) event.preventDefault();
     };
@@ -73,7 +82,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       return leaving.current;
     }, unsaved);
     return () => {
-      life.current.abort();
+      ending.current = window.setTimeout(() => life.current.abort(), 0);
       window.removeEventListener("beforeunload", leave);
       setSignOutGuard(null);
     };
@@ -126,9 +135,11 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     }
     if (signal.aborted) return;
     if (!answer) return setPage((page) => ({ ...page, loading: false }));
-    setPage({ folder, offset, q, data: answer.data, total: answer.meta.total, loading: false });
+    const data = answer.data.map((saved) => refusedText.current.has(saved.paper.id)
+      ? { ...saved, note: refusedText.current.get(saved.paper.id)! } : saved);
+    setPage({ folder, offset, q, data, total: answer.meta.total, loading: false });
     if (folder === null && !q) setTotal(answer.meta.total);
-    remember(answer.data);
+    remember(data);
   }
 
   async function refresh() {
@@ -230,6 +241,11 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     });
   }
 
+  /** When the last paper of a later page goes, the page before it is shown. */
+  function back(going: SavedPaper | undefined) {
+    if (going && page.offset > 0 && page.data.length === 1) void loadPage(page.folder, Math.max(0, page.offset - PAGE)).catch(fail);
+  }
+
   /** Gone at once; back with a message if the server refuses. */
   async function remove(id: string) {
     const saved = known[id];
@@ -242,6 +258,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     const shown = page.data[index];
     const inFolders = typeof saved === "object" ? saved.folders : [];
     setPage((page) => ({ ...page, data: page.data.filter((s) => s.paper.id !== id), total: page.total - (shown ? 1 : 0) }));
+    back(shown);
     count(-1);
     countIn(inFolders, -1);
     setKnown((known) => ({ ...known, [id]: false }));
@@ -264,7 +281,11 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   /** The text stays as typed, also when the server refuses it; only the newest waiting edit is sent. */
   function setNote(saved: SavedPaper, note: string) {
     const id = saved.paper.id;
-    const settle = (message?: string) => setRefusedNotes(({ [id]: _, ...others }) => message ? { ...others, [id]: message } : others);
+    const settle = (message?: string) => {
+      if (message) refusedText.current.set(id, note);
+      else refusedText.current.delete(id);
+      setRefusedNotes(({ [id]: _, ...others }) => message ? { ...others, [id]: message } : others);
+    };
     replace({ ...saved, note });
     settle();
     writer.add({
@@ -272,6 +293,8 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       merge: true,
       label: `the note on “${titleOf(saved)}”`,
       run: (signal) => library.note(options(signal), id, note),
+      // A newer edit carries the whole text, so its success also ends an older refusal.
+      done: () => settle(),
       undo: (error) => settle(error.message),
     });
   }
@@ -286,6 +309,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     const changed = { ...saved, folders: inside ? [...saved.folders, folder] : saved.folders.filter((f) => f !== folder) };
     const leaves = page.folder === folder && !inside;
     if (leaves) setPage((page) => ({ ...page, data: page.data.filter((s) => s.paper.id !== saved.paper.id), total: page.total - 1 }));
+    if (leaves) back(saved);
     replace(changed);
     countIn([folder], inside ? 1 : -1);
     writer.add({
@@ -372,13 +396,15 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   async function download(format: ExportFormat, folder: string | null, notes: boolean) {
     try {
       await writer.settled();
+      if (writer.halted) return notify("Some library changes aren’t saved yet. Select Try again before exporting.");
       const { blob, name } = await library.export(options(), format, folder, notes);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       link.download = name;
       link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      // The browser may read the file after the click returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (reason) {
       fail(reason);
     }
@@ -423,10 +449,17 @@ function Provider({ csrf, notify, children }: { csrf: string | null; notify: (me
   );
 }
 
-/** One library per session: a new session starts empty, and answers for the old one are dropped. */
+/**
+ * One library per session: a new session starts empty, and answers for the old one are dropped.
+ * Signing in where no one was signed in keeps the page as it is, since nothing private is in it.
+ */
 export function LibraryProvider({ notify, children }: { notify: (message: string) => void; children: React.ReactNode }) {
   const { csrf } = useAccount();
-  return <Provider key={csrf ?? ""} csrf={csrf} notify={notify}>{children}</Provider>;
+  const session = useRef({ csrf, count: 0 });
+  if (session.current.csrf !== csrf) {
+    session.current = { csrf, count: session.current.count + (session.current.csrf === null ? 0 : 1) };
+  }
+  return <Provider key={session.current.count} csrf={csrf} notify={notify}>{children}</Provider>;
 }
 
 export function useLibrary() {

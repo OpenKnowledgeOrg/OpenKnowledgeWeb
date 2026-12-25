@@ -6,7 +6,7 @@ import {
 } from "../api/library";
 import { stateFromRequest, type SearchState } from "../search/params";
 import { useLibrary } from "./LibraryState";
-import { AccountButton } from "./Session";
+import { AccountButton, useAccount } from "./Session";
 
 const accent = { color: "var(--accent-primary-text)" };
 const countClass = "font-mono-metric text-[11px] px-1.5 py-0.5 rounded-full ok-recessed text-sec";
@@ -439,7 +439,8 @@ function Papers() {
 
 function Filter() {
   const { status, page, loadPage } = useLibrary();
-  const [q, setQ] = useState("");
+  // Coming back to the page shows the filter that is still applied.
+  const [q, setQ] = useState(page.q);
   useEffect(() => {
     const filter = q.trim();
     if (filter === page.q) return;
@@ -465,8 +466,9 @@ function Message({ children }: { children: React.ReactNode }) {
 export function LibraryPage({ onSearch }: { onSearch: (state: SearchState) => void }) {
   const library = useLibrary();
   const { status, error, open, refresh } = library;
-  // Each visit shows what the account holds now.
-  useEffect(() => open(), []);
+  const { csrf } = useAccount();
+  // Each visit shows what the account holds now, also right after signing in.
+  useEffect(() => open(), [csrf]);
   return (
     <section id="view-library" aria-labelledby="lib-title" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
