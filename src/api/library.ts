@@ -71,10 +71,10 @@ const UNREADABLE = new LibraryError("outage", "The library sent an answer we cou
 /** What the library refuses in a note: control characters other than line breaks and tabs. */
 export const cleanNote = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 
-/** `invalid` says what the library refused in this call. */
-type Refusals = { limit?: string; invalid?: string };
+/** `invalid` says what the library refused in this call; `smaller` how to make an export smaller. */
+type Refusals = { limit?: string; invalid?: string; smaller?: string };
 
-async function problem(response: Response, { limit = "", invalid = "Check what you entered and try again." }: Refusals): Promise<LibraryError> {
+async function problem(response: Response, { limit = "", invalid = "Check what you entered and try again.", smaller = "" }: Refusals): Promise<LibraryError> {
   const code = (await response.json().catch(() => null))?.code;
   const seconds = response.headers.get("Retry-After") ?? "";
   const wait = /^[1-9]\d{0,3}$/.test(seconds) ? Number(seconds) * 1000 : undefined;
@@ -83,7 +83,7 @@ async function problem(response: Response, { limit = "", invalid = "Check what y
   }
   // Rebuilding a too large export does not help, so these are not repeated.
   if (code === "export_too_large" || code === "export_timeout") {
-    return new LibraryError("invalid", `This export is too large${code === "export_timeout" ? " to build in time" : ""}. Export one folder at a time, or without notes.`);
+    return new LibraryError("invalid", `This export is too large${code === "export_timeout" ? " to build in time" : ""}. ${smaller}`);
   }
   if (code === "library_unavailable") {
     return new LibraryError("unavailable", "The library isn’t available here.");
@@ -190,7 +190,10 @@ export const library = {
   export: async (o: Options, format: ExportFormat, folder: string | null, notes: boolean) => {
     const query = `format=${format}&notes=${notes}${folder ? `&folder=${id(folder)}` : ""}`;
     // The server builds for up to 20 s and sends for up to 40 s; its requests end after 60 s.
-    const response = await call("GET", `/export?${query}`, { ...o, wait: 65_000 });
+    const smaller = folder && !notes
+      ? "Move some of its papers into another folder and export each folder."
+      : folder ? "Export it without notes." : "Export one folder at a time, or without notes.";
+    const response = await call("GET", `/export?${query}`, { ...o, wait: 65_000, smaller });
     const name = /filename="([\w.-]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
     // A connection that breaks while the file arrives fails here, so a partial file is never saved.
     const blob = await response.blob().catch((error: unknown) => {
