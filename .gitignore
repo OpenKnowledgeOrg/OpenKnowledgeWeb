@@ -4,4 +4,3 @@ dist/
 .vite/
 .env*
 .DS_Store
-/vendor/
