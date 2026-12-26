@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { BrandMark } from "../Home";
+import { FeedbackButton } from "../feedback/Feedback";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -60,8 +61,8 @@ export function PrivacyPage() {
               <li>
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
                 your email address and, depending on how you sign in, details such as your name, until we delete your
-                account there. Apart from your library, our own database keeps only your WorkOS user ID, our own ID
-                and a few dates, such as your last sign-in. We delete this entry within 30 days after your account is
+                account there. Apart from your library and feedback you link to it, our own database keeps only your
+                WorkOS user ID, our own ID and a few dates, such as your last sign-in. We delete this entry within 30 days after your account is
                 removed. If you take part in our user study, we may keep it until the study has ended. When you sign
                 out, we also keep the ID of that session for at least 15 days, so that nobody can use it again.
               </li>
@@ -77,10 +78,18 @@ export function PrivacyPage() {
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
                 their papers. They come from Semantic Scholar and stay in our database as long as the paper does.
               </li>
+              <li>
+                <strong className="text-ink">Feedback, if you send it.</strong> We keep the topic, your message, the
+                page and the details the form shows before you send it, such as a search you choose to include, and
+                your email address only if you enter one, for 365 days. We use it to fix problems and to answer you.
+                Only our team can read it. We link it to your account only if you tick that we may contact you about
+                it. Then we answer at your account&rsquo;s email address, and deleting your account deletes the feedback
+                too.
+              </li>
             </ul>
             <p>
               The legal basis under the GDPR is our legitimate interest in running a working and secure search for
-              scholarly papers (Art. 6(1)(f)). For your account and your library, it is providing the service you
+              scholarly papers, improving it with your feedback and answering you (Art. 6(1)(f)). For your account and your library, it is providing the service you
               asked for (Art. 6(1)(b)).
             </p>
           </Section>
@@ -148,8 +157,9 @@ export function PrivacyPage() {
           <Section title="Your rights">
             <p>
               You can ask us for access to your data, a copy in a common format, correction, deletion or restriction, and you can object
-              to its use. Apart from the searches you save in your library, we do not store searches together with an
-              IP address, a name or an account, so we usually cannot tell which ones are yours.
+              to its use. We store a search with your account only if you save it in your library or send it with
+              feedback that you link to your account, and with your email address only if you send it with feedback
+              and enter your address. Otherwise we do not store searches together with an IP address, a name or an account, so we usually cannot tell which ones are yours.
             </p>
             <p>
               You can also complain to a data protection authority, for example the Federal Data Protection and
@@ -158,6 +168,7 @@ export function PrivacyPage() {
           </Section>
         </div>
       </main>
+      <FeedbackButton />
     </>
   );
 }

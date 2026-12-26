@@ -1,3 +1,4 @@
+import { unsent } from "feedback-kit";
 import { X } from "lucide-react";
 import {
   createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps,
@@ -10,6 +11,8 @@ type Session = {
   public_search: boolean;
   authenticated: boolean;
   csrf_token: string | null;
+  // Missing from servers before feedback.
+  feedback?: boolean;
 };
 
 /** Null means refused. Throws if the session could not be read. */
@@ -20,6 +23,7 @@ async function readSession(signal: AbortSignal): Promise<Session | null> {
   const session: Session = await response.json();
   if (!["disabled", "dev", "workos"].includes(session.mode)) throw new Error();
   if (typeof session.public_search !== "boolean") throw new Error();
+  if (session.feedback !== undefined && typeof session.feedback !== "boolean") throw new Error();
   if (session.authenticated === true) {
     if (session.mode === "disabled" || typeof session.csrf_token !== "string" || !session.csrf_token) {
       throw new Error();
@@ -106,6 +110,7 @@ const Account = createContext<{
   sessionReady: boolean;
   accountsAvailable: boolean;
   csrf: string | null;
+  feedback: boolean | undefined;
   busy: boolean;
   activate: () => void;
 } | null>(null);
@@ -126,7 +131,7 @@ export function SessionProvider({ children, notify }: {
     const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
-      if (unsaved?.()) {
+      if (unsaved?.() || unsent()) {
         over = true;
         setEnded(true);
       }
@@ -208,6 +213,7 @@ export function SessionProvider({ children, notify }: {
     sessionReady: import.meta.env.MODE === "preview" || session !== undefined,
     accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
     csrf: session?.csrf_token ?? null,
+    feedback: import.meta.env.MODE === "preview" ? false : session === undefined ? undefined : session?.feedback === true,
     busy: signingOut,
     activate,
   };
@@ -285,6 +291,15 @@ export function useAccountsAvailable() {
 export function useAccount() {
   const { csrf, sessionReady, accountsAvailable, activate } = useContext(Account)!;
   return { csrf, sessionReady, accountsAvailable, signIn: activate };
+}
+
+/**
+ * Whether the server stores feedback, undefined until the first check has ended, and whether the person is signed in.
+ * Null outside the provider.
+ */
+export function useSessionFeedback(): { feedback: boolean | undefined; signedIn: boolean } | null {
+  const account = useContext(Account);
+  return account ? { feedback: account.feedback, signedIn: account.authenticated } : null;
 }
 
 export function AccountButton({ children, ...props }:
