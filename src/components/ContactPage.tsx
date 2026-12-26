@@ -41,8 +41,8 @@ export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => vo
                 {feedback === undefined ? null : feedback ? (
                   <>
                     <p className="text-base text-sec leading-relaxed">
-                      Tell us about a problem, wrong paper data or an idea. The form shows everything it sends, and
-                      we only see your email address if you enter one.
+                      Tell us about a problem, wrong paper data or an idea. The form shows everything it sends. We
+                      only use your email address if you enter it or tick that we may contact you.
                     </p>
                     <button
                       type="button"
