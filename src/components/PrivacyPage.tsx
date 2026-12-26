@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { BrandMark } from "../Home";
+import { useApproved, withdraw } from "../approval";
 import { FeedbackButton } from "../feedback/Feedback";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -14,6 +15,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 const listClass = "list-disc pl-5 space-y-2";
 
 export function PrivacyPage() {
+  const approved = useApproved();
   useEffect(() => { document.title = "Privacy — OpenKnowledge"; }, []);
   return (
     <>
@@ -88,10 +90,22 @@ export function PrivacyPage() {
               </li>
             </ul>
             <p>
-              The legal basis under the GDPR is our legitimate interest in running a working and secure search for
-              scholarly papers, improving it with your feedback and answering you (Art. 6(1)(f)). For your account and your library, it is providing the service you
-              asked for (Art. 6(1)(b)).
+              The legal basis under the GDPR is your consent (Art. 6(1)(a)), which you give with “Approve”. It covers
+              your searches, your account, your library and your feedback, including an email address you enter.
+              Delivering and protecting the page itself (IP address, technical logs) and showing the names of authors
+              rest on our legitimate interest (Art. 6(1)(f)).
             </p>
+            <p>
+              You can withdraw your approval here at any time, with effect from then on. The site then asks again
+              before you can use it. This does not delete your account, library or feedback. Ask us if you want that.
+            </p>
+            {approved && (
+              <button type="button" onClick={withdraw}
+                className="px-3.5 py-2 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-opacity">
+                Withdraw approval
+              </button>
+            )}
+            <p role="status">{!approved && "No approval is stored in this browser."}</p>
           </Section>
 
           <Section title="In your browser">
@@ -115,6 +129,10 @@ export function PrivacyPage() {
               The sign-in page belongs to WorkOS, which sets its own cookies there to sign you in and to keep out
               bots. If we cannot confirm that you were signed out, your browser also remembers that until the page has
               loaded again.
+            </p>
+            <p>
+              Your browser remembers that you approved until you withdraw it or clear the data of this site. This is
+              not a cookie.
             </p>
             <p>
               Your search is part of the page address after the “#”, so it appears in your browser history and in links
@@ -168,7 +186,7 @@ export function PrivacyPage() {
           </Section>
         </div>
       </main>
-      <FeedbackButton />
+      {approved && <FeedbackButton />}
     </>
   );
 }
