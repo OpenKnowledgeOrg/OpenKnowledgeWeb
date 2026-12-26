@@ -398,127 +398,13 @@ export function FaqSection() {
   );
 }
 
-function UzhLogo() {
-  return (
-    <svg viewBox="0 0 132 36" className="h-10 sm:h-11 w-auto" role="img" aria-label="University of Zurich (UZH)">
-      <text x="0" y="25" fill="currentColor" fontFamily="DM Sans, Inter, sans-serif" fontWeight="700" fontSize="22" letterSpacing="-0.03em">
-        UZH
-      </text>
-      <line x1="52" y1="7" x2="52" y2="29" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.2" />
-      <text x="60" y="16" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="500" fontSize="9.5" opacity="0.85">
-        University of
-      </text>
-      <text x="60" y="27" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="500" fontSize="9.5" opacity="0.85">
-        Zurich
-      </text>
-    </svg>
-  );
-}
-
-function EthZurichLogo() {
-  return (
-    <svg viewBox="0 0 128 36" className="h-10 sm:h-11 w-auto" role="img" aria-label="ETH Zurich">
-      <text x="0" y="25" fill="currentColor" fontFamily="DM Sans, Inter, sans-serif" fontWeight="800" fontSize="21" letterSpacing="-0.02em">
-        ETH
-      </text>
-      <text x="45" y="25" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="400" fontSize="19" letterSpacing="-0.01em" opacity="0.9">
-        zürich
-      </text>
-    </svg>
-  );
-}
-
-function SphLogo() {
-  return (
-    <svg viewBox="0 0 174 36" className="h-10 sm:h-11 w-auto" role="img" aria-label="Student Project House">
-      <path d="M4 17 L15 7 L26 17 V28 H4 Z" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
-      <rect x="12" y="19" width="6" height="9" fill="currentColor" opacity="0.3" />
-      <text x="34" y="22" fill="currentColor" fontFamily="DM Sans, Inter, sans-serif" fontWeight="700" fontSize="12" letterSpacing="-0.01em">
-        Student Project House
-      </text>
-    </svg>
-  );
-}
-
-function AgenticSystemsLabName() {
-  return <span className="type-h5">Agentic Systems Lab, ETH Zurich</span>;
-}
-
-function UzhAiLogo() {
-  return (
-    <svg viewBox="0 0 176 92" className="h-14 w-auto" role="img" aria-label="UZH.ai">
-      {/* Upper-left connected node pair + dot */}
-      <g fill="currentColor" stroke="currentColor">
-        <circle cx="16" cy="24" r="5.5" stroke="none" />
-        <circle cx="27" cy="13" r="5.5" stroke="none" />
-        <path d="M19.5 19.8 Q21.5 18.5 23.2 16.5 L23.5 17.2 Q21.8 19.2 20.2 20.8 Z" stroke="none" />
-        <line x1="16" y1="24" x2="27" y2="13" strokeWidth="5.2" strokeLinecap="round" />
-        <circle cx="38" cy="24" r="5.3" stroke="none" />
-
-        {/* Upper-center connected node pair */}
-        <circle cx="96" cy="25" r="5.4" stroke="none" />
-        <circle cx="107" cy="14" r="5.4" stroke="none" />
-        <line x1="96" y1="25" x2="107" y2="14" strokeWidth="5" strokeLinecap="round" />
-
-        {/* Lower-left single node */}
-        <circle cx="38" cy="74" r="5.2" stroke="none" />
-
-        {/* Lower-center-left connected node pair */}
-        <circle cx="67" cy="64" r="5.4" stroke="none" />
-        <circle cx="78" cy="75" r="5.4" stroke="none" />
-        <line x1="67" y1="64" x2="78" y2="75" strokeWidth="5" strokeLinecap="round" />
-
-        {/* Lower-center single node */}
-        <circle cx="108" cy="74" r="5.3" stroke="none" />
-
-        {/* Lower-right 3-node V-branch */}
-        <circle cx="146" cy="72" r="5.4" stroke="none" />
-        <circle cx="157" cy="61" r="5.4" stroke="none" />
-        <circle cx="157" cy="83" r="5.4" stroke="none" />
-        <line x1="146" y1="72" x2="157" y2="61" strokeWidth="5" strokeLinecap="round" />
-        <line x1="146" y1="72" x2="157" y2="83" strokeWidth="5" strokeLinecap="round" />
-      </g>
-      <text
-        x="88"
-        y="53"
-        textAnchor="middle"
-        fill="currentColor"
-        fontFamily="DM Sans, Inter, sans-serif"
-        fontWeight="700"
-        fontSize="24"
-        letterSpacing="-0.02em"
-      >
-        UZH.ai
-      </text>
-    </svg>
-  );
-}
-
-function BdltUzhLogo() {
-  return (
-    <svg viewBox="0 0 144 36" className="h-10 sm:h-11 w-auto" role="img" aria-label="BDLT Group UZH">
-      <rect x="2" y="11" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
-      <rect x="11" y="15" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" opacity="0.7" />
-      <text x="29" y="18" fill="currentColor" fontFamily="DM Sans, Inter, sans-serif" fontWeight="700" fontSize="14.5" letterSpacing="0.02em">
-        BDLT
-      </text>
-      <text x="72" y="18" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="500" fontSize="11" opacity="0.78">
-        UZH
-      </text>
-      <text x="29" y="29" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="400" fontSize="8.2" opacity="0.72">
-        Blockchain &amp; DLT Group
-      </text>
-    </svg>
-  );
-}
-
 const SUPPORTERS = [
-  { href: "https://www.uzh.ch/en.html", Logo: UzhLogo },
-  { href: "https://ethz.ch/en.html", Logo: EthZurichLogo },
-  { href: "https://sph.ethz.ch/", Logo: SphLogo },
-  { href: "https://agenticsystemslab.org/", Logo: AgenticSystemsLabName },
-  { href: "https://www.ai.uzh.ch/en.html", Logo: UzhAiLogo },
-  { href: "https://www.ifi.uzh.ch/en/bdlt.html", Logo: BdltUzhLogo },
+  { name: "University of Zurich", href: "https://www.uzh.ch/en.html" },
+  { name: "ETH Zurich", href: "https://ethz.ch/en.html" },
+  { name: "Student Project House", href: "https://sph.ethz.ch/" },
+  { name: "Agentic Systems Lab, ETH Zurich", href: "https://agenticsystemslab.org/" },
+  { name: "UZH.ai", href: "https://www.ai.uzh.ch/en.html" },
+  { name: "Blockchain & DLT Group, UZH", href: "https://www.ifi.uzh.ch/en/bdlt.html" },
 ] as const;
 
 export function SupportedByStrip() {
@@ -526,15 +412,15 @@ export function SupportedByStrip() {
     <section aria-label="Supported by" className="pt-10 border-t ok-divider space-y-8">
       <h2 className="text-center type-h2 text-ink">Supported by:</h2>
       <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-6">
-        {SUPPORTERS.map(({ href, Logo }) => (
+        {SUPPORTERS.map(({ name, href }) => (
           <a
             key={href}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-sm text-ink hover:opacity-70 transition-opacity"
+            className="rounded-sm type-h5 text-center text-ink hover:opacity-70 transition-opacity"
           >
-            <Logo />
+            {name}
           </a>
         ))}
       </div>
