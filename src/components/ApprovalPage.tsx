@@ -5,7 +5,7 @@ import { PRIVACY_URL } from "../features";
 /** Shown instead of the app until the visitor approves. Nothing lies behind the window, so it needs no focus trap. */
 export function ApprovalPage() {
   return (
-    <div className="flex-1 home-hero-wash flex flex-col items-center justify-center gap-6 p-4">
+    <main className="flex-1 home-hero-wash flex flex-col items-center justify-center gap-6 p-4">
       <div className="flex items-center gap-2.5">
         <BrandMark />
         <span className="font-display font-bold text-base text-ink tracking-tight">OpenKnowledge</span>
@@ -19,10 +19,10 @@ export function ApprovalPage() {
           your approval.
         </p>
         <button type="button" autoFocus onClick={approve}
-          className="w-full px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-[#757baf] hover:opacity-90 transition-opacity">
+          className="w-full px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-[var(--accent-fill)] hover:brightness-95 transition">
           Approve
         </button>
       </div>
-    </div>
+    </main>
   );
 }

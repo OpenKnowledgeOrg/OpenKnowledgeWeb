@@ -51,11 +51,11 @@ export function ResultCard({
       className={`ok-card ok-card-interactive rounded-2xl px-5 cursor-pointer flex items-start justify-between gap-4 motion-safe:animate-[reveal_180ms_ease-out] ${selected ? "ok-card-selected" : ""}`}
     >
       <div className="space-y-3 min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <h3 className="type-paper-title text-ink">
-          <button className="line-clamp-6 text-left" aria-pressed={selected}>
+        <h2 className="type-paper-title text-ink">
+          <button className="sm:line-clamp-6 text-left" aria-pressed={selected}>
             {paper.title || "Untitled paper"}
           </button>
-        </h3>
+        </h2>
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <span className="type-badge px-2 py-0.5 rounded-full inline-flex items-center gap-1.5" style={accent}>
             <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#757baf]" />
@@ -110,7 +110,7 @@ function PaperLinks({ paper }: { paper: Paper }) {
             title={item.href!}
             className="inline-flex items-center gap-1 font-semibold hover:underline text-[var(--accent-primary-text)]"
           >
-            {item.label}
+            {item.label}<span className="sr-only"> of {paper.title || "untitled paper"}</span>
             <ExternalLink aria-hidden="true" className="w-3 h-3" />
           </a>
         </li>
@@ -189,7 +189,7 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
           Score —
         </span>
       </div>
-      <h3 className="type-h4 text-ink">{paper.title || "Untitled paper"}</h3>
+      <h2 className="type-h4 text-ink">{paper.title || "Untitled paper"}</h2>
       <div className="text-xs text-sec">{authors(paper)}</div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-mut pt-1 border-t ok-divider">
         <span className="font-semibold text-ink">

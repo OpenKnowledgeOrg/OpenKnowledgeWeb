@@ -64,7 +64,7 @@ export function SaveButton({ id, label, className }: { id: string; label: string
                 </p>
               ) : <p className="text-mut">Loading your folders…</p>}
             <button onClick={() => { close(); void remove(id); }}
-              className="w-full pt-2.5 border-t ok-divider flex items-center gap-1.5 font-semibold text-[#a35f70] dark:text-[#d4919f] hover:underline">
+              className="w-full pt-2.5 border-t ok-divider flex items-center gap-1.5 font-semibold text-[var(--rose-text)] hover:underline">
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Remove from library
             </button>
           </div>

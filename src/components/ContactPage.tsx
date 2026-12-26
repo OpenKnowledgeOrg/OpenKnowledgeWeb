@@ -1,13 +1,12 @@
 import { ArrowLeft, Code2, ExternalLink, Mail, MessageSquare, ShieldAlert } from "lucide-react";
 import type { HomeView } from "../Home";
 import { openFeedback, useFeedback } from "../feedback/Feedback";
-import { FeaturesFooter } from "./FeaturesSections";
 
 export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => void }) {
   const feedback = useFeedback();
   return (
-    <main id="view-contact" className="flex-1 home-hero-wash">
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-10 pb-12">
+    <main id="view-contact" className="[overflow-wrap:anywhere] flex-1 home-hero-wash">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-10">
         <div className="max-w-5xl mx-auto">
           <button
             type="button"
@@ -130,8 +129,6 @@ export function ContactMain({ onNavigate }: { onNavigate: (view: HomeView) => vo
             </div>
           </div>
         </div>
-
-        <FeaturesFooter onNavigate={onNavigate} />
       </div>
     </main>
   );

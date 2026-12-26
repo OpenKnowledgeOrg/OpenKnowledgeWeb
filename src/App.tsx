@@ -1,10 +1,10 @@
 import { FileUp, Moon, Search, Sun } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BrandMark, Home, type HomeView } from "./Home";
 import { Filters } from "./components/Filters";
 import { Results } from "./components/Results";
 import { Exploration } from "./components/Exploration";
-import { GRAPH_ENABLED } from "./features";
+import { COMMUNITIES_ENABLED, GRAPH_ENABLED } from "./features";
 import { FeedbackButton } from "./feedback/Feedback";
 import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params";
 import { BibImport } from "./bibtex/BibImport";
@@ -13,16 +13,28 @@ import { useUrlState } from "./search/useUrlState";
 import { AccountButton, SessionProvider, useAccount } from "./user/Session";
 import { LibraryPage } from "./user/LibraryPage";
 import { LibraryProvider, useLibrary } from "./user/LibraryState";
+import { useMedia } from "./useMedia";
 
 const TITLE = document.title;
+const titles = {
+  list: "Search results", clusters: "Communities", graph: "Graph", library: "Library", features: "Platform", contact: "Contact",
+};
 const tabs = { list: "List", clusters: "Communities", graph: "Graph", library: "Library" } as const;
 
-function LibraryCount() {
+/** Every view has one h1, so keyboard and screen reader users go on from there. */
+function focusHeading() {
+  const heading = document.querySelector("h1");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+function LibraryCount({ active }: { active: boolean }) {
   const { status, total } = useLibrary();
   if (status !== "ready" || total === null) return null;
   return (
     <>
-      <span className="ml-1.5 inline-block font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10">
+      <span className={`ml-1.5 inline-block font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 ${active ? "" : "dark:bg-white/10"}`}>
         {total.toLocaleString()}
       </span>
       <span className="sr-only"> saved</span>
@@ -30,12 +42,36 @@ function LibraryCount() {
   );
 }
 
-function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate }: {
+function SearchForm({ state, onSearch, onNavigate, className }: {
+  state: SearchState;
+  onSearch: (next: SearchState) => void;
+  onNavigate: (view: HomeView) => void;
+  className: string;
+}) {
+  return (
+    <form role="search" className={`${className} flex items-center gap-1.5 ok-recessed rounded-xl px-3 py-1.5`}
+      onSubmit={event => {
+        event.preventDefault();
+        const q = String(new FormData(event.currentTarget).get("q")).trim();
+        if (q) onSearch({ ...state, q, offset: 0 });
+      }}>
+      <Search className="w-4 h-4 text-mut shrink-0" />
+      <input key={state.q} id="global-search-input" name="q" defaultValue={state.q} required maxLength={MAX_QUERY_LENGTH}
+        aria-label="Search papers" placeholder="Search papers, questions, or DOIs..."
+        className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-mut focus:outline-none" />
+      <button type="button" onClick={() => onNavigate("bib")} title="Import .bib file"
+        className="p-1 rounded-lg text-mut hover:text-ink transition-colors">
+        <FileUp className="w-3.5 h-3.5" />
+      </button>
+    </form>
+  );
+}
+
+function WorkspaceHeader({ view, dark, toggleTheme, search, onNavigate }: {
   view: keyof typeof tabs;
   dark: boolean;
   toggleTheme: () => void;
-  state: SearchState;
-  onSearch: (next: SearchState) => void;
+  search: ReactNode;
   onNavigate: (view: HomeView) => void;
 }) {
   const Theme = dark ? Sun : Moon;
@@ -43,39 +79,26 @@ function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate 
   return (
     <header id="workspace-header" className="ok-nav sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <button aria-label="Home" onClick={() => onNavigate("home")} className="flex items-center gap-2 shrink-0">
+        <button aria-label="OpenKnowledge, home" onClick={() => onNavigate("home")} className="flex items-center gap-2 shrink-0">
           <BrandMark workspace />
           <span className="font-display font-bold text-base text-ink hidden sm:inline">OpenKnowledge</span>
         </button>
         <span id="header-breadcrumb" className="hidden lg:inline text-xs font-medium text-mut truncate" />
       </div>
-      <form role="search" className="flex-1 max-w-md hidden md:flex items-center gap-1.5 ok-recessed rounded-xl px-3 py-1.5"
-        onSubmit={event => {
-          event.preventDefault();
-          const q = String(new FormData(event.currentTarget).get("q")).trim();
-          if (q) onSearch({ ...state, q, offset: 0 });
-        }}>
-        <Search className="w-4 h-4 text-mut shrink-0" />
-        <input key={state.q} id="global-search-input" name="q" defaultValue={state.q} required maxLength={MAX_QUERY_LENGTH}
-          aria-label="Search papers" placeholder="Search papers, questions, or DOIs..."
-          className="w-full min-w-0 bg-transparent text-xs text-ink placeholder:text-mut focus:outline-none" />
-        <button type="button" onClick={() => onNavigate("bib")} title="Import .bib file"
-          className="p-1 rounded-lg text-mut hover:text-ink transition-colors">
-          <FileUp className="w-3.5 h-3.5" />
-        </button>
-      </form>
+      {search}
       <div className="flex items-center gap-1.5 shrink-0">
         <nav aria-label="Workspace" className="ok-recessed rounded-xl p-1 flex items-center gap-0.5">
-          {Object.entries(tabs).filter(([id]) => id === "graph" ? GRAPH_ENABLED : id !== "library" || csrf).map(([id, label]) => (
+          {Object.entries(tabs).filter(([id]) =>
+            id === "graph" ? GRAPH_ENABLED : id === "clusters" ? COMMUNITIES_ENABLED : id !== "library" || csrf).map(([id, label]) => (
             <button key={id} id={`nav-${id}`} aria-current={view === id ? "page" : undefined}
               onClick={() => onNavigate(id as keyof typeof tabs)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === id ? "text-white bg-[#757baf]" : "text-sec hover:text-ink"}`}>
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${view === id ? "text-white bg-[#757baf]" : "text-sec hover:text-ink"}`}>
               {label}
-              {id === "library" && <LibraryCount />}
+              {id === "library" && <LibraryCount active={view === id} />}
             </button>
           ))}
         </nav>
-        <button onClick={toggleTheme} title="Toggle light/dark mode" className="w-9 h-9 rounded-xl ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors">
+        <button onClick={toggleTheme} title="Toggle light/dark mode" aria-pressed={dark} className="w-9 h-9 rounded-xl ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors">
           <Theme className="w-4 h-4" />
         </button>
         <AccountButton className="px-3 py-2 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-opacity">
@@ -94,6 +117,7 @@ export function App() {
   const [paperId, setPaperId] = useState<string>();
   const [message, setMessage] = useState("");
   const timer = useRef<number>(undefined);
+  const filters = useRef<HTMLDialogElement>(null);
   const { result, retry } = useSearch(state);
   const view = library ? "library" : panel ?? (state.q ? "list" : "home");
   const canvas = view === "clusters" || view === "graph";
@@ -104,7 +128,15 @@ export function App() {
     return () => { window.removeEventListener("popstate", back); window.clearTimeout(timer.current); };
   }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
-  useEffect(() => { document.title = library ? "Library — OpenKnowledge" : TITLE; }, [library]);
+  useEffect(() => { document.title = view === "home" ? TITLE : `${titles[view]} — OpenKnowledge`; }, [view]);
+  const shown = useRef({ view, q: state.q });
+  useEffect(() => {
+    const last = shown.current;
+    shown.current = { view, q: state.q };
+    // The control that led here can be gone or, in the footer, below the new page. The header's keep the focus.
+    const from = document.activeElement;
+    if ((last.view !== view || last.q !== state.q) && (from === document.body || from?.closest("footer"))) focusHeading();
+  }, [view, state.q]);
 
   function notify(text: string) {
     window.clearTimeout(timer.current);
@@ -130,10 +162,17 @@ export function App() {
     window.scrollTo(0, 0);
   }
 
+  // As Tailwind's md. Below it the header has no room for the search.
+  const wide = useMedia("(min-width: 48rem)");
+  const search = <SearchForm state={state} onSearch={submit} onNavigate={open} className={wide ? "flex-1 max-w-md" : "mx-4 sm:mx-6 mt-4"} />;
   const theme = { dark, toggleTheme: () => setDark(!dark) };
   return (
     <SessionProvider notify={notify}>
       <LibraryProvider notify={notify}>
+        <a href="#root" onClick={(event) => { event.preventDefault(); focusHeading(); window.scrollTo(0, 0); }}
+          className="ok-float fixed left-4 top-3 z-50 rounded-xl px-3.5 py-2 text-xs font-semibold text-ink not-focus:sr-only">
+          {view === "list" ? "Skip to results" : "Skip to content"}
+        </a>
         {import.meta.env.MODE === "preview" && (
           <aside className="ok-recessed px-4 py-2 text-center text-xs text-sec">
             <strong>Preview with example data</strong> · Try a search for “learning”. Sign-in is simulated, and changes stay in this tab.
@@ -144,15 +183,18 @@ export function App() {
             onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
         ) : (
           <>
-            <WorkspaceHeader {...theme} view={view} state={state} onSearch={submit} onNavigate={open} />
-            {view === "library" ? <LibraryPage onSearch={submit} /> : (
+            <WorkspaceHeader {...theme} view={view} search={wide && search} onNavigate={open} />
+            {!wide && search}
+            {view === "library" ? <main className="flex-1 flex flex-col"><LibraryPage onSearch={submit} /></main> : (
               <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
-                <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"} />
+                <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"}
+                  dialog={filters} notice={message} />
                 <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
                   {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
                     papers={result.status === "success" ? result.response.data : []}
                     onNavigate={open} notify={notify} /> :
-                    <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message} />}
+                    <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message}
+                      onFilters={() => filters.current?.showModal()} />}
                 </main>
               </div>
             )}

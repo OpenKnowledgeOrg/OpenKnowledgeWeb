@@ -60,7 +60,7 @@ function CommunityInspector({ notify, onNavigate }: Pick<Props, "notify" | "onNa
               <span className="type-h6 text-mut">COMMUNITY SYNTHESIS</span>
               <span className="w-2.5 h-2.5 rounded-full bg-[#8ea99d]" />
             </div>
-            <h3 className="type-h4 text-ink">No community selected</h3>
+            <h2 className="type-h4 text-ink">No community selected</h2>
             <p className="text-xs text-sec leading-relaxed">Communities aren’t available yet.</p>
             <div className="space-y-2 pt-2 border-t ok-divider">
               <div className="type-h6 text-mut">KEY SYNTHESIS CLAIMS</div>
@@ -124,7 +124,7 @@ export function Exploration({ graph, paperId, papers, onNavigate, notify }: Prop
           <div className="ok-float rounded-full px-3.5 py-1.5 flex items-center gap-2 pointer-events-auto">
             <span className="w-2 h-2 rounded-full bg-[#757baf]" />
             {graph && <span className="type-h6 text-mut">SCOPE:</span>}
-            <span className="text-xs font-semibold text-ink">{graph ? (paperId ? `Seed Paper #${paperId}` : "All Results") : "Relevance-Ranked Communities (–)"}</span>
+            <h1 className="text-xs font-semibold text-ink">{graph ? (paperId ? `Seed Paper #${paperId}` : "All Results") : "Relevance-Ranked Communities (–)"}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
             {graph ? <>

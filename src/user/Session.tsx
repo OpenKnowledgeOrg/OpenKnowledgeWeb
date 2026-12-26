@@ -234,7 +234,7 @@ export function SessionProvider({ children, notify }: {
       {ended && (
         <div role="alert" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 ok-float rounded-2xl px-4 py-3 w-max max-w-[calc(100vw-2rem)] flex flex-wrap items-center gap-3 text-xs text-ink">
           <span className="min-w-0 flex-1">Your session has ended. Copy any text you still need, then reload to sign in again.</span>
-          <button onClick={() => location.replace("/")} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf]">Reload</button>
+          <button onClick={() => location.replace("/")} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[var(--accent-fill)]">Reload</button>
         </div>
       )}
     </Account.Provider>
@@ -279,7 +279,7 @@ function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
             </span>
           </span>
         </label>
-        <button ref={submit} className="w-full px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#757baf] hover:opacity-90 transition-opacity">
+        <button ref={submit} className="w-full px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--accent-fill)] hover:brightness-95 transition">
           Continue
         </button>
       </form>
