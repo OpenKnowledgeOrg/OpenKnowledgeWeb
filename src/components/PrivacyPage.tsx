@@ -58,7 +58,7 @@ export function PrivacyPage() {
                 request, the result and the duration, but not your IP address or search text. For a small sample of
                 requests, Google Cloud also records technical details such as the address of the page, but not your
                 search text. When you sign in, and when some library requests fail, the log also gets our ID of your
-                account. We keep all of this for 30 days to find and fix faults.
+                account. If a saved item no longer fits our format, it gets that ID and the ID of the item. We keep all of this for 30 days to find and fix faults.
               </li>
               <li>
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps

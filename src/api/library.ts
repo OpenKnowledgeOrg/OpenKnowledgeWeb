@@ -1,5 +1,6 @@
 /** Wire types and calls for /api/v1/library. Keep in step with the backend contract. */
 import { sameOrigin } from "../user";
+import { readSession } from "../user/Session";
 import type { PaperIds, SearchRequest } from "./types";
 
 export const COLOURS = ["accent", "grey", "red", "orange", "yellow", "green", "blue", "pink"] as const;
@@ -57,29 +58,40 @@ export interface SavedSearch {
 }
 
 export type LibraryErrorKind =
-  "signed-out" | "unavailable" | "outage" | "busy" | "limit" | "exists" | "missing" | "invalid" | "network";
+  "signed-out" | "unavailable" | "outage" | "busy" | "limit" | "exists" | "missing" | "invalid" | "network"
+  | "note-changed" | "has-note" | "not-saved";
 
 export class LibraryError extends Error {
-  /** `retry`: the same request may succeed later, after `wait` ms if the server said so. */
-  constructor(readonly kind: LibraryErrorKind, message: string, readonly retry = false, readonly wait?: number) {
+  /**
+   * `retry`: the same request may succeed later, after `wait` ms if the server said so.
+   * `stored`: the note the server has now, if it was changed elsewhere.
+   */
+  constructor(
+    readonly kind: LibraryErrorKind, message: string, readonly retry = false, readonly wait?: number, readonly stored?: string,
+  ) {
     super(message);
   }
 }
 
-const UNREADABLE = new LibraryError("outage", "The library sent an answer we couldn’t read. Try again in a moment.");
+const ENDED = "Your session has ended. Sign in again to use your library.";
+const UNREACHED = "We couldn’t reach the library. Check your connection and try again.";
+const UNREADABLE = "The library sent an answer we couldn’t read. Try again in a moment.";
 
 /** What the library refuses in a note: control characters other than line breaks and tabs. */
 export const cleanNote = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 
 /** `invalid` says what the library refused in this call; `smaller` how to make an export smaller. */
 type Refusals = { limit?: string; invalid?: string; smaller?: string };
+type Call = { signal: AbortSignal; csrf: string; body?: object; wait?: number; read?: boolean; broken?: string } & Refusals;
 
 async function problem(response: Response, { limit = "", invalid = "Check what you entered and try again.", smaller = "" }: Refusals): Promise<LibraryError> {
-  const code = (await response.json().catch(() => null))?.code;
+  const body = await response.json().catch(() => null);
+  const cut = body === null && /json/.test(response.headers.get("Content-Type") ?? "");
+  const code = body?.code;
   const seconds = response.headers.get("Retry-After") ?? "";
   const wait = /^[1-9]\d{0,3}$/.test(seconds) ? Number(seconds) * 1000 : undefined;
   if (response.status === 401 || response.status === 403) {
-    return new LibraryError("signed-out", "Your session has ended. Sign in again to use your library.");
+    return new LibraryError("signed-out", ENDED);
   }
   // Rebuilding a too large export does not help, so these are not repeated.
   if (code === "export_too_large" || code === "export_timeout") {
@@ -92,15 +104,24 @@ async function problem(response: Response, { limit = "", invalid = "Check what y
   if ([502, 503, 504].includes(response.status)) {
     return new LibraryError("outage", "The library is temporarily unavailable. Try again in a moment.", true, wait);
   }
+  // Without the rest of the refusal, its choices are unknown. The same request gets it again.
+  // It is still a refusal: unlike after "network" or "outage", the change is not stored.
+  const refused = response.status < 500;
+  if (cut) return new LibraryError(refused ? "busy" : "outage", UNREADABLE, true);
   if (code === "limit_reached") return new LibraryError("limit", limit);
   if (code === "id_conflict") return new LibraryError("exists", "This was already saved differently. Reload the page to see what is stored.");
   if (code === "folder_exists") return new LibraryError("exists", "You already have a folder with that name.");
+  if (code === "note_changed" && typeof body.note === "string") {
+    return new LibraryError("note-changed", "This note was changed elsewhere.", false, undefined, body.note);
+  }
+  if (code === "has_note") return new LibraryError("has-note", "This paper has a note.");
+  if (code === "paper_not_saved") return new LibraryError("not-saved", "This paper is no longer in your library.");
   if (code === "paper_not_found") return new LibraryError("missing", "This paper is no longer in the search index.");
   if (response.status === 404) return new LibraryError("missing", "That item no longer exists. The library has been reloaded.");
   if (response.status === 400 || response.status === 422) {
     return new LibraryError("invalid", invalid);
   }
-  return new LibraryError("outage", "The library is temporarily unavailable. Try again in a moment.");
+  return new LibraryError(refused ? "invalid" : "outage", "The library is temporarily unavailable. Try again in a moment.");
 }
 
 /**
@@ -110,7 +131,7 @@ async function problem(response: Response, { limit = "", invalid = "Check what y
 async function call(
   method: "GET" | "PUT" | "POST" | "PATCH" | "DELETE",
   path: string,
-  { signal, csrf, body, wait = 30_000, ...refusals }: { signal: AbortSignal; csrf: string; body?: object; wait?: number } & Refusals,
+  { signal, csrf, body, wait = 30_000, read = method === "GET", broken = UNREADABLE, ...refusals }: Call,
 ): Promise<Response> {
   let response: Response;
   try {
@@ -128,18 +149,41 @@ async function call(
     });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new LibraryError("network", "We couldn’t reach the library. Check your connection and try again.", true);
+    throw new LibraryError("network", UNREACHED, true);
   }
-  if (response.ok) return response;
-  if ((response.status === 401 || response.status === 403) && !signal.aborted) {
+  let switched = false;
+  if (response.ok && read) {
+    const content = await response.blob().catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      throw new LibraryError("network", broken, true);
+    });
+    // Another tab may have switched the account before all of it was read.
+    switched = await sessionToken(signal) !== csrf;
+    response = new Response(content, response);
+  }
+  if (response.ok && !switched) return response;
+  if ((switched || response.status === 401 || response.status === 403) && !signal.aborted) {
     window.dispatchEvent(new Event("session-denied"));
   }
-  throw await problem(response, refusals);
+  throw switched ? new LibraryError("signed-out", ENDED) : await problem(response, refusals);
+}
+
+/** The token of the session that the browser has now. It is another one after every sign-in. */
+async function sessionToken(signal: AbortSignal) {
+  const session = await readSession(AbortSignal.any([signal, AbortSignal.timeout(10_000)])).catch((error: unknown) => {
+    if (signal.aborted) throw error;
+    return null;
+  });
+  // A failed check says nothing about the account.
+  if (!session) throw new LibraryError("network", UNREACHED, true);
+  return session.csrf_token;
 }
 
 async function json<T>(response: Promise<Response>, valid: (value: T) => boolean): Promise<T> {
-  const value: T | null = await (await response).json().catch(() => null);
-  if (value === null || !valid(value)) throw UNREADABLE;
+  const answer = await response;
+  // The answer broke off, but the change may be stored. The same request again is safe.
+  const value: T = await answer.json().catch(() => { throw new LibraryError("network", UNREADABLE, true); });
+  if (value === null || !valid(value)) throw new LibraryError("outage", UNREADABLE);
   return value;
 }
 
@@ -156,18 +200,21 @@ export const library = {
   papers: (o: Options, folder: string | null, offset: number, q: string) =>
     json<SavedPapers>(
       q
-        ? call("POST", "/papers/query", { ...o, body: { q, ...(folder && { folder }), limit: PAGE, offset }, invalid: FILTER })
+        ? call("POST", "/papers/query", { ...o, body: { q, ...(folder && { folder }), limit: PAGE, offset }, invalid: FILTER, read: true })
         : call("GET", `/papers?limit=${PAGE}&offset=${offset}${folder ? `&folder=${id(folder)}` : ""}`, o),
       (page) => list(page) && typeof page.meta?.total === "number",
     ),
   /** Which of up to 100 papers are saved. */
   saved: (o: Options, ids: string[]) =>
-    json<{ ids: string[] }>(call("POST", "/saved", { ...o, body: { ids } }), (value) => Array.isArray(value.ids)),
+    json<{ ids: string[] }>(call("POST", "/saved", { ...o, body: { ids }, read: true }), (value) => Array.isArray(value.ids)),
   save: (o: Options, paper: string) =>
     json(call("PUT", `/papers/${id(paper)}`, { ...o, limit: "Your library is full. Remove papers to save new ones." }), savedPaper),
-  remove: (o: Options, paper: string) => call("DELETE", `/papers/${id(paper)}`, o),
-  note: (o: Options, paper: string, note: string) =>
-    json(call("PUT", `/papers/${id(paper)}/note`, { ...o, body: { note }, invalid: "The library couldn’t store this note as written. Shorten it or remove unusual characters." }), savedPaper),
+  /** Refused if the paper has a note, unless that goes too. */
+  remove: (o: Options, paper: string, discardNote: boolean) =>
+    call("DELETE", `/papers/${id(paper)}${discardNote ? "?discard_note=true" : ""}`, o),
+  /** Refused unless `previous` is the stored note, so that a change made elsewhere is not overwritten. */
+  note: (o: Options, paper: string, note: string, previous: string) =>
+    json(call("PUT", `/papers/${id(paper)}/note`, { ...o, body: { note, previous }, invalid: "The library couldn’t store this note as written. Shorten it or remove unusual characters." }), savedPaper),
   folders: (o: Options) => json<{ data: Folder[] }>(call("GET", "/folders", o), list),
   /** The ID is made here, so that a repeated request never creates a second folder. */
   createFolder: (o: Options, folder: string, name: string, colour: Colour) =>
@@ -193,13 +240,10 @@ export const library = {
     const smaller = folder
       ? notes ? "Export it without notes." : "Move some of its papers into another folder and export each folder."
       : `Export one folder at a time${notes ? ", or without notes" : ""}.`;
-    const response = await call("GET", `/export?${query}`, { ...o, wait: 65_000, smaller });
-    const name = /filename="([\w.-]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
-    // A connection that breaks while the file arrives fails here, so a partial file is never saved.
-    const blob = await response.blob().catch((error: unknown) => {
-      if (o.signal.aborted) throw error;
-      throw new LibraryError("network", "The export stopped before it was complete. Nothing was downloaded. Try again.");
+    const response = await call("GET", `/export?${query}`, {
+      ...o, wait: 65_000, smaller, broken: "The export stopped before it was complete. Nothing was downloaded. Try again.",
     });
-    return { blob, name: name ?? "openknowledge-library" };
+    const name = /filename="([\w.-]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+    return { blob: await response.blob(), name: name ?? "openknowledge-library" };
   },
 };
