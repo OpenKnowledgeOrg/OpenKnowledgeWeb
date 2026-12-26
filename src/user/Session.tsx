@@ -1,3 +1,4 @@
+import { unsent } from "feedback-kit";
 import { X } from "lucide-react";
 import {
   createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps,
@@ -123,7 +124,7 @@ export function SessionProvider({ children, notify }: {
     const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
-      if (unsaved?.()) {
+      if (unsaved?.() || unsent()) {
         over = true;
         setEnded(true);
       }

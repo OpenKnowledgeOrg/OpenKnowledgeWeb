@@ -47,18 +47,22 @@ export function useFeedback(): boolean | undefined {
   useEffect(() => {
     if (!outside || preview) return;
     const controller = new AbortController();
-    // After a failed check, the next focus tries again.
+    // Again on each return, since signing in or out in another tab changes the form.
     async function check() {
       const next = await readFeedback(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]));
       if (next === undefined || controller.signal.aborted) return;
-      window.removeEventListener("focus", check);
       setOwn(next);
     }
+    function show(event: PageTransitionEvent) {
+      if (event.persisted) void check();
+    }
     window.addEventListener("focus", check);
+    window.addEventListener("pageshow", show);
     void check();
     return () => {
       controller.abort();
       window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", show);
     };
   }, [outside, preview]);
   const known = shared ?? own;
