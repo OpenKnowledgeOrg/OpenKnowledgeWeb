@@ -12,7 +12,7 @@ import { AccountButton, useAccount } from "./Session";
 const countClass = "font-mono-metric text-[11px] px-1.5 py-0.5 rounded-full ok-recessed text-sec";
 const paperCountClass = "font-mono-metric text-xs font-semibold px-2 py-0.5 rounded-full ok-recessed text-sec";
 const quiet = "px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-sec hover:text-ink";
-const notSaved = "text-[#a35f70] dark:text-[#d4919f]";
+const notSaved = "text-[var(--rose-text)]";
 const formats: [ExportFormat, string][] = [["bibtex", "BibTeX"], ["ris", "RIS"], ["csl-json", "CSL-JSON"]];
 
 function count(n: number | null | undefined) {
@@ -32,7 +32,7 @@ function FolderRow({ folder, selected, select }: { folder: Folder; selected: boo
             ...(colour !== folder.colour && { colour }),
           })} />
         <button onClick={async () => { if (await deleteFolder(folder)) rescueFocus("lib-folders-heading"); }}
-          className="text-xs font-semibold text-[#a35f70] dark:text-[#d4919f] hover:underline px-2">
+          className="text-xs font-semibold text-[var(--rose-text)] hover:underline px-2">
           Delete folder
         </button>
       </div>
@@ -230,7 +230,7 @@ function Note({ saved }: { saved: SavedPaper }) {
             onBlur={() => { send(); setEditing(false); }}
             onKeyDown={(event) => { if (event.key === "Escape") { focusBack(); event.currentTarget.blur(); } }}
             placeholder="Only you can see this note. It saves as you type."
-            className="w-full ok-recessed-soft rounded-xl p-2.5 text-xs text-ink placeholder:text-mut resize-y" />
+            className="w-full ok-recessed-soft ok-field rounded-xl p-2.5 text-xs text-ink placeholder:text-mut resize-y" />
           <div className="flex items-center justify-between gap-2 text-[11px] text-mut" aria-live="polite">
             <span>{text !== sent.current ? "Not saved yet" : trouble ? "Not saved" : draft ? <Saving keys={[key]} /> : "Saved"}</span>
             <span className="font-mono-metric" aria-hidden="true">{text.length.toLocaleString()} / {MAX_NOTE.toLocaleString()}</span>
@@ -449,7 +449,7 @@ function Filter() {
   }, [q, page.q, page.folder]);
   const ready = status === "ready";
   return (
-    <div className="flex items-center gap-2 ok-card rounded-xl px-3 py-2 w-full sm:w-72">
+    <div className="flex items-center gap-2 ok-card ok-field rounded-xl px-3 py-2 w-full sm:w-72">
       <Search className="w-4 h-4 text-mut shrink-0" />
       <input id="lib-note-search" type="search" disabled={!ready} value={q} maxLength={MAX_FILTER}
         onChange={(event) => setQ(event.target.value)} autoComplete="off"

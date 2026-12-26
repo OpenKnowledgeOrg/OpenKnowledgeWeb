@@ -744,7 +744,7 @@ function TryAgain() {
         resume();
         if (from.current instanceof HTMLElement) from.current.focus();
       }}
-      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf]">
+      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[var(--accent-fill)]">
       Try again
     </button>
   );

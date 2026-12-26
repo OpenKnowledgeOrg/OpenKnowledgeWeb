@@ -4,7 +4,7 @@ import { COLOURS, MAX_NAME, type Colour, type Folder } from "../api/library";
 import { useLibrary } from "./LibraryState";
 
 export const accent = { color: "var(--accent-primary-text)" };
-export const primary = "px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf] disabled:opacity-50";
+export const primary = "px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[var(--accent-fill)] disabled:opacity-50";
 export const iconButton = "p-1.5 rounded-lg text-mut hover:text-ink hover:bg-black/5 dark:hover:bg-white/5 shrink-0";
 const colourNames: Record<Colour, string> = {
   accent: "Lavender", grey: "Grey", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", pink: "Pink",
@@ -75,11 +75,11 @@ export function FolderForm({ initial, submit, cancel, label }: {
       <div className="flex items-center gap-2">
         <input autoFocus required maxLength={MAX_NAME} value={name} onChange={(event) => { setName(event.target.value); setError(null); }}
           aria-label="Folder name" aria-invalid={!!error} aria-describedby={error ? errorId : undefined} placeholder="Folder name..."
-          className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-mut px-2 py-1" />
+          className="min-w-0 flex-1 bg-transparent ok-field rounded-lg text-xs text-ink placeholder:text-mut px-2 py-1" />
         <button disabled={!name.trim()} className={primary}>{label}</button>
         <button type="button" onClick={cancel} aria-label="Cancel" className={iconButton}><X className="w-3.5 h-3.5" /></button>
       </div>
-      {error && <p id={errorId} role="alert" className="px-2 text-xs text-[#a35f70] dark:text-[#d4919f]">{error}</p>}
+      {error && <p id={errorId} role="alert" className="px-2 text-xs text-[var(--rose-text)]">{error}</p>}
       <div className="px-2"><ColourPicker value={chosen} onChange={setChosen} /></div>
     </form>
   );
@@ -88,7 +88,7 @@ export function FolderForm({ initial, submit, cancel, label }: {
 /** Says whether a change is still on its way. Nothing while the server has confirmed everything for it. */
 export function Saving({ keys }: { keys: string[] }) {
   const { writes } = useLibrary();
-  if (writes.stopped.some((s) => keys.includes(s.key))) return <span className="text-[11px] text-[#a35f70] dark:text-[#d4919f]">Not saved</span>;
+  if (writes.stopped.some((s) => keys.includes(s.key))) return <span className="text-[11px] text-[var(--rose-text)]">Not saved</span>;
   if (keys.some((key) => writes.pending.has(key))) return <span className="text-[11px] text-mut">Saving…</span>;
   return null;
 }

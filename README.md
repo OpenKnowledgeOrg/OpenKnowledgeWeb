@@ -19,6 +19,24 @@ set the entry before the page loads. The static preview does not ask.
 The library has an address of its own, `/library/`, also a copy of `index.html`. It is part of the app and
 never holds a folder, paper or search. Every other view is at `/`.
 
+## Hidden features
+
+These have no data from the backend yet, so nobody sees them. Set the switch in `src/features.ts` to `true` to
+show one again. It then still has to be connected to its data.
+
+| Hidden | Switch | Needed first |
+| --- | --- | --- |
+| Graph tab, its links and the filter Citation Intent | `GRAPH_ENABLED` | The citation graph API, with an intent for each citation |
+| Communities tab and the links to it | `COMMUNITIES_ENABLED` | Groups of papers for a search, with names and claims |
+| Sliders Min Score, Semantic Sim and Citation Weight | `RANKING_SLIDERS` | Scores in the search results, and a search that takes the weights |
+| Filter Archetypes | `ARCHETYPE_FILTER` | The archetype of each paper in the search index |
+| Filter Peer Reviewed | `PEER_REVIEW_FILTER` | The peer review status of each paper in the search index |
+| Sort by Semantic Similarity | `SEMANTIC_SORT` | A search that compares papers by meaning |
+
+Seed Paper on Home is visible: it finds the paper, but does not start a search from it yet.
+
+## Builds
+
 Each build type-checks the app and replaces `dist/`.
 
 - `npm run build` serves the production app at `/` with a same-origin API under `/api/v1`.

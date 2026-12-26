@@ -33,7 +33,7 @@ import {
 } from "./components/FeaturesSections";
 import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
-import { GRAPH_ENABLED, LIBRARY_URL } from "./features";
+import { COMMUNITIES_ENABLED, GRAPH_ENABLED, LIBRARY_URL } from "./features";
 import { useShownError } from "./search/useShownError";
 import { AccountButton, REQUEST_ACCOUNT_URL, useAccount } from "./user/Session";
 
@@ -84,6 +84,9 @@ export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: 
       ) : (
         <HomeMain onNavigate={onNavigate} onSearch={onSearch} notify={notify} />
       )}
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pb-12">
+        <FeaturesFooter onNavigate={onNavigate} />
+      </div>
     </>
   );
 }
@@ -322,9 +325,8 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
         <p className="px-4 pb-6 text-center text-xs text-sec">Run by the OpenKnowledge Team</p>
       </div>
 
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 pb-12">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6">
         <SupportedByStrip />
-        <FeaturesFooter onNavigate={onNavigate} />
       </div>
     </main>
   );
@@ -364,7 +366,7 @@ function SeedPicker({ query, selected, onSelect }: {
   );
 }
 
-const canOpen = (view: HomeView) => view !== "graph" || GRAPH_ENABLED;
+const canOpen = (view: HomeView) => view === "graph" ? GRAPH_ENABLED : view !== "clusters" || COMMUNITIES_ENABLED;
 
 interface StripCard {
   bar: string;
@@ -601,7 +603,7 @@ function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
   const { csrf } = useAccount();
   return (
     <main id="view-features" className="flex-1 home-hero-wash">
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-12 pb-12">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-12">
         <div className="text-center max-w-5xl mx-auto space-y-3">
           <span className="type-badge px-3 py-1 rounded-full inline-flex items-center gap-1.5" style={PRIMARY_CHIP}>
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -716,8 +718,6 @@ function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
         </section>
 
         <SupportedByStrip />
-
-        <FeaturesFooter onNavigate={onNavigate} />
       </div>
     </main>
   );

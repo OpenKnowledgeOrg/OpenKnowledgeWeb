@@ -1,12 +1,14 @@
-import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
+import { BookmarkPlus, ChevronRight, ListFilter, SearchX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
 import { MAX_NAME } from "../api/library";
+import { SEMANTIC_SORT } from "../features";
 import { EMPTY_STATE, searchRequest, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { useShownError } from "../search/useShownError";
 import { LibraryNotice, useLibrary } from "../user/LibraryState";
+import { activeFilters } from "./Filters";
 import { useDismiss } from "./overlay";
 import { PaperInspector, ResultCard } from "./ResultCard";
 
@@ -16,6 +18,7 @@ interface Props {
   onRetry: () => void;
   onSearch: (next: SearchState) => void;
   onNavigate: (view: "home" | "graph" | "clusters" | "library", paperId?: string) => void;
+  onFilters: () => void;
   notify: (message: string) => void;
   /** The page's latest message, shown again in the inspector's dialog, which covers it. */
   notice: string;
@@ -108,7 +111,7 @@ function MobileInspector({ notice, ...props }: Omit<Parameters<typeof Inspector>
 
 const desktop = window.matchMedia("(min-width: 1280px)");
 
-export function Results({ state, result, onRetry, onSearch, onNavigate, notify, notice }: Props) {
+export function Results({ state, result, onRetry, onSearch, onNavigate, onFilters, notify, notice }: Props) {
   const [selected, setSelected] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -138,6 +141,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
     && (meta.total_relation === "gte" || meta.total > end);
   const count = meta && `${meta.total.toLocaleString()}${meta.total_relation === "gte" ? "+" : ""} matching`;
   const actions = { onNavigate, notify };
+  const filters = activeFilters(state);
 
   function select(paper: Paper) {
     setSelected(paper.id);
@@ -152,6 +156,11 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
     heading.current?.focus({ preventScroll: true });
   }
 
+  function resetFilters() {
+    onSearch({ ...EMPTY_STATE, q: state.q, flow: state.flow });
+    heading.current?.focus({ preventScroll: true });
+  }
+
   function retry() {
     onRetry();
     heading.current?.focus({ preventScroll: true });
@@ -162,9 +171,9 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
       <div className="flex-1 min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <h2 ref={heading} id="results-heading" tabIndex={-1} className="type-h2 text-ink">
+            <h1 ref={heading} id="results-heading" tabIndex={-1} className="type-h2 text-ink">
               Ranked Literature
-            </h2>
+            </h1>
             <span
               id="list-count-pill"
               role="status"
@@ -173,7 +182,20 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
               {loading ? "Searching…" : (count ?? "—")}
             </span>
           </div>
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <button
+              aria-haspopup="dialog"
+              onClick={onFilters}
+              className="lg:hidden px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0"
+            >
+              <ListFilter className="w-3.5 h-3.5 text-[#757baf]" />
+              <span>Filters</span>
+              {filters > 0 && (
+                <span className="font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10">
+                  {filters}<span className="sr-only"> active</span>
+                </span>
+              )}
+            </button>
             <select
               id="list-sort-select"
               aria-label="Sort results"
@@ -190,9 +212,11 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
               <option value="relevance">Sort: Relevance Score</option>
               <option value="year_desc">Sort: Newest Year</option>
               <option value="citations_desc">Sort: Most Cited</option>
-              <option value="semanticSim" disabled>
-                Sort: Semantic Similarity
-              </option>
+              {SEMANTIC_SORT && (
+                <option value="semanticSim" disabled>
+                  Sort: Semantic Similarity
+                </option>
+              )}
             </select>
             <button
               disabled={!state.q}
@@ -207,24 +231,19 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
 
         {result.status === "idle" && (
           <div className="ok-card rounded-2xl p-10 text-center space-y-3">
-            <h3 className="type-h4 text-ink">Find papers</h3>
-            <p className="text-xs text-sec hidden md:block">
-              Enter a title, identifier or topic in the search box above.
-            </p>
-            <button className="text-xs text-sec underline md:hidden" onClick={() => onNavigate("home")}>
-              Start a search on Home
-            </button>
+            <h2 className="type-h4 text-ink">Find papers</h2>
+            <p className="text-xs text-sec">Enter a title, identifier or topic in the search box above.</p>
           </div>
         )}
         {error && (
           <div role="alert" className="ok-card rounded-2xl p-10 text-center space-y-3">
-            <h3 className="type-h4 text-ink">
+            <h2 className="type-h4 text-ink">
               {error.kind === "access"
                 ? "Access required"
                 : error.kind === "invalid"
                   ? "Check your search"
                   : "Search unavailable"}
-            </h3>
+            </h2>
             <p className="text-xs text-sec">{error.message}</p>
             {error.kind !== "invalid" && (
               <button className={primary} onClick={retry}>
@@ -241,13 +260,13 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify, 
         {response && papers.length === 0 && (
           <div id="list-empty-state" className="ok-card rounded-2xl p-10 text-center space-y-3">
             <SearchX className="w-8 h-8 mx-auto text-mut" />
-            <h3 className="type-h4 text-ink">
+            <h2 className="type-h4 text-ink">
               {state.offset ? "No papers on this page" : "No papers match your active filters"}
-            </h3>
+            </h2>
             <p className="text-xs text-sec">Try changing your search or expanding the publication year range.</p>
             <button
               className={primary}
-              onClick={() => (state.offset ? page(0) : onSearch({ ...EMPTY_STATE, q: state.q, flow: state.flow }))}
+              onClick={() => (state.offset ? page(0) : resetFilters())}
             >
               {state.offset ? "Go to the first page" : "Reset Filters"}
             </button>
