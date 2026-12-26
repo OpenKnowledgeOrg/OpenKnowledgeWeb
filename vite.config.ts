@@ -15,6 +15,9 @@ const pages: Plugin = {
     for (const page of ["privacy", "library"]) {
       this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: shell.source });
     }
+    // Pages about people stay out of search engines, which read this before any script runs.
+    const source = String(shell.source).replace("<head>", '<head><meta name="robots" content="noindex">');
+    this.emitFile({ type: "asset", fileName: "author/index.html", source });
   },
 };
 

@@ -4,7 +4,7 @@ import type { Paper, PaperDetail, Reference, Resolution, ResolveResponse, Search
 
 export class SearchError extends Error {
   constructor(
-    readonly kind: "access" | "unavailable" | "invalid" | "network" | "unexpected" | "stale",
+    readonly kind: "access" | "unavailable" | "invalid" | "network" | "unexpected" | "stale" | "missing",
     message: string,
   ) {
     super(message);
@@ -15,13 +15,13 @@ export function searchUnavailable() {
   return new SearchError("unavailable", "Search is temporarily unavailable. Try again in a moment.");
 }
 
-function busy(response: Response) {
+export function busy(response: Response) {
   const seconds = response.headers.get("Retry-After") ?? "";
   const wait = !/^[1-9]\d{0,4}$/.test(seconds) ? "a moment" : seconds === "1" ? "1 second" : `${seconds} seconds`;
   return new SearchError("unavailable", `Search is busy. Try again in ${wait}.`);
 }
 
-async function read(path: string, signal: AbortSignal, body?: SearchRequest | { references: Reference[] }) {
+export async function read(path: string, signal: AbortSignal, body?: SearchRequest | { references: Reference[] }) {
   try {
     return await sessionFetch(path, signal, body);
   } catch (error) {

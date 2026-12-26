@@ -1,5 +1,7 @@
 import { FileUp, Moon, Search, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AuthorLinks } from "./author/AuthorNames";
+import { AuthorPage } from "./author/AuthorPage";
 import { BrandMark, Home, type HomeView } from "./Home";
 import { Filters } from "./components/Filters";
 import { Results } from "./components/Results";
@@ -8,6 +10,7 @@ import { COMMUNITIES_ENABLED, GRAPH_ENABLED } from "./features";
 import { FeedbackButton } from "./feedback/Feedback";
 import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params";
 import { BibImport } from "./bibtex/BibImport";
+import type { AuthorState } from "./author/url";
 import { useSearch } from "./search/useSearch";
 import { useUrlState } from "./search/useUrlState";
 import { AccountButton, SessionProvider, useAccount } from "./user/Session";
@@ -18,6 +21,7 @@ import { useMedia } from "./useMedia";
 const TITLE = document.title;
 const titles = {
   list: "Search results", clusters: "Communities", graph: "Graph", library: "Library", features: "Platform", contact: "Contact",
+  author: "Author", // Its page adds the name.
 };
 const tabs = { list: "List", clusters: "Communities", graph: "Graph", library: "Library" } as const;
 
@@ -68,7 +72,7 @@ function SearchForm({ state, onSearch, onNavigate, className }: {
 }
 
 function WorkspaceHeader({ view, dark, toggleTheme, search, onNavigate }: {
-  view: keyof typeof tabs;
+  view: keyof typeof tabs | "author";
   dark: boolean;
   toggleTheme: () => void;
   search: ReactNode;
@@ -110,7 +114,7 @@ function WorkspaceHeader({ view, dark, toggleTheme, search, onNavigate }: {
 }
 
 export function App() {
-  const { state, navigate, library, openLibrary, leaveLibrary } = useUrlState();
+  const { state, navigate, library, openLibrary, author, openAuthor, backToSearch } = useUrlState();
   const [panel, setPanel] = useState<Exclude<HomeView, "bib" | "library"> | null>(null);
   const [bib, setBib] = useState(false);
   const [dark, setDark] = useState(false);
@@ -118,8 +122,9 @@ export function App() {
   const [message, setMessage] = useState("");
   const timer = useRef<number>(undefined);
   const filters = useRef<HTMLDialogElement>(null);
+  const linked = useRef(false);
   const { result, retry } = useSearch(state);
-  const view = library ? "library" : panel ?? (state.q ? "list" : "home");
+  const view = author ? "author" : library ? "library" : panel ?? (state.q ? "list" : "home");
   const canvas = view === "clusters" || view === "graph";
 
   useEffect(() => {
@@ -149,11 +154,18 @@ export function App() {
     if (next === "library") openLibrary();
     else {
       if (next === "home") navigate(EMPTY_STATE);
-      else leaveLibrary();
+      else backToSearch();
       setPaperId(id);
       setPanel(next);
     }
     window.scrollTo(0, 0);
+  }
+
+  function showAuthor(next: AuthorState) {
+    const other = next.id !== author?.id;
+    linked.current = true;
+    openAuthor(next);
+    if (other) window.scrollTo(0, 0);
   }
 
   function submit(next: SearchState) {
@@ -162,6 +174,7 @@ export function App() {
     window.scrollTo(0, 0);
   }
 
+  const links = { open: (id: string) => showAuthor({ id, sort: "citations", offset: 0 }) };
   // As Tailwind's md. Below it the header has no room for the search.
   const wide = useMedia("(min-width: 48rem)");
   const search = <SearchForm state={state} onSearch={submit} onNavigate={open} className={wide ? "flex-1 max-w-md" : "mx-4 sm:mx-6 mt-4"} />;
@@ -182,10 +195,14 @@ export function App() {
           <Home {...theme} page={view} notify={notify} onNavigate={open}
             onSearch={(q, flow) => submit({ ...EMPTY_STATE, q, flow })} />
         ) : (
-          <>
+          <AuthorLinks value={links}>
             <WorkspaceHeader {...theme} view={view} search={wide && search} onNavigate={open} />
             {!wide && search}
-            {view === "library" ? <main className="flex-1 flex flex-col"><LibraryPage onSearch={submit} /></main> : (
+            {author ? (
+              <main id="workspace-main" className="flex-1 w-full max-w-7xl mx-auto min-w-0 flex flex-col p-4 sm:p-6">
+                <AuthorPage key={author.id} author={author} focus={linked.current} onChange={showAuthor} onNavigate={open} notify={notify} notice={message} />
+              </main>
+            ) : view === "library" ? <main className="flex-1 flex flex-col"><LibraryPage onSearch={submit} /></main> : (
               <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
                 <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"}
                   dialog={filters} notice={message} />
@@ -198,7 +215,7 @@ export function App() {
                 </main>
               </div>
             )}
-          </>
+          </AuthorLinks>
         )}
         {bib && <BibImport onClose={() => setBib(false)} notice={message} />}
         <FeedbackButton raised={canvas} />

@@ -72,13 +72,15 @@ export function PrivacyPage() {
                 <strong className="text-ink">Your library, if you use it.</strong> We store the papers, folders and
                 searches you save and the notes you write with your account, so that you find them again. You can
                 delete them at any time. Otherwise we delete them together with our entry for your account. The page
-                addresses of library requests contain IDs of papers, folders and saved searches, but never your notes
-                or search text. These addresses can be part of the technical details that Google Cloud records and of
-                Cloudflare&rsquo;s security records, both described on this page.
+                addresses of library requests contain IDs of papers, folders and saved searches, and those of requests
+                for author pages the author&rsquo;s ID, but never your notes or search text. These addresses can be part
+                of the technical details that Google Cloud records and of Cloudflare&rsquo;s security records, both
+                described on this page.
               </li>
               <li>
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
                 their papers. They come from Semantic Scholar and stay in our database as long as the paper does.
+                An author&rsquo;s page lists the papers that Semantic Scholar groups under the same author ID.
               </li>
               <li>
                 <strong className="text-ink">Feedback, if you send it.</strong> We keep the topic, your message, the

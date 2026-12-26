@@ -1,7 +1,7 @@
 import type { Paper } from "../api/types";
 
 /** Real papers with their public Semantic Scholar metadata, chosen for variety, and two made-up ones at the end. */
-const ROWS: (Pick<Paper, "id" | "title" | "authors" | "author_count" | "venue" | "year" | "citation_count" | "reference_count" | "open_access" | "ids"> & { retracted?: true })[] = [
+const ROWS: (Pick<Paper, "id" | "title" | "authors" | "author_count" | "venue" | "year" | "citation_count" | "reference_count" | "open_access" | "ids" | "author_ids"> & { retracted?: true })[] = [
   {
     id: "204838007", title: "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
     authors: ["Colin A. Raffel", "Noam Shazeer", "Adam Roberts", "Katherine Lee", "Sharan Narang", "Michael Matena", "Yan-Qi Zhou", "Wei Li", "Peter J. Liu"], author_count: 9,
@@ -118,7 +118,7 @@ const ROWS: (Pick<Paper, "id" | "title" | "authors" | "author_count" | "venue" |
   },
   {
     id: "1", title: "A made-up paper that was retracted",
-    authors: ["Ada Example", "Ben Example"], author_count: 2,
+    authors: ["Ada Example", "Ben Example"], author_ids: ["1", "2"], author_count: 2,
     venue: "Journal of Examples", year: 2021, citation_count: 3, reference_count: 12, open_access: true,
     ids: { doi: null, arxiv: null, pmid: null }, retracted: true,
   },

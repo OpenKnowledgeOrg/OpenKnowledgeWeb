@@ -1,5 +1,5 @@
 import { BookmarkPlus, ChevronRight, ListFilter, SearchX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
 import { MAX_NAME } from "../api/library";
@@ -37,7 +37,7 @@ const interpretations: Record<SearchMeta["interpretation"], string> = {
   corpusid: "a Semantic Scholar corpus ID",
 };
 
-const primary = "px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#757baf]";
+export const primary = "px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#757baf]";
 const pager = "px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink disabled:opacity-50";
 
 function Skeleton({ inspector = false }: { inspector?: boolean }) {
@@ -73,7 +73,9 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
   }, [paper, snapshot, attempt]);
 
   const error = useShownError(result instanceof SearchError ? result : undefined);
-  if (result && !(result instanceof SearchError)) return <PaperInspector paper={result} {...actions} />;
+  if (result && !(result instanceof SearchError)) return (
+    <PaperInspector paper={result} {...actions} />
+  );
   if (!error) return (
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading paper details…</span>
@@ -112,20 +114,6 @@ function MobileInspector({ notice, ...props }: Omit<Parameters<typeof Inspector>
 const desktop = window.matchMedia("(min-width: 1280px)");
 
 export function Results({ state, result, onRetry, onSearch, onNavigate, onFilters, notify, notice }: Props) {
-  const [selected, setSelected] = useState<string>();
-  const [collapsed, setCollapsed] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const dismiss = useDismiss(() => dialog.current?.close());
-  const [modalPaper, setModalPaper] = useState<Paper>();
-  const [wide, setWide] = useState(desktop.matches);
-  useEffect(() => {
-    function resize() {
-      if (desktop.matches) dialog.current?.close();
-      setWide(desktop.matches);
-    }
-    desktop.addEventListener("change", resize);
-    return () => desktop.removeEventListener("change", resize);
-  }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const { saveSearch } = useLibrary();
 
@@ -134,22 +122,12 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
   const response = result.status === "success" ? result.response : null;
   const meta = response?.meta;
   const papers = response?.data ?? [];
-  const active = papers.find((paper) => paper.id === selected) ?? papers[0];
   const end = meta ? meta.offset + papers.length : 0;
   // The server ends paging early on a full page although more papers match.
   const cut = meta?.next_offset === null && papers.length === meta.limit
     && (meta.total_relation === "gte" || meta.total > end);
   const count = meta && `${meta.total.toLocaleString()}${meta.total_relation === "gte" ? "+" : ""} matching`;
-  const actions = { onNavigate, notify };
   const filters = activeFilters(state);
-
-  function select(paper: Paper) {
-    setSelected(paper.id);
-    if (!wide) {
-      setModalPaper(paper);
-      dialog.current?.showModal();
-    }
-  }
 
   function page(offset: number) {
     onSearch({ ...state, offset });
@@ -167,8 +145,17 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
   }
 
   return (
-    <section id="view-list" className="flex-1 flex gap-4 min-h-0" aria-labelledby="results-heading" aria-busy={loading}>
-      <div className="flex-1 min-w-0 space-y-4">
+    <PaperBrowser
+      id="view-list"
+      labelledBy="results-heading"
+      loading={loading}
+      papers={papers}
+      snapshot={meta?.snapshot ?? null}
+      onRetry={onRetry}
+      onNavigate={onNavigate}
+      notify={notify}
+      notice={notice}
+      header={<>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <h1 ref={heading} id="results-heading" tabIndex={-1} className="type-h2 text-ink">
@@ -272,7 +259,93 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
             </button>
           </div>
         )}
+      </>}
+      footer={meta && (
+          <div className="text-xs text-sec space-y-3 [overflow-wrap:anywhere]">
+            <p>
+              Read as {interpretations[meta.interpretation] ?? meta.interpretation}
+              {meta.snapshot && (
+                <>
+                  {" "}
+                  · Search index <span className="font-mono-metric">{meta.snapshot}</span>
+                </>
+              )}
+            </p>
+            <Pager meta={meta} onPage={page} />
+            {cut && <p>Narrow your search to see results beyond the first {end.toLocaleString()}.</p>}
+          </div>
+        )}
+    />
+  );
+}
 
+export function Pager({ meta, onPage }: {
+  meta: Pick<SearchMeta, "offset" | "limit" | "next_offset">;
+  onPage: (offset: number) => void;
+}) {
+  if (!meta.offset && meta.next_offset === null) return null;
+  return (
+    <nav className="flex justify-between items-center gap-2" aria-label="Result pages">
+      <button
+        className={pager}
+        disabled={!meta.offset}
+        onClick={() => onPage(Math.max(0, meta.offset - meta.limit))}
+      >
+        ← Previous
+      </button>
+      <span className="font-mono-metric">Page {Math.floor(meta.offset / meta.limit) + 1}</span>
+      <button
+        className={pager}
+        disabled={meta.next_offset === null}
+        onClick={() => meta.next_offset !== null && onPage(meta.next_offset)}
+      >
+        Next →
+      </button>
+    </nav>
+  );
+}
+
+/** Paper cards with the inspector of the selected one, beside them or in a dialog. */
+export function PaperBrowser({
+  id, labelledBy, loading, papers, snapshot, onRetry, onNavigate, notify, notice, header, footer,
+}: Pick<Props, "onRetry" | "onNavigate" | "notify" | "notice"> & {
+  id: string;
+  labelledBy: string;
+  loading: boolean;
+  papers: Paper[];
+  snapshot: string | null;
+  header: ReactNode;
+  footer: ReactNode;
+}) {
+  const [selected, setSelected] = useState<string>();
+  const [collapsed, setCollapsed] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dismiss = useDismiss(() => dialog.current?.close());
+  const [modalPaper, setModalPaper] = useState<Paper>();
+  const [wide, setWide] = useState(desktop.matches);
+  useEffect(() => {
+    function resize() {
+      if (desktop.matches) dialog.current?.close();
+      setWide(desktop.matches);
+    }
+    desktop.addEventListener("change", resize);
+    return () => desktop.removeEventListener("change", resize);
+  }, []);
+  const active = papers.find((paper) => paper.id === selected) ?? papers[0];
+  const actions = { onNavigate, notify };
+
+  function select(paper: Paper) {
+    setSelected(paper.id);
+    if (!wide) {
+      setModalPaper(paper);
+      dialog.current?.showModal();
+    }
+  }
+
+  return (
+    <section id={id} className="flex-1 flex gap-4 min-h-0" aria-labelledby={labelledBy} aria-busy={loading}>
+      <div className="flex-1 min-w-0 space-y-4">
+        {header}
         <div id="list-cards-container" className="space-y-3.5">
           {loading &&
             Array.from({ length: 4 }, (_, i) => (
@@ -291,39 +364,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
           ))}
         </div>
 
-        {meta && (
-          <div className="text-xs text-sec space-y-3 [overflow-wrap:anywhere]">
-            <p>
-              Read as {interpretations[meta.interpretation] ?? meta.interpretation}
-              {meta.snapshot && (
-                <>
-                  {" "}
-                  · Search index <span className="font-mono-metric">{meta.snapshot}</span>
-                </>
-              )}
-            </p>
-            {(meta.offset > 0 || meta.next_offset !== null) && (
-              <nav className="flex justify-between items-center gap-2" aria-label="Result pages">
-                <button
-                  className={pager}
-                  disabled={!meta.offset}
-                  onClick={() => page(Math.max(0, meta.offset - meta.limit))}
-                >
-                  ← Previous
-                </button>
-                <span className="font-mono-metric">Page {Math.floor(meta.offset / meta.limit) + 1}</span>
-                <button
-                  className={pager}
-                  disabled={meta.next_offset === null}
-                  onClick={() => meta.next_offset !== null && page(meta.next_offset)}
-                >
-                  Next →
-                </button>
-              </nav>
-            )}
-            {cut && <p>Narrow your search to see results beyond the first {end.toLocaleString()}.</p>}
-          </div>
-        )}
+        {footer}
       </div>
       <div className="hidden xl:block shrink-0 relative z-30">
         <button
@@ -356,7 +397,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
             <Skeleton inspector />
           ) : active ? (
             wide && !collapsed && (
-              <Inspector paper={active} snapshot={meta?.snapshot ?? null} onRetry={onRetry} {...actions} />
+              <Inspector paper={active} snapshot={snapshot} onRetry={onRetry} {...actions} />
             )
           ) : (
             <div className="text-xs text-mut text-center py-8">
@@ -384,7 +425,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
             <MobileInspector
               key={active.id}
               paper={active}
-              snapshot={meta?.snapshot ?? null}
+              snapshot={snapshot}
               onRetry={onRetry}
               notice={notice}
               onNavigate={(view, paperId) => {

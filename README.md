@@ -17,7 +17,10 @@ localStorage (`src/approval.ts`). Raise that version when the approval window sa
 set the entry before the page loads. The static preview does not ask.
 
 The library has an address of its own, `/library/`, also a copy of `index.html`. It is part of the app and
-never holds a folder, paper or search. Every other view is at `/`.
+never holds a folder, paper or search.
+
+Author pages are at `/author/#id=…`. Their copy of `index.html` has a `noindex` tag, so search engines don't list
+any of them. Every other view is at `/`.
 
 ## Hidden features
 

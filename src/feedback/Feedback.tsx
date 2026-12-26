@@ -75,6 +75,16 @@ export function useFeedback(): boolean | undefined {
   return available;
 }
 
+/** The form about one author page. The ID starts ticked, since the report is about it, and can be removed. */
+export function reportAuthor(id: string) {
+  // The page's own title holds the name, which would stay without the ID.
+  open({ kind: "paper_data", context: { title: "Author page" }, details: { "Author ID": id } });
+  // The kit can only offer details unticked.
+  const box = document.querySelector("[data-feedback-kit]")?.shadowRoot
+    ?.querySelector<HTMLInputElement>("input[type=checkbox]:not([name])");
+  if (box && !box.checked) box.click();
+}
+
 /** The form, about one paper if given. The search is offered, sent only if ticked. */
 export function openFeedback(paperId?: string) {
   const search = stateFromUrl(location.hash).q;
