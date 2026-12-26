@@ -4,7 +4,7 @@ import {
   type SavedSearch,
 } from "../api/library";
 import type { SearchRequest } from "../api/types";
-import { WriteQueue, type QueueState } from "./queue";
+import { sleep, WriteQueue, type QueueState } from "./queue";
 import { sessionEnded, setSignOutGuard, useAccount } from "./Session";
 
 export type LibraryStatus = "loading" | "ready" | "signed-out" | "unavailable" | "error";
@@ -438,11 +438,24 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     });
   }
 
+  /** One export runs at a time on a server, so a busy answer is waited out a few times. */
+  async function exported(format: ExportFormat, folder: string | null, notes: boolean, tries = 3) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await library.export(options(), format, folder, notes);
+      } catch (reason) {
+        if (!(reason instanceof LibraryError) || reason.kind !== "busy" || attempt >= tries || life.current.signal.aborted) throw reason;
+        await sleep(Math.min(reason.wait ?? 5000, 10_000), life.current.signal);
+        if (life.current.signal.aborted) throw reason;
+      }
+    }
+  }
+
   async function download(format: ExportFormat, folder: string | null, notes: boolean) {
     try {
       await writer.settled();
       if (writer.halted) return notify("Some library changes aren’t saved yet. Select Try again before exporting.");
-      const { blob, name } = await library.export(options(), format, folder, notes);
+      const { blob, name } = await exported(format, folder, notes);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
