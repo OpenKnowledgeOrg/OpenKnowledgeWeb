@@ -4,10 +4,7 @@ import { EMPTY_STATE, fragmentFromState, stateFromUrl, type SearchState } from "
 
 const inLibrary = () => window.location.pathname === LIBRARY_URL;
 
-function push(url: string) {
-  // The static preview runs in a frame without an address of its own.
-  if (import.meta.env.MODE !== "preview") window.history.pushState(null, "", url);
-}
+const push = (url: string) => window.history.pushState(null, "", url);
 
 /**
  * Keeps the search in the URL fragment, so back, forward and shared links work. Other fragments mean no search.

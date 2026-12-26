@@ -17,6 +17,9 @@ function Root() {
   return approved || import.meta.env.MODE === "preview" ? <App /> : <ApprovalPage />;
 }
 
+// Imported only here, so that no example data reaches the production build.
+if (import.meta.env.MODE === "preview") (await import("./preview/api")).installPreview();
+
 createRoot(root).render(
   <StrictMode>
     <Root />
