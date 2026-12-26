@@ -251,15 +251,23 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
           <div id="list-empty-state" className="ok-card rounded-2xl p-10 text-center space-y-3">
             <SearchX className="w-8 h-8 mx-auto text-mut" />
             <h2 className="type-h4 text-ink">
-              {state.offset ? "No papers on this page" : "No papers match your active filters"}
+              {state.offset ? "No papers on this page"
+                : filters ? "No papers match your active filters"
+                : <span className="line-clamp-3 [overflow-wrap:anywhere]">Nothing found for “{state.q}”</span>}
             </h2>
-            <p className="text-xs text-sec">Try changing your search or expanding the publication year range.</p>
-            <button
-              className={primary}
-              onClick={() => (state.offset ? page(0) : resetFilters())}
-            >
-              {state.offset ? "Go to the first page" : "Reset Filters"}
-            </button>
+            <p className="text-xs text-sec">
+              {state.offset || filters
+                ? "Try changing your search or expanding the publication year range."
+                : "Check the spelling or try fewer words."}
+            </p>
+            {(state.offset > 0 || filters > 0) && (
+              <button
+                className={primary}
+                onClick={() => (state.offset ? page(0) : resetFilters())}
+              >
+                {state.offset ? "Go to the first page" : "Reset Filters"}
+              </button>
+            )}
           </div>
         )}
       </>}

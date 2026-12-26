@@ -23,8 +23,15 @@ export function doiLink(doi: string | null) {
   return link("DOI", doi, doiPattern, (value) => "https://doi.org/" + value.split("/").map(encodeURIComponent).join("/"));
 }
 
+/** The search that finds only this paper. */
+export const paperSearch = (id: string) => `corpusid:${id}`;
+
+export function paperUrl(id: string) {
+  return `${import.meta.env.BASE_URL}#q=${encodeURIComponent(paperSearch(id))}`;
+}
+
 /** Links that exist for this paper, in reading order. An identifier of the wrong form keeps its row but gets no link. */
-export function paperLinks(paper: Paper): PaperLink[] {
+export function paperLinks(paper: Pick<Paper, "id" | "ids">): PaperLink[] {
   const { doi, arxiv, pmid } = paper.ids;
   return [
     doiLink(doi),
