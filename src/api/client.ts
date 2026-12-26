@@ -4,7 +4,7 @@ import type { Paper, PaperDetail, Reference, Resolution, ResolveResponse, Search
 
 export class SearchError extends Error {
   constructor(
-    readonly kind: "preview" | "access" | "unavailable" | "invalid" | "network" | "unexpected" | "stale",
+    readonly kind: "access" | "unavailable" | "invalid" | "network" | "unexpected" | "stale",
     message: string,
   ) {
     super(message);
@@ -22,9 +22,6 @@ function busy(response: Response) {
 }
 
 async function read(path: string, signal: AbortSignal, body?: SearchRequest | { references: Reference[] }) {
-  if (import.meta.env.MODE === "preview") {
-    throw new SearchError("preview", "This preview isn’t connected to the paper index. Your query stays in this browser.");
-  }
   try {
     return await sessionFetch(path, signal, body);
   } catch (error) {
@@ -116,7 +113,6 @@ export async function resolveReferences(references: Reference[], signal: AbortSi
       const seconds = Number(response.headers.get("Retry-After"));
       throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
     }
-    // 413: the batch is larger than the server accepts. Skip it like an unreadable one.
     if (response.status === 400 || response.status === 413) throw new SearchError("invalid", "Some references could not be read by the server.");
     if (response.status === 404 || response.status === 405) throw new NotAvailable();
     if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
