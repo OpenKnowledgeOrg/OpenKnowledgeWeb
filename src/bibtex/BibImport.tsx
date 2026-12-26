@@ -1,6 +1,7 @@
 import { CloudUpload, FileUp, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Busy, NotAvailable, RESOLVE_BATCH, resolveReferences, SearchError } from "../api/client";
+import { paperUrl } from "../api/links";
 import type { Paper, Resolution } from "../api/types";
 import { ReportLink } from "../feedback/Feedback";
 import { type BibProblem, decode, parseBibtex, TooLarge } from "./parse";
@@ -33,9 +34,6 @@ interface Import {
   rows: Row[];
   problems: BibProblem[];
   legacy: boolean;
-  /** References sent for matching, and how many of them have been. */
-  queued: number;
-  checked: number;
   waiting?: number | undefined;
   /** The wait is for another try after a failed batch, not for a busy server. */
   retrying?: boolean | undefined;
@@ -48,14 +46,10 @@ const button = "px-3.5 py-1.5 rounded-xl text-xs font-semibold";
 const link = "py-1 hover:underline text-[var(--accent-primary-text)]";
 const save = "shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg ok-recessed text-[11px] font-semibold text-sec disabled:opacity-60";
 
-function paperUrl(paper: Paper) {
-  return `${import.meta.env.BASE_URL}#q=${encodeURIComponent(`corpusid:${paper.id}`)}`;
-}
-
 function PaperLink({ paper }: { paper: Paper }) {
   const first = paper.authors?.[0];
   return (
-    <a href={paperUrl(paper)} target="_blank" rel="noopener" className={link}>
+    <a href={paperUrl(paper.id)} target="_blank" rel="noopener" className={link}>
       {paper.title || "Untitled paper"}
       <span className="text-mut"> · {[paper.year ?? "year unknown", first].filter(Boolean).join(" · ")}</span>
     </a>
@@ -182,13 +176,11 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
       else if (queue.length >= MAX_REFERENCES) row.skipped = `Not checked: only the first ${MAX_REFERENCES} references of a file are checked.`;
       else queue.push(row);
     }
-    let current: Import = { name: file.name, rows, problems, legacy, queued: queue.length, checked: 0, done: false };
+    let current: Import = { name: file.name, rows, problems, legacy, done: false };
     const update = (change: Partial<Import>) => {
       current = { ...current, ...change };
       if (!signal.aborted) setState(current);
     };
-    // Only references the server answered count as checked.
-    const checked = () => queue.filter((row) => row.result).length;
     update({});
     setMessage("");
     const pending: Row[][] = [];
@@ -234,11 +226,11 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
             continue;
           }
           for (const row of queue.slice(start)) row.skipped = `Not checked: ${reason}`;
-          return update({ waiting: undefined, retrying: undefined, checked: checked(), done: true, error: reason, reference: !final && error instanceof SearchError ? error.reference : undefined, rows: [...rows] });
+          return update({ waiting: undefined, retrying: undefined, done: true, error: reason, reference: !final && error instanceof SearchError ? error.reference : undefined, rows: [...rows] });
         }
       }
       start += batch.length;
-      update({ checked: checked(), rows: [...rows] });
+      update({ rows: [...rows] });
     }
     update({ done: true });
   }
@@ -249,15 +241,22 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
   }
 
   const rows = state?.rows ?? [];
+  const problems = state?.problems ?? [];
+  const matched = rows.filter((row) => row.result?.status === "matched");
+  const matchOf = (row: Row) => row.result!.papers[0]!.id;
+  // A paper is saved once, so further entries that match it are duplicates.
+  const firsts = new Map<string, Row>();
+  for (const row of matched) if (!firsts.has(matchOf(row))) firsts.set(matchOf(row), row);
   const groups = {
-    matched: rows.filter((row) => row.result?.status === "matched"),
+    matched: [...firsts.values()],
+    duplicates: matched.filter((row) => firsts.get(matchOf(row)) !== row),
     uncertain: rows.filter((row) => row.result?.status === "uncertain"),
     missing: rows.filter((row) => row.result?.status === "not_found"),
-    skipped: rows.filter((row) => row.skipped),
+    unchecked: rows.filter((row) => !row.result),
   };
-  // A paper can match several entries, such as a duplicate; it is saved once.
-  const matchedIds = [...new Set(groups.matched.map((row) => row.result!.papers[0]!.id))];
-  const answered = rows.filter((row) => row.result).length;
+  const matchedIds = [...firsts.keys()];
+  // Only references the server answered count as checked.
+  const progress = `Checked ${(rows.length - groups.unchecked.length).toLocaleString()} of ${(rows.length + problems.length).toLocaleString()} references`;
   const status = !state
     ? message || "Choose a .bib file to match its references to papers in the index."
     : !state.done
@@ -265,11 +264,9 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
         ? state.retrying
           ? `Matching failed. Trying again in ${state.waiting} seconds…`
           : `The server is busy. Going on in ${state.waiting} seconds…`
-        : `Checked ${state.checked.toLocaleString()} of ${state.queued.toLocaleString()} references…`
+        : `${progress}…`
       : (state.error ??
-        (rows.length
-          ? `Checked ${answered.toLocaleString()} of ${rows.length.toLocaleString()} references.`
-          : "No readable references were found in this file."));
+        (rows.length ? `${progress}.` : "No readable references were found in this file."));
 
   return (
     <dialog
@@ -308,8 +305,8 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
       </div>
       {state && (
         <div className="space-y-3">
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-            {([["Matched", groups.matched], ["Uncertain", groups.uncertain], ["Not found", groups.missing], ["Not checked", [...groups.skipped, ...state.problems]]] as const).map(([label, group]) => (
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {([["Matched", groups.matched], ["Duplicates", groups.duplicates], ["Uncertain", groups.uncertain], ["Not found", groups.missing], ["Not checked", groups.unchecked], ["Unreadable", problems]] as const).map(([label, group]) => (
               <div key={label} className="rounded-xl ok-recessed-soft py-2">
                 <dt className="type-h6 text-mut">{label}</dt>
                 <dd className="type-h4 text-ink font-mono-metric">{group.length.toLocaleString()}</dd>
@@ -332,6 +329,16 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
                 </Entry>
               ))}
             </Group>
+            <Group title="DUPLICATES" count={groups.duplicates.length}>
+              {groups.duplicates.map((row, i) => {
+                const first = firsts.get(matchOf(row))!.entry;
+                return (
+                  <Entry key={i} row={row}>
+                    <div className="text-sec">Same paper as <span className="font-mono-metric">{first.key}</span> in line {first.line.toLocaleString()}</div>
+                  </Entry>
+                );
+              })}
+            </Group>
             <Group title="UNCERTAIN" count={groups.uncertain.length} open>
               {groups.uncertain.map((row, i) => (
                 <Entry key={i} row={row}>
@@ -352,26 +359,26 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
             <Group title="NOT FOUND" count={groups.missing.length}>
               {groups.missing.map((row, i) => <Entry key={i} row={row} />)}
             </Group>
-            <Group title="NOT CHECKED" count={groups.skipped.length}>
-              {groups.skipped.slice(0, MAX_REFERENCES).map((row, i) => (
-                <Entry key={i} row={row}><div className="text-sec">{row.skipped}</div></Entry>
+            <Group title="NOT CHECKED" count={groups.unchecked.length}>
+              {groups.unchecked.slice(0, MAX_REFERENCES).map((row, i) => (
+                <Entry key={i} row={row}><div className="text-sec">{row.skipped ?? "Waiting to be checked."}</div></Entry>
               ))}
-              {groups.skipped.length > MAX_REFERENCES && (
+              {groups.unchecked.length > MAX_REFERENCES && (
                 <li className="py-1.5 border-t ok-divider text-mut">
-                  And {(groups.skipped.length - MAX_REFERENCES).toLocaleString()} more.
+                  And {(groups.unchecked.length - MAX_REFERENCES).toLocaleString()} more.
                 </li>
               )}
             </Group>
-            <Group title="COULD NOT BE READ" count={state.problems.length} open>
-              {state.problems.slice(0, MAX_PROBLEMS).map((problem, i) => (
+            <Group title="UNREADABLE" count={problems.length} open>
+              {problems.slice(0, MAX_PROBLEMS).map((problem, i) => (
                 <li key={i} className="py-1.5 border-t ok-divider first:border-t-0 text-sec">
                   Line {problem.line.toLocaleString()}
                   {problem.key && <span className="font-mono-metric"> {problem.key}</span>}: {problem.message}
                 </li>
               ))}
-              {state.problems.length > MAX_PROBLEMS && (
+              {problems.length > MAX_PROBLEMS && (
                 <li className="py-1.5 border-t ok-divider text-mut">
-                  And {(state.problems.length - MAX_PROBLEMS).toLocaleString()} more.
+                  And {(problems.length - MAX_PROBLEMS).toLocaleString()} more.
                 </li>
               )}
             </Group>

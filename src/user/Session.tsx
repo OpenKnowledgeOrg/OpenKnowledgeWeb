@@ -282,6 +282,12 @@ function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
         <button ref={submit} className="w-full px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--accent-fill)] hover:brightness-95 transition">
           Continue
         </button>
+        <p className="text-xs text-sec">
+          Accounts are by invitation.{" "}
+          <a href={REQUEST_ACCOUNT_URL} className="font-semibold hover:underline text-[var(--accent-primary-text)]">
+            Request an account
+          </a>
+        </p>
       </form>
     </dialog>
   );
