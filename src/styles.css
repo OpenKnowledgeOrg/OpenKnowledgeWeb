@@ -25,6 +25,9 @@
    ========================================================================== */
 @layer components {
 :root {
+  /* Browser controls follow the app's theme switch, not the system. */
+  color-scheme: light;
+
   --bg-canvas: #f9f9f9;
   --bg-card: #ffffff;
   --bg-recessed: #f1f2f5;
@@ -78,6 +81,8 @@
 }
 
 html.dark {
+  color-scheme: dark;
+
   --bg-canvas: #111318;
   --bg-card: #1a1d26;
   --bg-recessed: #222633;
