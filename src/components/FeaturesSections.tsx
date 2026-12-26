@@ -440,26 +440,8 @@ function SphLogo() {
   );
 }
 
-function AslEthLogo() {
-  return (
-    <svg viewBox="0 0 144 36" className="h-10 sm:h-11 w-auto" role="img" aria-label="Autonomous Systems Lab, ETH Zurich">
-      <circle cx="13" cy="18" r="9.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="13" cy="18" r="3" fill="currentColor" />
-      <line x1="13" y1="5" x2="13" y2="9" stroke="currentColor" strokeWidth="1.6" />
-      <line x1="13" y1="27" x2="13" y2="31" stroke="currentColor" strokeWidth="1.6" />
-      <line x1="0.5" y1="18" x2="4.5" y2="18" stroke="currentColor" strokeWidth="1.6" />
-      <line x1="21.5" y1="18" x2="25.5" y2="18" stroke="currentColor" strokeWidth="1.6" />
-      <text x="32" y="19" fill="currentColor" fontFamily="DM Sans, Inter, sans-serif" fontWeight="700" fontSize="15" letterSpacing="0.02em">
-        ASL
-      </text>
-      <text x="66" y="19" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="500" fontSize="11" opacity="0.75">
-        ETH
-      </text>
-      <text x="32" y="29" fill="currentColor" fontFamily="Inter, sans-serif" fontWeight="400" fontSize="8.2" opacity="0.72">
-        Autonomous Systems Lab
-      </text>
-    </svg>
-  );
+function AgenticSystemsLabName() {
+  return <span className="type-h5">Agentic Systems Lab, ETH Zurich</span>;
 }
 
 function UzhAiLogo() {
@@ -531,12 +513,12 @@ function BdltUzhLogo() {
 }
 
 const SUPPORTERS = [
-  { name: "UZH", Logo: UzhLogo },
-  { name: "ETH Zurich", Logo: EthZurichLogo },
-  { name: "Student Project House", Logo: SphLogo },
-  { name: "ASL ETH", Logo: AslEthLogo },
-  { name: "UZH.ai", Logo: UzhAiLogo },
-  { name: "BDLT group UZH", Logo: BdltUzhLogo },
+  { href: "https://www.uzh.ch/en.html", Logo: UzhLogo },
+  { href: "https://ethz.ch/en.html", Logo: EthZurichLogo },
+  { href: "https://sph.ethz.ch/", Logo: SphLogo },
+  { href: "https://agenticsystemslab.org/", Logo: AgenticSystemsLabName },
+  { href: "https://www.ai.uzh.ch/en.html", Logo: UzhAiLogo },
+  { href: "https://www.ifi.uzh.ch/en/bdlt.html", Logo: BdltUzhLogo },
 ] as const;
 
 export function SupportedByStrip() {
@@ -544,10 +526,16 @@ export function SupportedByStrip() {
     <section aria-label="Supported by" className="pt-10 border-t ok-divider space-y-8">
       <h2 className="text-center type-h2 text-ink">Supported by:</h2>
       <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-6">
-        {SUPPORTERS.map(({ name, Logo }) => (
-          <div key={name} title={name} className="text-ink/80">
+        {SUPPORTERS.map(({ href, Logo }) => (
+          <a
+            key={href}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-sm text-ink hover:opacity-70 transition-opacity"
+          >
             <Logo />
-          </div>
+          </a>
         ))}
       </div>
     </section>
