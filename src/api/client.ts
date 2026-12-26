@@ -116,7 +116,6 @@ export async function resolveReferences(references: Reference[], signal: AbortSi
       const seconds = Number(response.headers.get("Retry-After"));
       throw new Busy(Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 5);
     }
-    // 413: the batch is larger than the server accepts. Skip it like an unreadable one.
     if (response.status === 400 || response.status === 413) throw new SearchError("invalid", "Some references could not be read by the server.");
     if (response.status === 404 || response.status === 405) throw new NotAvailable();
     if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");

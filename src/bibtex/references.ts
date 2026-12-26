@@ -1,11 +1,20 @@
 import type { Reference } from "../api/types";
 import { type BibEntry, plain } from "./parse";
 
-const DOI = /^10\.\d{4,9}\/\S+$/;
+const DOI = /^10\.\d{4,9}\/[^\s\x00-\x1f\x7f\u0085]+$/;
 const ARXIV = /^(\d{4}\.\d{4,5}|[a-z][a-z.-]{0,31}\/\d{7})(v[1-9]\d*)?$/i;
 
+// Undo BibTeX grouping and escapes without typesetting identifier punctuation.
+function identifier(value = "") {
+  return value
+    .replace(/^\s*\\(?:url|doi|arxiv)\s*(?=\{)/i, "")
+    .replace(/[{}]/g, "")
+    .replace(/\\([&%$#_])/g, "$1")
+    .trim();
+}
+
 function doi(fields: BibEntry["fields"]) {
-  const value = plain(fields.doi ?? "")
+  const value = identifier(fields.doi)
     .replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, "")
     .trim();
   return DOI.test(value) && value.length <= 256 ? value : undefined;
@@ -19,15 +28,17 @@ function arxiv(fields: BibEntry["fields"], found?: string) {
     /^10\.48550\/arxiv\.(.+)$/i.exec(found ?? "")?.[1],
     /arxiv\.org\/abs\/([^\s?#}]+)/i.exec(fields.url ?? "")?.[1],
   ];
-  return candidates.map((value) => plain(value ?? "").replace(/^arxiv:/i, "")).find((value) => value.length <= 64 && ARXIV.test(value));
+  return candidates.map((value) => identifier(value).replace(/^arxiv:/i, "")).find((value) => value.length <= 64 && ARXIV.test(value));
 }
 
-/** At most 60 words as the search counts them, each CJK character and symbol as one. */
+/** Stay below the Hub's 100 estimated_words. Group only known word runs;
+ * wide letters, symbols and scripts with different boundaries count separately. */
 function fit(text: string, length: number) {
-  const words = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{S}]|[\p{L}\p{N}\p{M}]+/gu;
+  const words = /(?:(?=[\u0000-\u07ff\u0900-\u097f\uac00-\ud7a3])[\p{L}\p{Nd}\p{M}])+|[\p{L}\p{N}\p{M}\p{S}\p{Cn}‼⁉〰〽\u200c\u200d]/gu;
   let end = 0;
   for (let count = 0; count < 60 && words.exec(text); count++) end = words.lastIndex;
-  return text.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, Math.min(end, length)).trim();
+  return text.slice(0, Math.min(end, length))
+    .replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\ud800-\udbff]$/, "").trim();
 }
 
 /** Splits where the separator matches outside braces. */
@@ -71,7 +82,7 @@ export function bibReference(entry: BibEntry): BibReference {
   const { fields } = entry;
   const title = plain(fields.title ?? "");
   const people = names(fields.author ?? fields.editor ?? "");
-  const author = people.length && people[0] !== "others" ? fit(family(people[0] ?? ""), 200) : "";
+  const author = fields.author && people.length && people[0] !== "others" ? fit(family(people[0] ?? ""), 200) : "";
   const year = Number(/^\d{4}/.exec(plain(fields.year ?? fields.date ?? ""))?.[0]) || undefined;
   const found = doi(fields);
   const eprint = arxiv(fields, found);
