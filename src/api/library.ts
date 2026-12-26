@@ -20,6 +20,8 @@ export interface Reference {
   venue: string | null;
   year: number | null;
   authors: (string | null)[];
+  /** In the order of `authors`, if the library knows them. */
+  author_ids?: (string | null)[] | null;
   journal: string | null;
   volume: string | null;
   pages: string | null;

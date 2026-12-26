@@ -32,6 +32,10 @@ export interface Paper {
   text_hidden: boolean;
   reference_count: number | null;
   authors: (string | null)[] | null;
+  /** Semantic Scholar's IDs in the order of `authors`. Missing from servers before author pages. */
+  author_ids?: (string | null)[] | null;
+  /** On an author's page, that author's name on this paper, even after the names in `authors`. */
+  matched_author_name?: string | null;
   author_count: number | null;
   venue: string | null;
   year: number | null;

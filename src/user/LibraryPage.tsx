@@ -3,6 +3,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   cleanNote, MAX_FILTER, MAX_NOTE, PAGE, type ExportFormat, type Folder, type SavedPaper, type SavedSearch,
 } from "../api/library";
+import { withIds } from "../api/authors";
+import { AuthorNames } from "../author/AuthorNames";
 import { PANEL, usePopover } from "../components/overlay";
 import { stateFromRequest, type SearchState } from "../search/params";
 import { accent, colour, FolderForm, FolderPicker, iconButton, primary, rescueFocus, Saving, useFocusBack } from "./Folders";
@@ -143,10 +145,11 @@ function SavedSearches({ onSearch }: { onSearch: (state: SearchState) => void })
 }
 
 function authors(saved: SavedPaper) {
-  const names = saved.paper.authors.filter(Boolean) as string[];
+  const { paper } = saved;
+  const names = withIds(paper.authors, paper.author_ids).filter((_, i) => paper.authors[i]);
   if (!names.length) return "Authors unknown";
-  const more = Math.max(saved.paper.author_count ?? 0, names.length) - Math.min(names.length, 3);
-  return names.slice(0, 3).join(", ") + (more > 0 ? ` and ${more.toLocaleString()} more` : "");
+  const more = Math.max(paper.author_count ?? 0, names.length) - Math.min(names.length, 3);
+  return <AuthorNames authors={names.slice(0, 3)} more={more} />;
 }
 
 const NOTE_PAUSE = 800;

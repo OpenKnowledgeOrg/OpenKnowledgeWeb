@@ -1,6 +1,8 @@
 import { ArrowRight, Copy, ExternalLink, GitFork } from "lucide-react";
+import { withIds } from "../api/authors";
 import { paperLinks, type PaperLink } from "../api/links";
 import type { Paper, PaperDetail } from "../api/types";
+import { AuthorNames } from "../author/AuthorNames";
 import { GRAPH_ENABLED } from "../features";
 import { SaveButton } from "../user/SaveButton";
 import { openFeedback, useFeedback } from "../feedback/Feedback";
@@ -56,6 +58,7 @@ export function ResultCard({
             {paper.title || "Untitled paper"}
           </button>
         </h2>
+        <p className="type-author text-sec">{authors(paper)}</p>
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <span className="type-badge px-2 py-0.5 rounded-full inline-flex items-center gap-1.5" style={accent}>
             <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#757baf]" />
@@ -121,9 +124,10 @@ function PaperLinks({ paper }: { paper: Paper }) {
 
 function authors(paper: Paper) {
   if (!paper.authors?.length) return "Authors unavailable";
-  const names = paper.authors.map((name) => name || "Unnamed author").join(", ");
-  const more = (paper.author_count ?? 0) - paper.authors.length;
-  return more > 0 ? `${names} and ${more.toLocaleString()} more` : names;
+  return (
+    <AuthorNames authors={withIds(paper.authors, paper.author_ids)} matched={paper.matched_author_name}
+      more={(paper.author_count ?? 0) - paper.authors.length} />
+  );
 }
 
 export function IdentifierRow({

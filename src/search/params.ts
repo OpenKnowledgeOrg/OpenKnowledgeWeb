@@ -40,7 +40,7 @@ function parseYear(raw: string | null): number | null {
   return year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
 }
 
-function parseOffset(raw: string | null): number {
+export function parseOffset(raw: string | null): number {
   if (raw === null || !/^\d{1,5}$/.test(raw)) return 0;
   const offset = Number(raw);
   return offset + PAGE_SIZE <= MAX_RESULT_WINDOW ? offset : 0;

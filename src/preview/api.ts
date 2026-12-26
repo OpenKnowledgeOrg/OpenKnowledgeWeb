@@ -2,6 +2,7 @@
  * Answers `/api/v1` with example data in a preview build, which has no backend. A new endpoint needs an
  * answer here, or the preview shows its error message. Changes stay in this browser tab.
  */
+import type { AuthorPage } from "../api/authors";
 import type { Folder, SavedPaper, SavedSearch } from "../api/library";
 import type { Paper, PaperDetail, Reference, Resolution, SearchRequest, SearchResponse } from "../api/types";
 import { PAPERS } from "./papers";
@@ -121,6 +122,25 @@ function savedPapers(folder: string | null | undefined, q: string, limit: number
   };
 }
 
+/** Only the made-up authors have a page. */
+function author(id: string, limit: number, offset: number): AuthorPage | Response {
+  const papers = PAPERS.filter((paper) => paper.author_ids?.includes(id));
+  const { authors, author_ids } = papers[0] ?? {};
+  const name = authors?.[author_ids?.indexOf(id) ?? -1];
+  if (!name) return problem(404, "author_not_found");
+  const years = papers.flatMap(({ year }) => year ?? []);
+  const next = offset + limit;
+  return {
+    id, name, names: [name], paper_count: papers.length,
+    citation_count: papers.reduce((sum, paper) => sum + (paper.citation_count ?? 0), 0),
+    first_year: Math.min(...years), last_year: Math.max(...years),
+    years: [...new Set(years)].sort().map((year) => ({ year, count: years.filter((other) => other === year).length })),
+    fields: [], venues: [...new Set(papers.flatMap(({ venue }) => venue ?? []))],
+    papers: papers.slice(offset, next),
+    meta: { limit, offset, next_offset: next < papers.length ? next : null, snapshot: SNAPSHOT },
+  };
+}
+
 const entry = (id?: string) => state.papers.find(({ paper }) => paper.id === id);
 const folder = (id?: string) => state.folders.find((item) => item.id === id);
 const counted = (item: Folder): Folder =>
@@ -194,6 +214,7 @@ const api: Record<string, (call: Call) => unknown> = {
     if (!paper) return problem(404, "paper_not_found");
     return { ...paper, snapshot: SNAPSHOT, abstract_truncated: false, tldr_truncated: false } satisfies PaperDetail;
   },
+  "GET /authors/:id": ({ ids: [id], query }) => author(id!, Number(query.get("limit")), Number(query.get("offset"))),
   "POST /papers/resolve": ({ body }) => ({ data: body.references.map(resolve), snapshot: SNAPSHOT }),
 };
 for (const [route, answer] of Object.entries(library)) {

@@ -17,3 +17,6 @@ export const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy/`;
 
 /** The library's own address, part of the app. The build puts a copy of `index.html` there too. */
 export const LIBRARY_URL = `${import.meta.env.BASE_URL}library/`;
+
+/** Every author's page, which has the author ID after the "#". The build's copy tells search engines not to list it. */
+export const AUTHOR_URL = `${import.meta.env.BASE_URL}author/`;
