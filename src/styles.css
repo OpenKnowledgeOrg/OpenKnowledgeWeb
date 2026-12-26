@@ -483,3 +483,23 @@ html:has(#home-header, #workspace-header) { scroll-padding-top: calc(4rem + 4px)
     z-index: 25;
   }
 }
+
+/* The feedback form, in the app's colours. Set fully for both themes, since the form follows the system theme otherwise. */
+[data-feedback-kit] {
+  --fk-bg: var(--bg-card);
+  --fk-fg: var(--text-primary);
+  --fk-muted: var(--text-secondary);
+  --fk-line: rgba(24, 27, 36, 0.18);
+  --fk-soft: var(--bg-recessed);
+  --fk-accent: var(--accent-primary);
+  --fk-on-accent: #fff;
+  --fk-error: #b3261e;
+  --fk-radius: 16px;
+  --fk-font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color-scheme: light;
+}
+html.dark [data-feedback-kit] {
+  --fk-line: rgba(241, 243, 247, 0.2);
+  --fk-error: #ffb4ab;
+  color-scheme: dark;
+}

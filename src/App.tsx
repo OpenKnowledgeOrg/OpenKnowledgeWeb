@@ -5,6 +5,7 @@ import { Filters } from "./components/Filters";
 import { Results } from "./components/Results";
 import { Exploration } from "./components/Exploration";
 import { GRAPH_ENABLED } from "./features";
+import { FeedbackButton } from "./feedback/Feedback";
 import { EMPTY_STATE, MAX_QUERY_LENGTH, type SearchState } from "./search/params";
 import { BibImport } from "./bibtex/BibImport";
 import { useSearch } from "./search/useSearch";
@@ -157,6 +158,7 @@ export function App() {
           </>
         )}
         {bib && <BibImport onClose={() => setBib(false)} notice={message} />}
+        <FeedbackButton raised={canvas} />
         <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
           {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#757baf] shrink-0" />{message}
