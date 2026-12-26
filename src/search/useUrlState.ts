@@ -14,7 +14,7 @@ export function useUrlState(): [SearchState, (next: SearchState) => void] {
   const navigate = useCallback((next: SearchState) => {
     const fragment = fragmentFromState(next);
     const { hash, pathname, search } = window.location;
-    if (import.meta.env.MODE !== "preview" && fragment !== hash) {
+    if (fragment !== hash) {
       window.history.pushState(null, "", pathname + search + fragment);
     }
     setState(stateFromUrl(fragment));

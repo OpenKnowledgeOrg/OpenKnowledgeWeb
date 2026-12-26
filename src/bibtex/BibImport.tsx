@@ -225,7 +225,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
             continue;
           }
           const reason = error instanceof SearchError ? error.message : "Matching failed.";
-          const final = error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy || error instanceof NotAvailable);
+          const final = error instanceof SearchError && (error.kind === "access" || error instanceof Busy || error instanceof NotAvailable);
           // The server could not read these references: another try would not help, the next batch may.
           if (!final && error instanceof SearchError && error.kind === "invalid") {
             batch.forEach((row) => { row.skipped = `Not checked: ${reason}`; });

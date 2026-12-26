@@ -136,7 +136,7 @@ export function SessionProvider({ children, notify }: {
   });
 
   useEffect(() => {
-    if (import.meta.env.MODE === "preview" || signingOut) return;
+    if (signingOut) return;
     let controller: AbortController;
     // A page from the back cache may predate a sign-out, so it needs a successful check.
     let restored = false;
@@ -198,8 +198,8 @@ export function SessionProvider({ children, notify }: {
     dev: session?.mode === "dev",
     authenticated: session?.authenticated === true,
     signInRequired: session === undefined ? undefined : session?.public_search === false,
-    sessionReady: import.meta.env.MODE === "preview" || session !== undefined,
-    accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
+    sessionReady: session !== undefined,
+    accountsAvailable: session !== undefined && session?.mode !== "disabled",
     csrf: session?.csrf_token ?? null,
     busy: signingOut,
     activate,

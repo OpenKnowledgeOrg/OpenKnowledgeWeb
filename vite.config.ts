@@ -16,8 +16,10 @@ const privacyPage: Plugin = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), privacyPage],
+  // The PR preview on GitHub Pages accepts a single script.
+  build: mode === "preview" ? { rolldownOptions: { output: { codeSplitting: false } } } : {},
   server: { proxy },
   preview: { proxy },
-});
+}));

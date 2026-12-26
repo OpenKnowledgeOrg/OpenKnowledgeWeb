@@ -222,7 +222,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
                   : "Search unavailable"}
             </h3>
             <p className="text-xs text-sec">{error.message}</p>
-            {error.kind !== "invalid" && error.kind !== "preview" && (
+            {error.kind !== "invalid" && (
               <button className={primary} onClick={retry}>
                 Try again
               </button>
