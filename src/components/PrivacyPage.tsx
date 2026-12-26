@@ -26,7 +26,7 @@ export function PrivacyPage() {
         <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-12 pb-16 space-y-10 text-base text-sec leading-relaxed">
           <div className="space-y-3">
             <h1 className="type-hero-display text-ink">Privacy</h1>
-            <p>This page explains which personal data OpenKnowledge processes. Last updated: 25 December 2026.</p>
+            <p>This page explains which personal data OpenKnowledge processes. Last updated: 26 December 2026.</p>
           </div>
 
           <Section title="Who is responsible">
@@ -54,8 +54,8 @@ export function PrivacyPage() {
                 <strong className="text-ink">Technical logs.</strong> For each request we log the time, the type of
                 request, the result and the duration, but not your IP address or search text. For a small sample of
                 requests, Google Cloud also records technical details such as the address of the page, but not your
-                search text. When you sign in, the log also gets our ID of your account. We keep all of this for 30
-                days to find and fix faults.
+                search text. When you sign in, and when some library requests fail, the log also gets our ID of your
+                account. We keep all of this for 30 days to find and fix faults.
               </li>
               <li>
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
@@ -66,9 +66,12 @@ export function PrivacyPage() {
                 out, we also keep the ID of that session for at least 15 days, so that nobody can use it again.
               </li>
               <li>
-                <strong className="text-ink">Your library, if you use it.</strong> We store the papers, notes, folders
-                and searches you save with your account, so that you find them again. You can delete them at any time.
-                Otherwise we delete them together with our entry for your account.
+                <strong className="text-ink">Your library, if you use it.</strong> We store the papers, folders and
+                searches you save and the notes you write with your account, so that you find them again. You can
+                delete them at any time. Otherwise we delete them together with our entry for your account. The page
+                addresses of library requests contain IDs of papers, folders and saved searches, but never your notes
+                or search text. These addresses can be part of the technical details that Google Cloud records and of
+                Cloudflare&rsquo;s security records, both described on this page.
               </li>
               <li>
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
@@ -114,9 +117,9 @@ export function PrivacyPage() {
             <ul className={listClass}>
               <li>
                 <strong className="text-ink">Cloudflare (USA)</strong> passes all traffic between you and us through
-                its worldwide network and protects us against attacks. It can see your IP address and your search text.
-                For up to 31 days it keeps security records with the IP addresses and page addresses of requests, but
-                not search text.
+                its worldwide network and protects us against attacks. It can see your IP address and what you
+                send and receive, such as your search text and your library. For up to 31 days it keeps security records
+                with the IP addresses and page addresses of requests, but not search text or notes.
               </li>
               <li>
                 <strong className="text-ink">Google Cloud (Google, USA)</strong> runs our servers and the search
