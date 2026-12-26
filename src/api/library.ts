@@ -1,6 +1,7 @@
 /** Wire types and calls for /api/v1/library. Keep in step with the backend contract. */
 import { sameOrigin } from "../user";
 import { readSession } from "../user/Session";
+import { failed, referenceOf } from "./failures";
 import type { PaperIds, SearchRequest } from "./types";
 
 export const COLOURS = ["accent", "grey", "red", "orange", "yellow", "green", "blue", "pink"] as const;
@@ -66,10 +67,12 @@ export type LibraryErrorKind =
 export class LibraryError extends Error {
   /**
    * `retry`: the same request may succeed later, after `wait` ms if the server said so.
+   * `reference` finds an unexpected error in our log.
    * `stored`: the note the server has now, if it was changed elsewhere.
    */
   constructor(
-    readonly kind: LibraryErrorKind, message: string, readonly retry = false, readonly wait?: number, readonly stored?: string,
+    readonly kind: LibraryErrorKind, message: string, readonly retry = false, readonly wait?: number,
+    readonly reference?: string, readonly stored?: string,
   ) {
     super(message);
   }
@@ -104,17 +107,17 @@ async function problem(response: Response, { limit = "", invalid = "Check what y
   }
   if (response.status === 429) return new LibraryError("busy", "The library is busy. Try again in a moment.", true, wait);
   if ([502, 503, 504].includes(response.status)) {
-    return new LibraryError("outage", "The library is temporarily unavailable. Try again in a moment.", true, wait);
+    return new LibraryError("outage", "The library is temporarily unavailable. Try again in a moment.", true, wait, failed(response));
   }
   // Without the rest of the refusal, its choices are unknown. The same request gets it again.
   // It is still a refusal: unlike after "network" or "outage", the change is not stored.
   const refused = response.status < 500;
-  if (cut) return new LibraryError(refused ? "busy" : "outage", UNREADABLE, true);
+  if (cut) return new LibraryError(refused ? "busy" : "outage", UNREADABLE, true, undefined, referenceOf(response));
   if (code === "limit_reached") return new LibraryError("limit", limit);
   if (code === "id_conflict") return new LibraryError("exists", "This was already saved differently. Reload the page to see what is stored.");
   if (code === "folder_exists") return new LibraryError("exists", "You already have a folder with that name.");
   if (code === "note_changed" && typeof body.note === "string") {
-    return new LibraryError("note-changed", "This note was changed elsewhere.", false, undefined, body.note);
+    return new LibraryError("note-changed", "This note was changed elsewhere.", false, undefined, undefined, body.note);
   }
   if (code === "has_note") return new LibraryError("has-note", "This paper has a note.");
   if (code === "paper_not_saved") return new LibraryError("not-saved", "This paper is no longer in your library.");
@@ -123,7 +126,7 @@ async function problem(response: Response, { limit = "", invalid = "Check what y
   if (response.status === 400 || response.status === 422) {
     return new LibraryError("invalid", invalid);
   }
-  return new LibraryError(refused ? "invalid" : "outage", "The library is temporarily unavailable. Try again in a moment.");
+  return new LibraryError(refused ? "invalid" : "outage", "The library is temporarily unavailable. Try again in a moment.", false, undefined, failed(response));
 }
 
 /**
@@ -155,9 +158,10 @@ async function call(
   }
   let switched = false;
   if (response.ok && read) {
-    const content = await response.blob().catch((error: unknown) => {
+    const answer = response;
+    const content = await answer.blob().catch((error: unknown) => {
       if (signal.aborted) throw error;
-      throw new LibraryError("network", broken, true);
+      throw new LibraryError("network", broken, true, undefined, referenceOf(answer));
     });
     // Another tab may have switched the account before all of it was read.
     switched = await sessionToken(signal) !== csrf;
@@ -181,11 +185,11 @@ async function sessionToken(signal: AbortSignal) {
   return session.csrf_token;
 }
 
-async function json<T>(response: Promise<Response>, valid: (value: T) => boolean): Promise<T> {
-  const answer = await response;
+async function json<T>(answer: Promise<Response>, valid: (value: T) => boolean): Promise<T> {
+  const response = await answer;
   // The answer broke off, but the change may be stored. The same request again is safe.
-  const value: T = await answer.json().catch(() => { throw new LibraryError("network", UNREADABLE, true); });
-  if (value === null || !valid(value)) throw new LibraryError("outage", UNREADABLE);
+  const value: T = await response.json().catch(() => { throw new LibraryError("network", UNREADABLE, true, undefined, referenceOf(response)); });
+  if (value === null || !valid(value)) throw new LibraryError("outage", UNREADABLE, false, undefined, referenceOf(response));
   return value;
 }
 

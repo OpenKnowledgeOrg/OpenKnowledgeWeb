@@ -2,6 +2,7 @@ import { CloudUpload, FileUp, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Busy, NotAvailable, RESOLVE_BATCH, resolveReferences, SearchError } from "../api/client";
 import type { Paper, Resolution } from "../api/types";
+import { ReportLink } from "../feedback/Feedback";
 import { type BibProblem, decode, parseBibtex, TooLarge } from "./parse";
 import { type BibReference, bibReference } from "./references";
 import { useDismiss } from "../components/overlay";
@@ -40,6 +41,7 @@ interface Import {
   retrying?: boolean | undefined;
   done: boolean;
   error?: string | undefined;
+  reference?: string | undefined;
 }
 
 const button = "px-3.5 py-1.5 rounded-xl text-xs font-semibold";
@@ -232,7 +234,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
             continue;
           }
           for (const row of queue.slice(start)) row.skipped = `Not checked: ${reason}`;
-          return update({ waiting: undefined, retrying: undefined, checked: checked(), done: true, error: reason, rows: [...rows] });
+          return update({ waiting: undefined, retrying: undefined, checked: checked(), done: true, error: reason, reference: !final && error instanceof SearchError ? error.reference : undefined, rows: [...rows] });
         }
       }
       start += batch.length;
@@ -377,7 +379,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
         </div>
       )}
       <div className="flex items-center justify-end gap-2 pt-2 border-t ok-divider">
-        <p id="bib-status" role="status" className="mr-auto text-xs text-sec">{status}</p>
+        <p id="bib-status" role="status" className="mr-auto text-xs text-sec">{status}<ReportLink reference={state?.reference} /></p>
         <button onClick={onClose} className={`${button} ok-recessed text-sec`}>Close</button>
       </div>
     </dialog>

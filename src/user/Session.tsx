@@ -306,12 +306,12 @@ export function useAccount() {
 }
 
 /**
- * Whether the server stores feedback, undefined until the first check has ended, and whether the person is signed in.
+ * Whether the server stores feedback, undefined until the first check has ended, and the token of a signed-in session.
  * Null outside the provider.
  */
-export function useSessionFeedback(): { feedback: boolean | undefined; signedIn: boolean } | null {
+export function useSessionFeedback(): { feedback: boolean | undefined; csrf: string | null } | null {
   const account = useContext(Account);
-  return account ? { feedback: account.feedback, signedIn: account.authenticated } : null;
+  return account ? { feedback: account.feedback, csrf: account.csrf } : null;
 }
 
 export function AccountButton({ children, ...props }:

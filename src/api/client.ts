@@ -1,18 +1,21 @@
 import { searchRequest, type SearchState } from "../search/params";
 import { AccessDenied, sessionFetch } from "../user";
+import { failed, referenceOf } from "./failures";
 import type { Paper, PaperDetail, Reference, Resolution, ResolveResponse, SearchRequest, SearchResponse } from "./types";
 
 export class SearchError extends Error {
   constructor(
     readonly kind: "access" | "unavailable" | "invalid" | "network" | "unexpected" | "stale" | "missing",
     message: string,
+    /** Finds an unexpected error in our log. */
+    readonly reference?: string,
   ) {
     super(message);
   }
 }
 
-export function searchUnavailable() {
-  return new SearchError("unavailable", "Search is temporarily unavailable. Try again in a moment.");
+export function searchUnavailable(reference?: string) {
+  return new SearchError("unavailable", "Search is temporarily unavailable. Try again in a moment.", reference);
 }
 
 export function busy(response: Response) {
@@ -26,7 +29,7 @@ export async function read(path: string, signal: AbortSignal, body?: SearchReque
     return await sessionFetch(path, signal, body);
   } catch (error) {
     if (signal.aborted) throw error;
-    if (error instanceof AccessDenied) throw new SearchError("access", error.message);
+    if (error instanceof AccessDenied) throw new SearchError("access", error.message, error.reference);
     throw new SearchError("network", "Check your connection and try again.");
   }
 }
@@ -37,10 +40,10 @@ export async function paperDetails(paper: Paper, snapshot: string | null, signal
     throw new SearchError("stale", "This paper is no longer in the search index.");
   }
   if (response.status === 429) throw busy(response);
-  if (!response.ok) throw new SearchError("unavailable", "Paper details are temporarily unavailable.");
+  if (!response.ok) throw new SearchError("unavailable", "Paper details are temporarily unavailable.", failed(response));
   const detail: PaperDetail | null = await response.json().catch(() => null);
   if (detail?.id !== paper.id || !detail.ids || !detail.snapshot) {
-    throw new SearchError("unexpected", "Could not verify the selected paper.");
+    throw new SearchError("unexpected", "Could not verify the selected paper.", referenceOf(response));
   }
   if ((snapshot && snapshot !== detail.snapshot) || paper.release !== detail.release) {
     throw new SearchError("stale", "The search index has changed.");
@@ -61,13 +64,13 @@ export async function searchPapers(state: SearchState, signal: AbortSignal): Pro
   }
   if (response.status === 429) throw busy(response);
   if (response.status === 504) {
-    throw new SearchError("unavailable", "This search took too long. Try again or change your search terms.");
+    throw new SearchError("unavailable", "This search took too long. Try again or change your search terms.", failed(response));
   }
-  if (!response.ok) throw searchUnavailable();
+  if (!response.ok) throw searchUnavailable(failed(response));
   // The app validates the full response against the shared v1 schema.
   const page: SearchResponse | null = await response.json().catch(() => null);
   if (!page?.meta || !Array.isArray(page.data)) {
-    throw new SearchError("unexpected", "Search returned an unreadable response.");
+    throw new SearchError("unexpected", "Search returned an unreadable response.", referenceOf(response));
   }
   return page;
 }
@@ -115,12 +118,12 @@ export async function resolveReferences(references: Reference[], signal: AbortSi
     }
     if (response.status === 400 || response.status === 413) throw new SearchError("invalid", "Some references could not be read by the server.");
     if (response.status === 404 || response.status === 405) throw new NotAvailable();
-    if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.");
+    if (!response.ok) throw new SearchError("unavailable", "Matching is temporarily unavailable.", failed(response));
     if (!response.headers.get("content-type")?.includes("json")) throw new NotAvailable();
     const result: ResolveResponse | null = await response.json().catch(() => null);
     if (timed.signal.aborted && !signal.aborted) throw timed.signal.reason;
     if (!Array.isArray(result?.data) || result.data.length !== references.length || !result.data.every(readable)) {
-      throw new SearchError("unexpected", "Matching returned an unreadable response.");
+      throw new SearchError("unexpected", "Matching returned an unreadable response.", referenceOf(response));
     }
     return result;
   } catch (error) {
