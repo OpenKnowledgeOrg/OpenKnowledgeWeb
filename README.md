@@ -12,6 +12,9 @@ Never put search text in a path or query string, because servers and proxies log
 The privacy page is its own document at `/privacy/`, a copy of `index.html`. Update its text
 whenever the processing of personal data changes. A PR preview does not include it.
 
+The library has an address of its own, `/library/`, also a copy of `index.html`. It is part of the app and
+never holds a folder, paper or search. Every other view is at `/`.
+
 Each build type-checks the app and replaces `dist/`.
 
 - `npm run build` serves the production app at `/` with a same-origin API under `/api/v1`.

@@ -2,9 +2,11 @@ import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
-import { EMPTY_STATE, type SearchState } from "../search/params";
+import { MAX_NAME } from "../api/library";
+import { EMPTY_STATE, searchRequest, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { useShownError } from "../search/useShownError";
+import { useLibrary } from "../user/LibraryState";
 import { PaperInspector, ResultCard } from "./ResultCard";
 
 interface Props {
@@ -118,6 +120,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
     return () => desktop.removeEventListener("change", resize);
   }, []);
   const heading = useRef<HTMLHeadingElement>(null);
+  const { saveSearch } = useLibrary();
 
   const error = useShownError(result.status === "error" ? result.error : undefined);
   const loading = result.status === "loading" || (result.status === "error" && !error);
@@ -188,8 +191,9 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
               </option>
             </select>
             <button
-              onClick={() => notify("Saving searches isn't available yet. You can bookmark this page.")}
-              className="px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0"
+              disabled={!state.q}
+              onClick={() => saveSearch(state.q.slice(0, MAX_NAME), { ...searchRequest(state), offset: 0 })}
+              className="px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0 disabled:opacity-50"
             >
               <BookmarkPlus className="w-3.5 h-3.5 text-[#757baf]" />
               <span>Save Search</span>

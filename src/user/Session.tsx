@@ -3,6 +3,7 @@ import {
   createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps,
 } from "react";
 import { sameOrigin } from ".";
+import { LIBRARY_URL } from "../features";
 
 type Session = {
   mode: "disabled" | "dev" | "workos";
@@ -55,7 +56,31 @@ async function signOut(token: string, hosted: boolean) {
 }
 
 const LOGIN = "/api/v1/auth/login?screen=sign-in";
+
+/** Goes to the sign-in page, which comes back to the library if it was opened there, else to the home page. */
+function startSignIn(remember = false) {
+  location.assign(LOGIN + (remember ? "&remember=true" : "") + (location.pathname === LIBRARY_URL ? "&library=true" : ""));
+}
+
 const UNCONFIRMED = "ok-sign-out-unconfirmed";
+
+let signOutGuard: (() => Promise<boolean>) | null = null;
+let unsaved: (() => boolean) | null = null;
+let over = false;
+
+/** True once the session ended while changes were unsaved: the page stays, but the library stops. */
+export function sessionEnded() {
+  return over;
+}
+
+/**
+ * Lets unsaved changes delay a sign-out, or stop it. While `pending` says something is
+ * unsaved, an ended session does not reload the page, so typed text stays to be copied.
+ */
+export function setSignOutGuard(guard: typeof signOutGuard, pending: typeof unsaved = null) {
+  signOutGuard = guard;
+  unsaved = pending;
+}
 
 function takeSignOutNotice(next: Session | null) {
   try {
@@ -80,6 +105,7 @@ const Account = createContext<{
   signInRequired: boolean | undefined;
   sessionReady: boolean;
   accountsAvailable: boolean;
+  csrf: string | null;
   busy: boolean;
   activate: () => void;
 } | null>(null);
@@ -91,6 +117,8 @@ export function SessionProvider({ children, notify }: {
   const [session, setSession] = useState<Session | null>();
   const [signingOut, setSigningOut] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const guarding = useRef(false);
 
   // `next` is undefined if the check failed, which says nothing about a session read before.
   const update = useEffectEvent((checked: Session | null | undefined, restored: boolean) => {
@@ -98,7 +126,11 @@ export function SessionProvider({ children, notify }: {
     const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
-      location.replace("/");
+      if (unsaved?.()) {
+        over = true;
+        setEnded(true);
+      }
+      else location.replace("/");
       return;
     }
     const notice = session === undefined ? takeSignOutNotice(next) : null;
@@ -144,6 +176,12 @@ export function SessionProvider({ children, notify }: {
   async function activate() {
     if (!session) return notify("Unable to check your session. Reload to try again.");
     if (session.csrf_token) {
+      // A second click while the library finishes its changes does nothing.
+      if (guarding.current) return;
+      guarding.current = true;
+      const go = !signOutGuard || await signOutGuard();
+      guarding.current = false;
+      if (!go) return;
       setSigningOut(true);
       try {
         await signOut(session.csrf_token, session.mode === "workos");
@@ -157,7 +195,7 @@ export function SessionProvider({ children, notify }: {
         location.replace("/");
       }
     } else if (session.mode === "dev") {
-      location.assign(LOGIN);
+      startSignIn();
     } else {
       setSigningIn(true);
     }
@@ -169,6 +207,7 @@ export function SessionProvider({ children, notify }: {
     signInRequired: session === undefined ? undefined : session?.public_search === false,
     sessionReady: import.meta.env.MODE === "preview" || session !== undefined,
     accountsAvailable: import.meta.env.MODE !== "preview" && session !== undefined && session?.mode !== "disabled",
+    csrf: session?.csrf_token ?? null,
     busy: signingOut,
     activate,
   };
@@ -176,6 +215,12 @@ export function SessionProvider({ children, notify }: {
     <Account.Provider value={account}>
       {children}
       {signingIn && !account.authenticated && <SignIn onClose={() => setSigningIn(false)} />}
+      {ended && (
+        <div role="alert" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 ok-float rounded-2xl px-4 py-3 w-max max-w-[calc(100vw-2rem)] flex flex-wrap items-center gap-3 text-xs text-ink">
+          <span className="min-w-0 flex-1">Your session has ended. Copy any text you still need, then reload to sign in again.</span>
+          <button onClick={() => location.replace("/")} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf]">Reload</button>
+        </div>
+      )}
     </Account.Provider>
   );
 }
@@ -197,7 +242,7 @@ function SignIn({ onClose }: { onClose: () => void }) {
       className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-sm p-5 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px]">
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
-        location.assign(remember ? `${LOGIN}&remember=true` : LOGIN);
+        startSignIn(remember);
       }}>
         <div className="flex items-center justify-between">
           <h2 id="sign-in-title" className="type-h4 text-ink">Sign in</h2>
@@ -234,6 +279,12 @@ export function useSignInRequired() {
 /** False until the first session check has ended. A failed check does not hide accounts. */
 export function useAccountsAvailable() {
   return useContext(Account)!.accountsAvailable;
+}
+
+/** The signed-in session's CSRF token, whether accounts can be used here, and the sign-in window. */
+export function useAccount() {
+  const { csrf, sessionReady, accountsAvailable, activate } = useContext(Account)!;
+  return { csrf, sessionReady, accountsAvailable, signIn: activate };
 }
 
 export function AccountButton({ children, ...props }:

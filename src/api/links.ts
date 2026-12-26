@@ -7,8 +7,9 @@ export interface PaperLink {
   href: string | null;
 }
 
-const doiPattern = /^10\.\d{4,9}\/\S+$/;
-const arxivPattern = /^(\d{4}\.\d{4,5}|[a-z][a-z-]*(\.[A-Z]{2})?\/\d{7})(v\d+)?$/;
+// No "." or ".." between slashes: the browser would drop it and open another address.
+const doiPattern = /^10\.\d{4,9}(\.\d+)*\/(?!(.*\/)?\.\.?(\/|$))[^\s\p{Cc}\p{Cs}]+$/u;
+const arxivPattern = /^(\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(v[1-9]\d*)?$/i;
 const pmidPattern = /^[1-9]\d{0,8}$/;
 const corpusPattern = /^(0|[1-9]\d{0,19})$/;
 

@@ -25,6 +25,9 @@
    ========================================================================== */
 @layer components {
 :root {
+  /* Browser controls follow the app's theme switch, not the system. */
+  color-scheme: light;
+
   --bg-canvas: #f9f9f9;
   --bg-card: #ffffff;
   --bg-recessed: #f1f2f5;
@@ -56,6 +59,16 @@
   --c7: #6e91b0;
   --c8: #a35f70;
 
+  /* Library folders: the app's muted hues, at least 3:1 on cards. */
+  --folder-grey: #7b8190;
+  --folder-red: #a35f70;
+  --folder-orange: #a8693f;
+  --folder-yellow: #8c7a2c;
+  --folder-green: #567d6c;
+  --folder-blue: #4d7293;
+  --folder-accent: #757baf;
+  --folder-pink: #9a6f96;
+
   --shadow-nav: 0 2px 12px rgba(15, 23, 42, 0.045);
   --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   --shadow-card-hover: 0 8px 24px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
@@ -68,6 +81,8 @@
 }
 
 html.dark {
+  color-scheme: dark;
+
   --bg-canvas: #111318;
   --bg-card: #1a1d26;
   --bg-recessed: #222633;
@@ -89,6 +104,15 @@ html.dark {
 
   --sage-soft: rgba(142, 169, 157, 0.22);
   --sage-text: #9ec0b1;
+
+  --folder-grey: #a2a9b8;
+  --folder-red: #d4919f;
+  --folder-orange: #d9a27a;
+  --folder-yellow: #d4bd6a;
+  --folder-green: #9ec0b1;
+  --folder-blue: #8fb3d4;
+  --folder-accent: #b4b9e8;
+  --folder-pink: #cfa3ca;
 
   --shadow-nav: 0 4px 18px rgba(0, 0, 0, 0.36);
   --shadow-card: 0 3px 14px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.18);
