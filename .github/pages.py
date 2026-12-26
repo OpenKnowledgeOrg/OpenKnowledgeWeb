@@ -61,7 +61,7 @@ def assemble(site: Path, archive: Path, number: str) -> None:
             if item.isdir() and item.name in ("dist", "dist/assets", "dist/privacy", "dist/library"):
                 continue
             if not item.isfile() or not re.fullmatch(
-                r"dist/(((privacy|library)/)?index\.html|favicon\.svg|assets/(index-[\w-]{8}\.(js|css)|[\w-]+\.woff2))",
+                r"dist/(((privacy|library)/)?index\.html|favicon\.svg|assets/(index-[\w-]{8}\.(js|css)|[\w-]+\.(woff2|png)))",
                 item.name, re.ASCII,
             ):
                 raise SystemExit("Unexpected preview file or link.")
@@ -89,7 +89,7 @@ def assemble(site: Path, archive: Path, number: str) -> None:
     url = f"https://openknowledgeorg.github.io{base}"
     assets = url + "assets/"
     policy = (f"default-src 'none'; script-src {assets}; style-src 'unsafe-inline' {assets}; "
-              f"font-src {assets}; img-src {url}favicon.svg; connect-src 'none'; "
+              f"font-src {assets}; img-src {url}favicon.svg {assets} data:; connect-src 'none'; "
               "worker-src 'none'; base-uri 'none'; form-action 'none'")
     shell = shell.replace("<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">')
     target = site / "pr" / number

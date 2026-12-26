@@ -12,6 +12,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PRIVACY_URL } from "../features";
+import aslLogo from "../assets/supporters/agentic-systems-lab.svg?inline";
+import bdltLogo from "../assets/supporters/bdlt.svg?inline";
+import ethLogo from "../assets/supporters/eth.svg?inline";
+import sphLogo from "../assets/supporters/sph.svg?inline";
+import uzhAiLogo from "../assets/supporters/uzh-ai.png";
+import uzhLogo from "../assets/supporters/uzh.png";
 
 interface TimelineStep {
   label: string;
@@ -399,28 +405,29 @@ export function FaqSection() {
 }
 
 const SUPPORTERS = [
-  { name: "University of Zurich", href: "https://www.uzh.ch/en.html" },
-  { name: "ETH Zurich", href: "https://ethz.ch/en.html" },
-  { name: "Student Project House", href: "https://sph.ethz.ch/" },
-  { name: "Agentic Systems Lab, ETH Zurich", href: "https://agenticsystemslab.org/" },
-  { name: "UZH.ai", href: "https://www.ai.uzh.ch/en.html" },
-  { name: "Blockchain & DLT Group, UZH", href: "https://www.ifi.uzh.ch/en/bdlt.html" },
-] as const;
+  { name: "University of Zurich", href: "https://www.uzh.ch/en.html", logo: uzhLogo, look: "h-14" },
+  { name: "ETH Zurich", href: "https://ethz.ch/en.html", logo: ethLogo, look: "h-6" },
+  { name: "Student Project House, ETH Zurich", href: "https://sph.ethz.ch/", logo: sphLogo, look: "h-12" },
+  { name: "Agentic Systems Lab, ETH Zurich", href: "https://agenticsystemslab.org/", logo: aslLogo, look: "h-16 rounded-md bg-black" },
+  { name: "UZH.ai", href: "https://www.ai.uzh.ch/en.html", logo: uzhAiLogo, look: "h-14" },
+  { name: "Blockchain & DLT Group, UZH", href: "https://www.ifi.uzh.ch/en/bdlt.html", logo: bdltLogo, look: "h-16 rounded-md bg-[#0d279e] px-3 py-2.5" },
+];
 
 export function SupportedByStrip() {
   return (
     <section aria-label="Supported by" className="pt-10 border-t ok-divider space-y-8">
       <h2 className="text-center type-h2 text-ink">Supported by:</h2>
-      <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-6">
-        {SUPPORTERS.map(({ name, href }) => (
+      {/* Most files are black, so the card stays white in both themes. The two white ones keep their owners' background. */}
+      <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-8 rounded-2xl border ok-divider bg-white p-8">
+        {SUPPORTERS.map(({ name, href, logo, look }) => (
           <a
             key={href}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-sm type-h5 text-center text-ink hover:opacity-70 transition-opacity"
+            className="rounded-sm hover:opacity-70 transition-opacity"
           >
-            {name}
+            <img src={logo} alt={name} className={`${look} w-auto`} />
           </a>
         ))}
       </div>
