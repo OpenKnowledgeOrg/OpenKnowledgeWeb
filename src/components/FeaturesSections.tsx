@@ -11,8 +11,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { PRIVACY_URL } from "../features";
 import { useDismiss } from "./overlay";
+import { PRIVACY_URL } from "../features";
 
 interface TimelineStep {
   label: string;
