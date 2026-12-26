@@ -20,6 +20,13 @@
   font-display: swap;
 }
 
+/* Tailwind 4 leaves the arrow on controls. */
+@layer base {
+  :is(button, summary, select, input:is([type="checkbox"], [type="radio"]), [role="button"], [role="tab"]):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
 /* ==========================================================================
    1. DESIGN SYSTEM TOKENS — LIGHT & DARK MODE (STRICT BORDERLESS CARDS)
    ========================================================================== */
@@ -259,6 +266,7 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
   transition: transform 0.12s ease;
 }
+input[type="range"][aria-disabled="true"]::-webkit-slider-thumb { cursor: default; }
 input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
 
 /* Scrollbars */

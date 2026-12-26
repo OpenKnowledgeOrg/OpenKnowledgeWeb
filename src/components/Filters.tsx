@@ -53,7 +53,7 @@ function Archetypes({ notify }: Pick<Props, "notify">) {
           return (
             <div key={name} className="space-y-1">
               <div className="flex items-center justify-between gap-1 py-1 px-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
-                <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                <label className="flex items-center gap-2 flex-1 min-w-0">
                   {checkbox}
                   <span className="w-6 h-6 rounded-lg inline-flex items-center justify-center shrink-0"
                     style={{ background: color + "22", color }}>
@@ -74,7 +74,7 @@ function Archetypes({ notify }: Pick<Props, "notify">) {
               {open && (
                 <div className="pl-6 space-y-1">
                   {children.map(sub => (
-                    <label key={sub} className="flex items-center gap-2 py-0.5 text-[11px] text-sec hover:text-ink cursor-pointer">
+                    <label key={sub} className="flex items-center gap-2 py-0.5 text-[11px] text-sec hover:text-ink">
                       {checkbox}<span className="truncate">{sub}</span>
                     </label>
                   ))}
@@ -84,7 +84,7 @@ function Archetypes({ notify }: Pick<Props, "notify">) {
           );
         })}
         <div className="pt-1.5 mt-1.5 border-t ok-divider">
-          <label className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer text-xs">
+          <label className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-xs">
             <span className="flex items-center gap-2">
               {checkbox}<span className="font-medium text-ink">replication</span>
             </span>
@@ -215,7 +215,7 @@ export function Filters({ state, onNavigate, notify, graph }: Props) {
             </div>
             <div id="sidebar-intent-list" className="space-y-1">
               {intents.map(([name, color]) => (
-                <label key={name} className="flex items-center gap-2 py-1 px-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer text-xs">
+                <label key={name} className="flex items-center gap-2 py-1 px-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-xs">
                   <input type="checkbox" disabled={!graph} aria-disabled="true" checked={false}
                     onChange={() => notify("Citation intent labels aren't available yet.")} className="accent-[#757baf]" />
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
