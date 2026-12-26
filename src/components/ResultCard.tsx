@@ -3,6 +3,7 @@ import { paperLinks, type PaperLink } from "../api/links";
 import type { Paper, PaperDetail } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
 import { SaveButton } from "../user/SaveButton";
+import { openFeedback, useFeedback } from "../feedback/Feedback";
 
 interface PaperProps {
   paper: Paper;
@@ -175,6 +176,7 @@ export function IdentifierRow({
 
 export function PaperInspector({ paper, ...actions }: PaperProps & { paper: PaperDetail }) {
   const links = paperLinks(paper);
+  const feedback = useFeedback();
   return (
     <div className="space-y-3 [overflow-wrap:anywhere] motion-safe:animate-[reveal_180ms_ease-out]">
       <div className="flex items-center justify-between gap-2 max-xl:sticky max-xl:top-0 max-xl:pr-7 max-xl:bg-[var(--bg-card)] max-xl:shadow-[0_-1.25rem_var(--bg-card)]">
@@ -243,6 +245,12 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
               ? "Retracted"
               : "Not marked as retracted"}
         </p>
+        {feedback && (
+          <button type="button" onClick={() => openFeedback(paper.id)} className="font-semibold hover:underline"
+            style={{ color: "var(--accent-primary-text)" }}>
+            Something wrong with this paper?
+          </button>
+        )}
       </div>
     </div>
   );
