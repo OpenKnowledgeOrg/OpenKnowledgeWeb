@@ -1,0 +1,124 @@
+# Publishes the page that "Preview build" made for a pull request, and removes it after the pull request is closed.
+# Runs from main only and never runs code of a pull request, because these jobs can read the Cloudflare token.
+name: Preview
+
+on:
+  workflow_run:
+    workflows: [Preview build]
+    types: [completed]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "50 3 * * *"
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # One upload at a time, so that the newest push ends up on the page.
+    concurrency: preview-${{ github.event.workflow_run.head_branch }}
+    permissions:
+      actions: read
+      contents: read
+      deployments: write
+      pull-requests: read
+    environment:
+      name: pr-preview
+      deployment: false
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .github/preview
+      - name: Find the open pull request with this head and fetch its page
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" \
+            --jq '[.[] | select(.state == "open" and .head.sha == env.HEAD_SHA
+              and .head.repo.full_name == env.GITHUB_REPOSITORY)][0].number // empty')
+          if [ -z "$number" ]; then
+            echo "::notice::No open pull request has this head any more."
+            exit
+          fi
+          # First, so that the pull request also shows what fails from here on.
+          deployment=$(gh api "repos/$GITHUB_REPOSITORY/deployments" -f ref="$HEAD_SHA" -f environment=Preview \
+            -F auto_merge=false -F transient_environment=true -F 'required_contexts[]' --jq .id)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "deployment=$deployment" >> "$GITHUB_OUTPUT"
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=preview" \
+            --jq '.artifacts[0] | select(.size_in_bytes < 20000000).id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/preview.zip"
+          python3 .github/preview/unpack.py "$RUNNER_TEMP/preview.zip" .github/preview/site
+      - name: Upload it
+        id: upload
+        if: steps.pr.outputs.number
+        working-directory: .github/preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NAME: pr-${{ steps.pr.outputs.number }}
+        run: |
+          npx --no-install wrangler preview --name "$NAME" --tag "${HEAD_SHA:0:12}" --message "$NAME" --json > result.json
+          echo "url=$(jq -er '.preview.urls[0]' result.json)" >> "$GITHUB_OUTPUT"
+      - name: Show the link on the pull request
+        if: ${{ !cancelled() && steps.pr.outputs.deployment }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT: ${{ steps.pr.outputs.deployment }}
+          STATE: ${{ steps.upload.outcome == 'success' && 'success' || 'failure' }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: >-
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT/statuses" --silent
+          -f state="$STATE" -f environment_url="$URL"
+          -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  remove:
+    if: github.event_name != 'workflow_run' && github.repository == 'OpenKnowledgeOrg/OpenKnowledgeWeb'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: preview-remove
+    permissions:
+      pull-requests: read
+    environment:
+      name: pr-preview
+      deployment: false
+    steps:
+      - name: Remove the previews of closed pull requests
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cloudflare() {
+            curl -fsS --retry 3 --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "${@:2}" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers/openknowledge-web-previews/previews$1"
+          }
+          # Previews first: a pull request opened in between is then never taken for a closed one.
+          previews=$(cloudflare "?per_page=100" | jq -r '.result[].name | select(test("^pr-[0-9]+$"))')
+          open=$(gh pr list --state open --limit 1000 --json number --jq '.[] | "pr-\(.number)"')
+          for name in $previews; do
+            grep -qx "$name" <<< "$open" && continue
+            echo "Removing $name"
+            cloudflare "/$name" -X DELETE -o /dev/null
+          done

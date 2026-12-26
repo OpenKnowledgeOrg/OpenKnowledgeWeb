@@ -21,6 +21,15 @@ Each build type-checks the app and replaces `dist/`.
 Run `npm run preview` to inspect the last build. For Pages, pass
 `-- --base=/OpenKnowledgeWeb/` and open that path.
 
+## Pull request previews
+
+Each push to a PR from this repository publishes its preview build on Cloudflare. The PR links to it as
+its "Preview" deployment. PRs from forks get none. The address stays the same for the whole PR and is
+public but not listed in search engines. After the PR is closed, the next merge or the nightly run removes it.
+
+`preview-build.yml` builds the PR without any secret. `preview.yml` runs from `main` only, never runs PR code
+and holds the Cloudflare token, which can change nothing but the Worker for previews.
+
 ## GitHub Pages
 
 Each merge to `main` publishes [main](https://openknowledgeorg.github.io/OpenKnowledgeWeb/)

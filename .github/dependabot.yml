@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
-    directory: "/"
+    directories: ["/", "/.github/preview"]
     schedule:
       interval: "cron"
       cronjob: "20 3 * * *"

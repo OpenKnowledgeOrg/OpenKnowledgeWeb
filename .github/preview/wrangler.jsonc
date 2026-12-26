@@ -1,0 +1,10 @@
+{
+  // Holds the previews of pull requests only. It has no page of its own and never gets a route on our domain.
+  "name": "openknowledge-web-previews",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": true,
+  "send_metrics": false,
+  "assets": { "directory": "site" },
+  "previews": {}
+}
