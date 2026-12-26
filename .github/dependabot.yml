@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
-    directory: "/"
+    directories: ["/", "/.github/preview"]
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 0
