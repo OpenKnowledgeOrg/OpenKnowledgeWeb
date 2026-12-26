@@ -8,6 +8,9 @@ export interface Change {
   /** What the change was, for "Not saved: …". */
   label: string;
   run: (signal: AbortSignal) => Promise<unknown>;
+  /** The paper or folder it adds. If the server refuses it, waiting changes that need it are dropped. */
+  adds?: string;
+  needs?: string[];
   /** After the server confirmed it. */
   done?: (value: unknown) => void;
   /** After a refusal that a repeat cannot change. The message is shown as well. */
@@ -108,6 +111,7 @@ export class WriteQueue {
       this.changes.shift();
       if (result instanceof LibraryError) {
         change.undo?.(result);
+        this.changes = this.changes.filter((c) => !change.adds || !c.needs?.includes(change.adds));
         this.refused(result, change);
       } else {
         change.done?.(result.value);

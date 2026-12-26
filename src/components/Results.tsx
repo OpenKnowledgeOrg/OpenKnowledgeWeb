@@ -6,7 +6,8 @@ import { MAX_NAME } from "../api/library";
 import { EMPTY_STATE, searchRequest, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { useShownError } from "../search/useShownError";
-import { useLibrary } from "../user/LibraryState";
+import { LibraryNotice, useLibrary } from "../user/LibraryState";
+import { useDismiss } from "./overlay";
 import { PaperInspector, ResultCard } from "./ResultCard";
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   onSearch: (next: SearchState) => void;
   onNavigate: (view: "home" | "graph" | "clusters" | "library", paperId?: string) => void;
   notify: (message: string) => void;
+  /** The page's latest message, shown again in the inspector's dialog, which covers it. */
+  notice: string;
 }
 
 const interpretations: Record<SearchMeta["interpretation"], string> = {
@@ -88,27 +91,28 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
 }
 
 /** Messages live and die with one mobile inspector, so a reload or late copy cannot label the next paper. */
-function MobileInspector(props: Omit<Parameters<typeof Inspector>[0], "notify">) {
+function MobileInspector({ notice, ...props }: Omit<Parameters<typeof Inspector>[0], "notify"> & Pick<Props, "notice">) {
   const [message, setMessage] = useState("");
   return (
     <>
       <Inspector {...props} notify={setMessage} />
-      <p
-        className="sticky bottom-0 ok-recessed text-xs text-sec rounded-lg p-2 empty:hidden [overflow-wrap:anywhere]"
-        role="status"
-      >
-        {message}
-      </p>
+      <div className="sticky bottom-0 mt-2 space-y-2 bg-[var(--bg-card)]">
+        <LibraryNotice notice={notice} />
+        <p className="ok-recessed text-xs text-sec rounded-lg p-2 empty:hidden [overflow-wrap:anywhere]" role="status">
+          {message}
+        </p>
+      </div>
     </>
   );
 }
 
 const desktop = window.matchMedia("(min-width: 1280px)");
 
-export function Results({ state, result, onRetry, onSearch, onNavigate, notify }: Props) {
+export function Results({ state, result, onRetry, onSearch, onNavigate, notify, notice }: Props) {
   const [selected, setSelected] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const dismiss = useDismiss(() => dialog.current?.close());
   const [modalPaper, setModalPaper] = useState<Paper>();
   const [wide, setWide] = useState(desktop.matches);
   useEffect(() => {
@@ -347,6 +351,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
           ref={dialog}
           aria-label="Paper Inspector"
           onClose={() => setModalPaper(undefined)}
+          {...dismiss}
           className="ok-panel m-auto rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
         >
           <button
@@ -362,6 +367,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, notify }
               paper={active}
               snapshot={meta?.snapshot ?? null}
               onRetry={onRetry}
+              notice={notice}
               onNavigate={(view, paperId) => {
                 dialog.current?.close();
                 onNavigate(view, paperId);

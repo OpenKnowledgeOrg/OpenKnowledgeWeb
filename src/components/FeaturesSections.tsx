@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PRIVACY_URL } from "../features";
+import { useDismiss } from "./overlay";
 
 interface TimelineStep {
   label: string;
@@ -577,6 +578,7 @@ export function FeaturesFooter({ onNavigate }: { onNavigate: (view: "home" | "co
     }
   }, [topic]);
 
+  const dismiss = useDismiss(() => setTopic(null));
   const active = topic ? FOOTER_CONTENT[topic] : null;
 
   return (
@@ -624,6 +626,7 @@ export function FeaturesFooter({ onNavigate }: { onNavigate: (view: "home" | "co
         ref={dialog}
         aria-labelledby="footer-dialog-title"
         onClose={() => setTopic(null)}
+        {...dismiss}
         className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-md p-6 space-y-4 m-auto backdrop:bg-black/40"
       >
         {active && (
