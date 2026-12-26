@@ -18,10 +18,8 @@ const pages: Plugin = {
   },
 };
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [react(), tailwindcss(), pages],
-  // The PR preview on GitHub Pages accepts a single script.
-  build: mode === "preview" ? { rolldownOptions: { output: { codeSplitting: false } } } : {},
   server: { proxy },
   preview: { proxy },
-}));
+});
