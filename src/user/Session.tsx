@@ -3,6 +3,7 @@ import {
   createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps,
 } from "react";
 import { sameOrigin } from ".";
+import { LIBRARY_URL } from "../features";
 
 type Session = {
   mode: "disabled" | "dev" | "workos";
@@ -55,6 +56,12 @@ async function signOut(token: string, hosted: boolean) {
 }
 
 const LOGIN = "/api/v1/auth/login?screen=sign-in";
+
+/** Goes to the sign-in page, which comes back to the library if it was opened there, else to the home page. */
+function startSignIn(remember = false) {
+  location.assign(LOGIN + (remember ? "&remember=true" : "") + (location.pathname === LIBRARY_URL ? "&library=true" : ""));
+}
+
 const UNCONFIRMED = "ok-sign-out-unconfirmed";
 
 let signOutGuard: (() => Promise<boolean>) | null = null;
@@ -188,7 +195,7 @@ export function SessionProvider({ children, notify }: {
         location.replace("/");
       }
     } else if (session.mode === "dev") {
-      location.assign(LOGIN);
+      startSignIn();
     } else {
       setSigningIn(true);
     }
@@ -235,7 +242,7 @@ function SignIn({ onClose }: { onClose: () => void }) {
       className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-sm p-5 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px]">
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
-        location.assign(remember ? `${LOGIN}&remember=true` : LOGIN);
+        startSignIn(remember);
       }}>
         <div className="flex items-center justify-between">
           <h2 id="sign-in-title" className="type-h4 text-ink">Sign in</h2>

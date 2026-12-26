@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
-import { fragmentFromState, stateFromUrl, type SearchState } from "./params";
+import { LIBRARY_URL } from "../features";
+import { EMPTY_STATE, fragmentFromState, stateFromUrl, type SearchState } from "./params";
 
-/** Keeps the search in the URL fragment, so back, forward and shared links work. Other fragments mean no search. */
-export function useUrlState(): [SearchState, (next: SearchState) => void] {
-  const [state, setState] = useState(() => stateFromUrl(window.location.hash));
+const inLibrary = () => window.location.pathname === LIBRARY_URL;
+
+const push = (url: string) => window.history.pushState(null, "", url);
+
+/**
+ * Keeps the search in the URL fragment, so back, forward and shared links work. Other fragments mean no search.
+ * The library has its own address, which never holds a search: the last one stays in memory meanwhile.
+ */
+export function useUrlState() {
+  const [state, setState] = useState(() => inLibrary() ? EMPTY_STATE : stateFromUrl(window.location.hash));
+  const [library, setLibrary] = useState(inLibrary);
 
   useEffect(() => {
-    const onPop = () => setState(stateFromUrl(window.location.hash));
+    const onPop = () => {
+      setLibrary(inLibrary());
+      if (inLibrary()) return;
+      const next = stateFromUrl(window.location.hash);
+      // Back from the library, the results are still there.
+      setState((state) => fragmentFromState(state) === fragmentFromState(next) ? state : next);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -14,11 +29,22 @@ export function useUrlState(): [SearchState, (next: SearchState) => void] {
   const navigate = useCallback((next: SearchState) => {
     const fragment = fragmentFromState(next);
     const { hash, pathname, search } = window.location;
-    if (fragment !== hash) {
-      window.history.pushState(null, "", pathname + search + fragment);
-    }
+    if (inLibrary()) push(import.meta.env.BASE_URL + fragment);
+    else if (fragment !== hash) push(pathname + search + fragment);
+    setLibrary(false);
     setState(stateFromUrl(fragment));
   }, []);
 
-  return [state, navigate];
+  const openLibrary = useCallback(() => {
+    if (!inLibrary()) push(LIBRARY_URL);
+    setLibrary(true);
+  }, []);
+
+  /** Goes on with the search that was open before the library. */
+  const leaveLibrary = useCallback(() => {
+    if (inLibrary()) push(import.meta.env.BASE_URL + fragmentFromState(state));
+    setLibrary(false);
+  }, [state]);
+
+  return { state, navigate, library, openLibrary, leaveLibrary };
 }

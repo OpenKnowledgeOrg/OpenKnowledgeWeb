@@ -220,11 +220,12 @@ export function installPreview() {
   if (window.origin === "null") history.pushState = () => undefined;
   // Signing in loads a page that only the backend has.
   window.navigation?.addEventListener("navigate", (event) => {
-    if (new URL(event.destination.url).pathname !== `${API}/auth/login`) return;
+    const { pathname, searchParams } = new URL(event.destination.url);
+    if (pathname !== `${API}/auth/login`) return;
     event.preventDefault();
     state.signedIn = true;
     keep();
-    location.replace(import.meta.env.BASE_URL);
+    location.replace(import.meta.env.BASE_URL + (searchParams.has("library") ? "library/" : ""));
   });
   const send = window.fetch;
   window.fetch = async (input, init) => {
