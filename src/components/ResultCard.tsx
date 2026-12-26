@@ -84,7 +84,7 @@ export function ResultCard({
           </div>
         </div>
         <div
-          className="flex items-center gap-1.5 max-[365px]:flex-col max-[365px]:items-end"
+          className="flex items-center gap-1.5 max-[365px]:flex-col max-[365px]:items-end cursor-default"
           onClick={(event) => event.stopPropagation()}
         >
           <PaperActions paper={paper} {...actions} />
@@ -99,7 +99,7 @@ function PaperLinks({ paper }: { paper: Paper }) {
   const links = paperLinks(paper).filter((item) => item.href);
   if (!links.length) return null;
   return (
-    <ul aria-label="Read elsewhere" className="flex flex-wrap gap-x-3 gap-y-1 text-xs" onClick={(event) => event.stopPropagation()}>
+    <ul aria-label="Read elsewhere" className="flex flex-wrap gap-x-3 gap-y-1 text-xs cursor-default" onClick={(event) => event.stopPropagation()}>
       {links.map((item) => (
         <li key={item.label}>
           <a

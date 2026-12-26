@@ -222,101 +222,109 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
   };
 
   return (
-    <main id="view-home" className="flex-1 flex flex-col justify-between home-hero-wash">
-      <section className="flex-1 flex flex-col items-center justify-center text-center px-4 sm:px-8 pt-16 pb-12">
-        <h1 className="type-hero-display text-ink max-w-2xl">Discover research beyond the paper</h1>
+    <main id="view-home" className="flex-1">
+      {/* Fills the window below the 4rem header, so what follows only shows after scrolling. */}
+      <div className="min-h-[calc(100svh-4rem)] flex flex-col justify-between home-hero-wash">
+        <section className="flex-1 flex flex-col items-center justify-center text-center px-4 sm:px-8 pt-16 pb-12">
+          <h1 className="type-hero-display text-ink max-w-2xl">Discover research beyond the paper</h1>
 
-        <p className="mt-3 text-base text-sec max-w-2xl">
-          Start from a research question, select seed papers, or upload a .bib bibliography.
-        </p>
+          <p className="mt-3 text-base text-sec max-w-2xl">
+            Start from a research question, select seed papers, or upload a .bib bibliography.
+          </p>
 
-        <div className="ok-composer rounded-3xl w-full max-w-3xl mt-7 px-4 py-3.5 text-left space-y-3">
-          <textarea
-            id="home-composer-input" maxLength={MAX_QUERY_LENGTH} rows={1}
-            value={value}
-            onChange={(event) => { setValue(event.target.value); setSeed(""); }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onKeyDown={onKeyDown}
-            placeholder={placeholder}
-            aria-label={mode === "seed" ? "Seed paper title or ID" : "Research question"}
-            className="w-full bg-transparent text-sm text-ink placeholder:text-mut resize-none focus:outline-none leading-relaxed pt-0.5"
-          />
+          <div className="ok-composer rounded-3xl w-full max-w-3xl mt-7 px-4 py-3.5 text-left space-y-3">
+            <textarea
+              id="home-composer-input" maxLength={MAX_QUERY_LENGTH} rows={1}
+              value={value}
+              onChange={(event) => { setValue(event.target.value); setSeed(""); }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onKeyDown={onKeyDown}
+              placeholder={placeholder}
+              aria-label={mode === "seed" ? "Seed paper title or ID" : "Research question"}
+              className="w-full bg-transparent text-sm text-ink placeholder:text-mut resize-none focus:outline-none leading-relaxed pt-0.5"
+            />
 
-          {mode === "seed" && <SeedPicker query={value.trim()} selected={seed} onSelect={setSeed} />}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="flex flex-wrap items-center gap-2">
+            {mode === "seed" && <SeedPicker query={value.trim()} selected={seed} onSelect={setSeed} />}
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate("bib")}
+                  title="Upload .bib bibliography"
+                  className="w-8 h-8 rounded-full ok-recessed flex items-center justify-center text-ink hover:opacity-80 transition-opacity"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectMode("question")}
+                  aria-pressed={mode === "question"}
+                  className={mode === "question" ? MODE_ACTIVE : MODE_INACTIVE}
+                  style={mode === "question" ? ACTIVE_PILL : undefined}
+                >
+                  Research Question
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectMode("seed")}
+                  aria-pressed={mode === "seed"}
+                  className={mode === "seed" ? MODE_ACTIVE : MODE_INACTIVE}
+                  style={mode === "seed" ? ACTIVE_PILL : undefined}
+                >
+                  Seed Paper
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => onNavigate("bib")}
-                title="Upload .bib bibliography"
-                className="w-8 h-8 rounded-full ok-recessed flex items-center justify-center text-ink hover:opacity-80 transition-opacity"
+                onClick={launch}
+                title="Explore Literature"
+                className="w-9 h-9 rounded-full text-white flex items-center justify-center hover:opacity-90 transition-opacity shrink-0"
+                style={BRAND}
               >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectMode("question")}
-                aria-pressed={mode === "question"}
-                className={mode === "question" ? MODE_ACTIVE : MODE_INACTIVE}
-                style={mode === "question" ? ACTIVE_PILL : undefined}
-              >
-                Research Question
-              </button>
-              <button
-                type="button"
-                onClick={() => selectMode("seed")}
-                aria-pressed={mode === "seed"}
-                className={mode === "seed" ? MODE_ACTIVE : MODE_INACTIVE}
-                style={mode === "seed" ? ACTIVE_PILL : undefined}
-              >
-                Seed Paper
+                <ArrowUp className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
+          </div>
+        </section>
 
+        <section id="home-features" className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 pb-14 space-y-8">
+          <div className="flex flex-col items-center gap-3.5 text-center">
+            <h2 className="type-h3 text-[22px] text-ink">Everything you need for a complete literature review</h2>
             <button
               type="button"
-              onClick={launch}
-              title="Explore Literature"
-              className="w-9 h-9 rounded-full text-white flex items-center justify-center hover:opacity-90 transition-opacity shrink-0"
-              style={BRAND}
+              onClick={() => onNavigate("features")}
+              className="text-base font-semibold inline-flex items-center gap-1.5 hover:underline"
+              style={{ color: "var(--accent-primary-text)" }}
             >
-              <ArrowUp className="w-4 h-4" aria-hidden="true" />
+              <span>View features</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
-      </section>
 
-      <section id="home-features" className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 pb-14 space-y-8">
-        <div className="flex flex-col items-center gap-3.5 text-center">
-          <h2 className="type-h3 text-[22px] text-ink">Everything you need for a complete literature review</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate("features")}
-            className="text-base font-semibold inline-flex items-center gap-1.5 hover:underline"
-            style={{ color: "var(--accent-primary-text)" }}
-          >
-            <span>View features</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {STRIP_CARDS.map((card) => (
-            <div
-              key={card.title}
-              className="ok-card rounded-2xl p-4 text-left flex items-center gap-3 relative overflow-hidden"
-            >
-              <span className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: card.bar }} />
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={card.chip}>
-                <card.icon className="w-4 h-4" aria-hidden="true" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {STRIP_CARDS.map((card) => (
+              <div
+                key={card.title}
+                className="ok-card rounded-2xl p-4 text-left flex items-center gap-3 relative overflow-hidden"
+              >
+                <span className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: card.bar }} />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={card.chip}>
+                  <card.icon className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <span className="type-h5 text-lg text-ink leading-snug">{card.title}</span>
               </div>
-              <span className="type-h5 text-lg text-ink leading-snug">{card.title}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-      <p className="px-4 pb-6 text-center text-xs text-sec">Run by the OpenKnowledge Team</p>
+            ))}
+          </div>
+        </section>
+        <p className="px-4 pb-6 text-center text-xs text-sec">Run by the OpenKnowledge Team</p>
+      </div>
+
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 pb-12">
+        <SupportedByStrip />
+        <FeaturesFooter onNavigate={onNavigate} />
+      </div>
     </main>
   );
 }
@@ -612,7 +620,7 @@ function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
           {SCALE_STATS.map((stat) => (
             <div
               key={stat.title}
-              className="ok-card ok-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-5"
+              className="ok-card rounded-2xl p-5 flex flex-col justify-between gap-5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="font-mono-metric text-3xl font-bold text-ink">{stat.value}</div>
