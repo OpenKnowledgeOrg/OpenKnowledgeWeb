@@ -42,17 +42,6 @@ A preview is published in two steps, which keep the code of the PR away from the
 
 ## GitHub Pages
 
-Each merge to `main` publishes [main](https://openknowledgeorg.github.io/OpenKnowledgeWeb/)
-once its checks pass, and removes any PR preview. PRs only run checks.
-
-To also publish one PR at `/OpenKnowledgeWeb/pr/<number>/`, use
-**Actions → Checks → Run workflow** on `main` and enter its number and full
-40-character lowercase head SHA. Leave both fields blank to publish `main` again.
-Start a new dispatch for each deployment. A preview stays public until the next
-merge or dispatch.
-
-Only open, non-draft PRs from this repository into `main` qualify. A reviewer
-with write access must approve the exact head. Both paths share the Pages
-origin, so review the code before publishing. The PR runs in a sandboxed
-frame without API, storage or service worker access. Changes to the HTML
-shell, favicon or asset layout require updating the preview checks first.
+Each merge to `main` publishes the preview build of
+[main](https://openknowledgeorg.github.io/OpenKnowledgeWeb/) once its checks pass. PRs only run checks here.
+To publish `main` again, use **Actions → Checks → Run workflow** on `main`.
