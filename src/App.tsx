@@ -134,7 +134,7 @@ export function App() {
       <LibraryProvider notify={notify}>
         {import.meta.env.MODE === "preview" && (
           <aside className="ok-recessed px-4 py-2 text-center text-xs text-sec">
-            <strong>Static preview</strong> · Explore the interface. Live search and sign-in are unavailable.
+            <strong>Preview with example data</strong> · Try a search for “learning”. Sign-in is simulated, and changes stay in this tab.
           </aside>
         )}
         {view === "home" || view === "features" || view === "contact" ? (
