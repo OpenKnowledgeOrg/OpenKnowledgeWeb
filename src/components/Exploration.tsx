@@ -4,6 +4,7 @@ import { doiLink } from "../api/links";
 import type { Paper } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
 import { SaveButton } from "../user/SaveButton";
+import { PANEL, usePopover } from "./overlay";
 import { abstractsHidden, IdentifierRow } from "./ResultCard";
 
 interface Props {
@@ -108,7 +109,7 @@ export function Exploration({ graph, paperId, papers, onNavigate, notify }: Prop
   const [layout, setLayout] = useState("Constellation");
   const [bridges, setBridges] = useState(true);
   const [zoom, setZoom] = useState(1);
-  const [add, setAdd] = useState(false);
+  const add = usePopover();
   const selected = paperId ?? papers[0]?.id;
   const [inspect, setInspect] = useState(() => !!paperId || window.matchMedia("(min-width: 768px)").matches);
   const paper = papers.find(p => p.id === selected);
@@ -134,14 +135,14 @@ export function Exploration({ graph, paperId, papers, onNavigate, notify }: Prop
               </div>
               <button className={pill} aria-disabled onClick={unavailable}>Timeline: <span className="font-mono-metric">OFF</span></button>
               <button className={pill} aria-disabled onClick={unavailable}>Hulls: <span className="font-mono-metric">ON</span></button>
-              <div className="relative">
-                <button aria-expanded={add} onClick={() => setAdd(!add)} className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 ${accent}`}>
+              <div>
+                <button {...add.button} className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 ${accent}`}>
                   <Plus size={14} /> Add Paper
                 </button>
-                {add && <div className="ok-float rounded-2xl p-3 w-72 absolute right-0 top-10 z-30 space-y-2 max-sm:fixed max-sm:top-52 max-sm:right-4">
+                <div {...add.panel} role="group" aria-label="Add paper" className={`${PANEL} space-y-2`}>
                   <div className="type-h6 text-mut">INJECT PAPER INTO GRAPH</div>
                   <p className="text-xs text-sec">The citation graph isn’t available yet.</p>
-                </div>}
+                </div>
               </div>
             </> : <>
               <button aria-pressed={bridges} onClick={() => setBridges(!bridges)} className="ok-float px-3 py-1.5 rounded-full text-xs font-semibold text-ink hover:opacity-85">

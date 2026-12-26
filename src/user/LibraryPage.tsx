@@ -1,93 +1,37 @@
 import { Download, Folder as FolderIcon, FolderPlus, Layers, Pencil, Search, Trash2, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  cleanNote, COLOURS, MAX_FILTER, MAX_NAME, MAX_NOTE, PAGE, type Colour, type ExportFormat, type Folder, type SavedPaper,
-  type SavedSearch,
+  cleanNote, MAX_FILTER, MAX_NOTE, PAGE, type ExportFormat, type Folder, type SavedPaper, type SavedSearch,
 } from "../api/library";
+import { PANEL, usePopover } from "../components/overlay";
 import { stateFromRequest, type SearchState } from "../search/params";
-import { useLibrary } from "./LibraryState";
+import { accent, colour, FolderForm, FolderPicker, iconButton, primary, rescueFocus, Saving, useFocusBack } from "./Folders";
+import { LibraryNotice, useLibrary } from "./LibraryState";
 import { AccountButton, useAccount } from "./Session";
 
-const accent = { color: "var(--accent-primary-text)" };
 const countClass = "font-mono-metric text-[11px] px-1.5 py-0.5 rounded-full ok-recessed text-sec";
 const paperCountClass = "font-mono-metric text-xs font-semibold px-2 py-0.5 rounded-full ok-recessed text-sec";
-const primary = "px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf] disabled:opacity-50";
 const quiet = "px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-sec hover:text-ink";
-const iconButton = "p-1.5 rounded-lg text-mut hover:text-ink hover:bg-black/5 dark:hover:bg-white/5 shrink-0";
-const colourNames: Record<Colour, string> = {
-  accent: "Lavender", grey: "Grey", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", pink: "Pink",
-};
 const formats: [ExportFormat, string][] = [["bibtex", "BibTeX"], ["ris", "RIS"], ["csl-json", "CSL-JSON"]];
-const colour = (name: Colour) => ({ color: `var(--folder-${name})` });
 
 function count(n: number | null | undefined) {
   return n === null || n === undefined ? "—" : n.toLocaleString();
 }
 
-function ColourPicker({ value, onChange }: { value: Colour; onChange: (colour: Colour) => void }) {
-  const name = useId();
-  return (
-    <fieldset className="flex flex-wrap gap-1.5">
-      <legend className="sr-only">Colour</legend>
-      {COLOURS.map((c) => (
-        <label key={c} title={colourNames[c]} className="cursor-pointer">
-          <input type="radio" name={name} checked={value === c} onChange={() => onChange(c)} className="peer sr-only" />
-          <span className="sr-only">{colourNames[c]}</span>
-          <span aria-hidden="true" style={{ background: `var(--folder-${c})` }}
-            className="block w-5 h-5 rounded-full ring-offset-2 ring-offset-[var(--bg-card)] peer-checked:ring-2 peer-checked:ring-[var(--text-primary)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[var(--accent-primary)]" />
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-function FolderForm({ initial, submit, cancel, label }: {
-  initial?: Folder;
-  submit: (name: string, colour: Colour) => boolean;
-  cancel: () => void;
-  label: string;
-}) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [chosen, setChosen] = useState<Colour>(initial?.colour ?? "accent");
-  return (
-    <form className="ok-card rounded-2xl p-2.5 space-y-2.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (submit(name.trim(), chosen)) cancel();
-      }}
-      onKeyDown={(event) => { if (event.key === "Escape") cancel(); }}>
-      <div className="flex items-center gap-2">
-        <input autoFocus required maxLength={MAX_NAME} value={name} onChange={(event) => setName(event.target.value)}
-          aria-label="Folder name" placeholder="Folder name..."
-          className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-mut px-2 py-1" />
-        <button disabled={!name.trim()} className={primary}>{label}</button>
-        <button type="button" onClick={cancel} aria-label="Cancel" className={iconButton}><X className="w-3.5 h-3.5" /></button>
-      </div>
-      <div className="px-2"><ColourPicker value={chosen} onChange={setChosen} /></div>
-    </form>
-  );
-}
-
-/** Says whether a change is still on its way. Nothing while the server has confirmed everything for it. */
-function Saving({ keys }: { keys: string[] }) {
-  const { writes } = useLibrary();
-  if (writes.stopped.some((s) => keys.includes(s.key))) return <span className="text-[11px] text-[#a35f70] dark:text-[#d4919f]">Not saved</span>;
-  if (keys.some((key) => writes.pending.has(key))) return <span className="text-[11px] text-mut">Saving…</span>;
-  return null;
-}
-
 function FolderRow({ folder, selected, select }: { folder: Folder; selected: boolean; select: () => void }) {
   const { changeFolder, deleteFolder } = useLibrary();
   const [editing, setEditing] = useState(false);
+  const { target, focusBack } = useFocusBack();
   if (editing) {
     return (
       <div className="space-y-1.5">
-        <FolderForm initial={folder} label="Save" cancel={() => setEditing(false)}
+        <FolderForm initial={folder} label="Save" cancel={() => { focusBack(); setEditing(false); }}
           submit={(name, colour) => changeFolder(folder, {
             ...(name !== folder.name && { name }),
             ...(colour !== folder.colour && { colour }),
           })} />
-        <button onClick={() => deleteFolder(folder)} className="text-xs font-semibold text-[#a35f70] dark:text-[#d4919f] hover:underline px-2">
+        <button onClick={async () => { if (await deleteFolder(folder)) rescueFocus("lib-folders-heading"); }}
+          className="text-xs font-semibold text-[#a35f70] dark:text-[#d4919f] hover:underline px-2">
           Delete folder
         </button>
       </div>
@@ -108,7 +52,7 @@ function FolderRow({ folder, selected, select }: { folder: Folder; selected: boo
           {count(folder.paper_count)}<span className="sr-only"> papers</span>
         </span>
       </button>
-      <button onClick={() => setEditing(true)} aria-label={`Edit folder ${folder.name}`} title="Rename, recolour or delete"
+      <button ref={target} onClick={() => setEditing(true)} aria-label={`Edit folder ${folder.name}`} title="Rename, recolour or delete"
         className={`${iconButton} mr-2`}>
         <Pencil className="w-3.5 h-3.5" />
       </button>
@@ -119,20 +63,21 @@ function FolderRow({ folder, selected, select }: { folder: Folder; selected: boo
 function Folders() {
   const { folders, total, page, loadPage, createFolder } = useLibrary();
   const [adding, setAdding] = useState(false);
+  const { target, focusBack } = useFocusBack();
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h2 className="type-h6 text-mut">FOLDERS</h2>
+          <h2 id="lib-folders-heading" tabIndex={-1} className="type-h6 text-mut">FOLDERS</h2>
           <span id="lib-folder-count" className={countClass}>{folders.length}</span>
         </div>
-        <button aria-expanded={adding} onClick={() => setAdding(!adding)}
+        <button ref={target} aria-expanded={adding} onClick={() => setAdding(!adding)}
           className="text-xs font-semibold hover:underline flex items-center gap-1" style={accent}>
           <FolderPlus className="w-3.5 h-3.5" />
           New Folder
         </button>
       </div>
-      {adding && <FolderForm label="Add" submit={createFolder} cancel={() => setAdding(false)} />}
+      {adding && <FolderForm label="Add" submit={createFolder} cancel={() => { focusBack(); setAdding(false); }} />}
       <div id="lib-folders-list" className="space-y-2">
         <div className={`ok-card rounded-2xl !p-0 ${page.folder === null ? "ok-card-selected" : ""}`}>
           <button aria-pressed={page.folder === null} onClick={() => loadPage(null, 0)}
@@ -166,7 +111,7 @@ function SavedSearches({ onSearch }: { onSearch: (state: SearchState) => void })
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <h2 className="type-h6 text-mut">SAVED SEARCHES</h2>
+        <h2 id="lib-searches-heading" tabIndex={-1} className="type-h6 text-mut">SAVED SEARCHES</h2>
         <span id="lib-search-count" className={countClass}>{searches.length}</span>
       </div>
       {searches.length === 0 ? (
@@ -185,7 +130,7 @@ function SavedSearches({ onSearch }: { onSearch: (state: SearchState) => void })
                   <span className="block text-[11px] text-mut truncate">{describe(search)} <Saving keys={[`search:${search.id}`]} /></span>
                 </span>
               </button>
-              <button onClick={() => deleteSearch(search)} aria-label={`Delete saved search ${search.name}`} className={`${iconButton} mr-2`}>
+              <button onClick={() => { deleteSearch(search); rescueFocus("lib-searches-heading"); }} aria-label={`Delete saved search ${search.name}`} className={`${iconButton} mr-2`}>
                 <X className="w-3.5 h-3.5" />
               </button>
             </li>
@@ -209,6 +154,7 @@ const NOTE_PAUSE = 800;
 function Note({ saved }: { saved: SavedPaper }) {
   const { setNote, writes, refusedNotes, drafting } = useLibrary();
   const [editing, setEditing] = useState(false);
+  const { target, focusBack } = useFocusBack();
   const [draft, setDraft] = useState(saved.note);
   const sent = useRef(saved.note);
   // The newest text and paper, for sending when the field goes away.
@@ -256,13 +202,13 @@ function Note({ saved }: { saved: SavedPaper }) {
       <div className="ok-recessed-soft rounded-xl p-2.5 flex items-start gap-2">
         <p className="flex-1 min-w-0 text-xs text-sec whitespace-pre-wrap [overflow-wrap:anywhere]">{saved.note}</p>
         {refused ? <span className="text-[11px]">{notSaved}</span> : <Saving keys={[key]} />}
-        <button onClick={() => start(saved.note)}
+        <button ref={target} onClick={() => start(saved.note)}
           aria-label={`Edit note on ${title}`} className={iconButton}>
           <Pencil className="w-3.5 h-3.5" />
         </button>
       </div>
     ) : (
-      <button onClick={() => start("")} className="text-xs font-semibold hover:underline" style={accent}>
+      <button ref={target} onClick={() => start("")} className="text-xs font-semibold hover:underline" style={accent}>
         Add note
       </button>
     );
@@ -283,7 +229,7 @@ function Note({ saved }: { saved: SavedPaper }) {
           timer.current = window.setTimeout(() => send(text), NOTE_PAUSE);
         }}
         onBlur={() => { send(draft); setEditing(false); }}
-        onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.blur(); }}
+        onKeyDown={(event) => { if (event.key === "Escape") { focusBack(); event.currentTarget.blur(); } }}
         placeholder="Only you can see this note. It saves as you type."
         className="w-full ok-recessed-soft rounded-xl p-2.5 text-xs text-ink placeholder:text-mut resize-y" />
       <div className="flex items-center justify-between gap-2 text-[11px] text-mut" aria-live="polite">
@@ -295,40 +241,33 @@ function Note({ saved }: { saved: SavedPaper }) {
 }
 
 function PaperFolders({ saved }: { saved: SavedPaper }) {
-  const { folders, file } = useLibrary();
-  const [open, setOpen] = useState(false);
-  const id = useId();
+  const { folders, refusal, readFolders } = useLibrary();
+  const { button, panel } = usePopover();
+  // Its content stays, so that a folder name typed in it survives a click outside.
+  const [opened, setOpened] = useState(false);
   const title = saved.paper.title || "Untitled paper";
   const inside = folders.filter((f) => saved.folders.includes(f.id));
+  const label = inside.length ? "Change folders" : "Add to folder";
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {inside.map((f) => (
-          <span key={f.id} className="type-badge px-2 py-0.5 rounded-full ok-recessed text-sec inline-flex items-center gap-1 max-w-full">
-            <FolderIcon className="w-3 h-3 shrink-0" style={colour(f.colour)} aria-hidden="true" />
-            <span className="truncate">{f.name}</span>
-          </span>
-        ))}
-        {folders.length > 0 && (
-          <button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-            aria-label={`Folders for ${title}`} className="text-xs font-semibold hover:underline" style={accent}>
-            {inside.length ? "Change folders" : "Add to folder"}
-          </button>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {inside.map((f) => (
+        <span key={f.id} className="type-badge px-2 py-0.5 rounded-full ok-recessed text-sec inline-flex items-center gap-1 max-w-full">
+          <FolderIcon className="w-3 h-3 shrink-0" style={colour(f.colour)} aria-hidden="true" />
+          <span className="truncate">{f.name}</span>
+        </span>
+      ))}
+      <button {...button} onClick={() => { setOpened(true); void readFolders(saved.paper.id); }}
+        aria-label={`${label}: ${title}`} className="text-xs font-semibold hover:underline" style={accent}>
+        {label}
+      </button>
+      <div {...panel} role="group" aria-label={`Folders for ${title}`} className={PANEL}>
+        {opened && (
+          <div className="space-y-3">
+            <LibraryNotice notice={refusal} />
+            <FolderPicker paper={saved.paper.id} inside={saved.folders} />
+          </div>
         )}
       </div>
-      {open && (
-        <fieldset id={id} className="ok-recessed-soft rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          <legend className="sr-only">Folders for {title}</legend>
-          {folders.map((f) => (
-            <label key={f.id} className="flex items-center gap-2 text-xs text-ink cursor-pointer min-w-0">
-              <input type="checkbox" checked={saved.folders.includes(f.id)} onChange={(event) => file(saved, f.id, event.target.checked)}
-                className="accent-[#757baf] shrink-0" />
-              <FolderIcon className="w-3.5 h-3.5 shrink-0" style={colour(f.colour)} aria-hidden="true" />
-              <span className="truncate">{f.name}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
     </div>
   );
 }
@@ -353,7 +292,7 @@ function PaperItem({ saved }: { saved: SavedPaper }) {
             </>
           )}
         </div>
-        <button onClick={() => remove(paper.id)} aria-label={`Remove ${title} from library`} title="Remove from library" className={iconButton}>
+        <button onClick={async () => { if (await remove(paper.id)) rescueFocus("lib-papers-heading"); }} aria-label={`Remove ${title} from library`} title="Remove from library" className={iconButton}>
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
@@ -366,19 +305,18 @@ function PaperItem({ saved }: { saved: SavedPaper }) {
 
 function Export() {
   const { page, folders, download } = useLibrary();
-  const [open, setOpen] = useState(false);
+  const { button, panel } = usePopover();
   const [format, setFormat] = useState<ExportFormat>("bibtex");
   const [notes, setNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   const folder = folders.find((f) => f.id === page.folder);
   return (
-    <div className="relative">
-      <button aria-expanded={open} onClick={() => setOpen(!open)} className={`${quiet} flex items-center gap-1.5`}>
+    <>
+      <button {...button} className={`${quiet} flex items-center gap-1.5`}>
         <Download className="w-3.5 h-3.5" /> Export
       </button>
-      {open && (
-        <form className="ok-float rounded-2xl p-3.5 space-y-3 absolute right-0 top-full mt-2 z-20 w-72 max-w-[calc(100vw-2rem)]"
-          onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}
+      <div {...panel} role="group" aria-label="Export" className={PANEL}>
+        <form className="space-y-3"
           onSubmit={async (event) => {
             event.preventDefault();
             setBusy(true);
@@ -403,8 +341,8 @@ function Export() {
           </label>
           <button disabled={busy} className={`${primary} w-full`}>{busy ? "Preparing…" : "Download"}</button>
         </form>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -416,7 +354,7 @@ function Papers() {
     <div className="lg:col-span-8 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 id="lib-papers-heading" className="type-h3 text-ink truncate">{folder ? folder.name : "Saved papers & notes"}</h2>
+          <h2 id="lib-papers-heading" tabIndex={-1} className="type-h3 text-ink truncate">{folder ? folder.name : "Saved papers & notes"}</h2>
           <span id="lib-saved-count" role="status" className={paperCountClass}>
             {page.loading ? "…" : count(page.total)}<span className="sr-only">{page.q ? " matching" : " papers"}</span>
           </span>

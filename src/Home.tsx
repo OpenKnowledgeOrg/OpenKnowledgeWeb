@@ -35,7 +35,7 @@ import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
 import { GRAPH_ENABLED, LIBRARY_URL } from "./features";
 import { useShownError } from "./search/useShownError";
-import { AccountButton, REQUEST_ACCOUNT_URL } from "./user/Session";
+import { AccountButton, REQUEST_ACCOUNT_URL, useAccount } from "./user/Session";
 
 export type HomeView = "home" | "features" | "contact" | "library" | "clusters" | "graph" | "list" | "bib";
 export type SearchFlow = "paper" | "topic";
@@ -110,6 +110,7 @@ function HomeHeader({
   onNavigate,
 }: Pick<HomeProps, "page" | "dark" | "toggleTheme" | "onNavigate">) {
   const ThemeIcon = dark ? Sun : Moon;
+  const { csrf } = useAccount();
   const isHome = page === "home";
   const isPlatform = page === "features";
   return (
@@ -144,7 +145,7 @@ function HomeHeader({
         >
           Platform
         </button>
-        <a
+        {csrf && <a
           href={LIBRARY_URL}
           onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -154,7 +155,7 @@ function HomeHeader({
           className={NAV_INACTIVE}
         >
           Library
-        </a>
+        </a>}
       </nav>
 
       <div className="flex items-center justify-end gap-2">
@@ -597,6 +598,7 @@ function HeroCtaActions({
 }
 
 function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
+  const { csrf } = useAccount();
   return (
     <main id="view-features" className="flex-1 home-hero-wash">
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-12 pb-12">
@@ -686,7 +688,7 @@ function FeaturesMain({ onNavigate }: Pick<HomeProps, "onNavigate">) {
                     <div className="pt-2">
                       <button
                         type="button"
-                        hidden={!canOpen(card.view)}
+                        hidden={!canOpen(card.view) || (card.view === "library" && !csrf)}
                         onClick={() => onNavigate(card.view)}
                         className="text-base font-semibold inline-flex items-center gap-1.5 hover:underline"
                         style={{ color: "var(--accent-primary-text)" }}

@@ -48,7 +48,7 @@ function firstState(): State {
 }
 
 /**
- * Storage is refused in a sandboxed frame. The state then lasts until the page goes away.
+ * A browser can refuse storage. The state then lasts until the page goes away.
  * An open tab may hold the state of an older build, which lacks what was added since.
  */
 function restore(): State {
@@ -216,8 +216,6 @@ function answer(method: string, url: URL, body: unknown): Response {
 
 export function installPreview() {
   state = restore();
-  // The manual preview on GitHub Pages runs in a sandboxed frame, which may not change its address.
-  if (window.origin === "null") history.pushState = () => undefined;
   // Signing in loads a page that only the backend has.
   window.navigation?.addEventListener("navigate", (event) => {
     const { pathname, searchParams } = new URL(event.destination.url);
