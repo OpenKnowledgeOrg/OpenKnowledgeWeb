@@ -100,6 +100,7 @@ jobs:
       - name: Check the tool that uploads previews
         run: npm ci --ignore-scripts && npm audit signatures && npm audit --audit-level=high
         working-directory: .github/preview
+      - run: npm test
       - run: npm run build
       - run: npm run build:pages
       - if: github.event_name == 'workflow_dispatch' && inputs.pr != ''
