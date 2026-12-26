@@ -49,6 +49,14 @@ export interface Paper {
 }
 
 export interface PaperDetail extends Paper {
+  citation?: {
+    authors: (string | null)[];
+    journal: string | null;
+    volume: string | null;
+    pages: string | null;
+    publication_date: string | null;
+    publication_types: string[];
+  } | null;
   snapshot: string;
   abstract_truncated: boolean;
   tldr_truncated: boolean;

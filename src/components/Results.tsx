@@ -11,6 +11,7 @@ import { useShownError } from "../search/useShownError";
 import { LibraryNotice, useLibrary } from "../user/LibraryState";
 import { activeFilters } from "./Filters";
 import { useDismiss } from "./overlay";
+import { PaperMetadata, ResultMetadata } from "./Zotero";
 import { PaperInspector, ResultCard } from "./ResultCard";
 
 interface Props {
@@ -75,7 +76,10 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
 
   const error = useShownError(result instanceof SearchError ? result : undefined);
   if (result && !(result instanceof SearchError)) return (
-    <PaperInspector paper={result} {...actions} />
+    <>
+      <PaperMetadata paper={result} />
+      <PaperInspector paper={result} {...actions} />
+    </>
   );
   if (!error) return (
     <div role="status" aria-busy="true">
@@ -355,6 +359,7 @@ export function PaperBrowser({
 
   return (
     <section id={id} className="flex-1 flex gap-4 min-h-0" aria-labelledby={labelledBy} aria-busy={loading}>
+      {papers.length > 0 && (wide ? collapsed : modalPaper !== active) && <ResultMetadata papers={papers} />}
       <div className="flex-1 min-w-0 space-y-4">
         {header}
         <div id="list-cards-container" className="space-y-3.5">
