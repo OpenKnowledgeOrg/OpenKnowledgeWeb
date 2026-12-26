@@ -30,8 +30,11 @@ Each push to a PR from this repository publishes its preview build on Cloudflare
 its "Preview" deployment. PRs from forks get none. The address stays the same for the whole PR and is
 public but not listed in search engines. After the PR is closed, the next merge or the nightly run removes it.
 
-`preview-build.yml` builds the PR without any secret. `preview.yml` runs from `main` only and never runs PR code,
-because it can read the Cloudflare token.
+A preview is published in two steps, which keep the code of the PR away from the Cloudflare token:
+
+1. `preview-build.yml` builds the page from the code of the PR. It has no secrets.
+2. `preview.yml` uploads the finished page. It can read the token, so GitHub always runs the version of this file
+   on `main`, and a PR cannot change what it does.
 
 ## GitHub Pages
 
