@@ -4,7 +4,8 @@ import { Busy, NotAvailable, RESOLVE_BATCH, resolveReferences, SearchError } fro
 import type { Paper, Resolution } from "../api/types";
 import { type BibProblem, decode, parseBibtex, TooLarge } from "./parse";
 import { type BibReference, bibReference } from "./references";
-import { useLibrary } from "../user/LibraryState";
+import { useDismiss } from "../components/overlay";
+import { LibraryNotice, useLibrary } from "../user/LibraryState";
 import { SaveButton } from "../user/SaveButton";
 
 // Larger lists take long to check: the server takes 12 batches in a row, then 20 a minute.
@@ -18,6 +19,7 @@ const MAX_PROBLEMS = 100;
 const FAILURE_PAUSE = 5;
 // Characters of a title shown.
 const MAX_TITLE = 300;
+const READING = "Reading the file…";
 
 interface Row extends BibReference {
   result?: Resolution | undefined;
@@ -93,26 +95,6 @@ function wait(seconds: number, signal: AbortSignal) {
   });
 }
 
-/**
- * The library's notices, here since the dialog covers the page's: what the last library action said, and
- * changes the server has not confirmed, with Try again. People always see whether a change was saved.
- */
-function LibraryNotice({ notice }: { notice: string }) {
-  const { writes, resume } = useLibrary();
-  const stopped = writes.stopped.length;
-  if (!stopped && !notice) return null;
-  return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ok-recessed-soft px-3 py-2 text-xs text-ink">
-      <span>
-        {stopped ? `${stopped === 1 ? "1 library change isn’t" : `${stopped.toLocaleString()} library changes aren’t`} saved yet. ${writes.reason?.message ?? ""}` : notice}
-      </span>
-      {stopped > 0 && writes.reason?.kind !== "signed-out" && (
-        <button onClick={resume} className={`${button} text-white bg-[#757baf]`}>Try again</button>
-      )}
-    </div>
-  );
-}
-
 /** Saves every matched paper through the library's queue, one change per paper, and says they are saved only once the server confirmed each. */
 function SaveMatched({ ids }: { ids: string[] }) {
   const { status, known, writes, save: keep } = useLibrary();
@@ -122,7 +104,9 @@ function SaveMatched({ ids }: { ids: string[] }) {
   const saving = ids.filter((id) => known[id] && waiting(id)).length;
   const saved = signedIn ? ids.filter((id) => known[id] && !waiting(id)).length : 0;
   const missing = ids.filter((id) => !known[id]);
+  const nothing = ids.some(waiting) || (signedIn && !missing.length);
   function saveAll() {
+    if (nothing) return;
     // Without an account the first save says why nothing was saved, once.
     if (!signedIn) keep(ids[0]!);
     else for (const id of missing) keep(id);
@@ -134,8 +118,8 @@ function SaveMatched({ ids }: { ids: string[] }) {
           : saved === ids.length ? "All matched papers are in your library."
           : saved ? `${saved.toLocaleString()} of ${ids.length.toLocaleString()} matched papers are in your library.` : ""}
       </span>
-      <button onClick={saveAll} disabled={ids.some(waiting) || (signedIn && !missing.length)}
-        className={`${button} ok-card text-ink disabled:opacity-60`}>
+      <button onClick={saveAll} aria-disabled={nothing}
+        className={`${button} ok-card text-ink aria-disabled:opacity-60`}>
         Save {ids.length === 1 ? "the matched paper" : `all ${ids.length.toLocaleString()} matched papers`}
       </button>
     </div>
@@ -161,6 +145,8 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
     };
   }, []);
   useEffect(() => () => running.current?.abort(), []);
+  // A stray click must not lose a running import or its results.
+  const dismiss = useDismiss(onClose, !state && message !== READING);
 
   async function check(file: File) {
     running.current?.abort();
@@ -183,7 +169,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
       setMessage("This file is larger than 10 MB. Split it and import the parts.");
       return;
     }
-    setMessage("Reading the file…");
+    setMessage(READING);
     const { text, legacy } = decode(await file.arrayBuffer());
     if (signal.aborted) return;
     const { entries, problems } = parseBibtex(text);
@@ -290,7 +276,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
       aria-labelledby="bib-title"
       aria-describedby="bib-status"
       className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-2xl max-h-[90dvh] p-5 space-y-4 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px] [overflow-wrap:anywhere]"
-      onCancel={onClose}
+      {...dismiss}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault();

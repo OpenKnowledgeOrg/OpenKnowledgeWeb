@@ -11,10 +11,14 @@ export type LibraryStatus = "loading" | "ready" | "signed-out" | "unavailable" |
 type Page = { folder: string | null; offset: number; q: string; data: SavedPaper[]; total: number; loading: boolean };
 type Ask = { text: string; confirm: string; answer: (yes: boolean) => void };
 
+/** What is known of a saved paper. One that was just saved has no more than this until the server answers. */
+type Kept = Pick<SavedPaper, "note" | "folders"> & Partial<SavedPaper>;
+
 /** Known saved state per paper: the saved paper, true if saved but not loaded, false if not saved. */
-type Known = Record<string, SavedPaper | boolean>;
+type Known = Record<string, Kept | boolean>;
 
 const titleOf = (saved: SavedPaper) => saved.paper.title || "Untitled paper";
+const FOLDER_EXISTS = "You already have a folder with that name.";
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function insert<T>(list: T[], index: number, item: T) {
@@ -51,6 +55,12 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   const loaded = useRef(false);
   // Callbacks of the queue outlive a render: they reload through the newest one.
   const latest = useRef<() => Promise<void>>(async () => {});
+  // The library page is read again after changes that were stuck while it was read.
+  const stale = useRef(false);
+  const [foldersRead, setFoldersRead] = useState(false);
+  const foldersNow = useRef(false);
+  // The last refusal, shown in an open folder panel, which may cover the page's message.
+  const [refusal, setRefusal] = useState("");
   const [refusedNotes, setRefusedNotes] = useState<Record<string, string>>({});
   // The text of refused notes, which a reload must not replace with the server's older one.
   const refusedText = useRef(new Map<string, string>());
@@ -62,6 +72,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     // A refused note stays on screen with its text, so the list is not read again over it,
     // unless its paper is gone.
     if (error.kind === "missing") void latest.current();
+    setRefusal(error.message);
     notify(error.message);
   });
   const writer = queue.current;
@@ -159,12 +170,15 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       const lists = await read(signal, () => Promise.all([library.folders(options()), library.searches(options())]));
       if (!lists) return;
       const [folderList, searchList] = lists;
+      foldersNow.current = true;
       setFolders(folderList.data);
+      setFoldersRead(true);
       setSearches(searchList.data);
       const folder = folderList.data.some((f) => f.id === page.folder) ? page.folder : null;
       await loadPage(folder, folder === page.folder ? page.offset : 0);
       if (signal.aborted) return;
       loaded.current = true;
+      stale.current = writer.halted;
       setStatus("ready");
     } catch (reason) {
       if (signal.aborted) return;
@@ -190,6 +204,62 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       looking.current = true;
       setTimeout(lookup, 0);
     }
+  }
+
+  /** After a refused change: what was shown of this paper may be wrong. */
+  function recheck(id: string) {
+    asked.current.delete(id);
+    setKnown(({ [id]: _, ...others }) => others);
+    check(id);
+  }
+
+  /** Reads what a folder panel needs and does not have yet. False if that failed. */
+  async function readFolders(id: string) {
+    setRefusal("");
+    try {
+      await Promise.all([loadFolders(), loadPaper(id)]);
+      return true;
+    } catch (reason) {
+      if (reason instanceof LibraryError && reason.kind === "unavailable") setStatus("unavailable");
+      return false;
+    }
+  }
+
+  /** Does not wait for changes on their way: until the folders are read, none of them can be one of a folder. */
+  async function loadFolders() {
+    if (foldersNow.current) return;
+    const { data } = await library.folders(options());
+    // The library page may have read them meanwhile, and they may have changed since.
+    if (life.current.signal.aborted || foldersNow.current) return;
+    foldersNow.current = true;
+    setFolders(data);
+    setFoldersRead(true);
+  }
+
+  /**
+   * Saving a saved paper again changes nothing and answers with its folders. It takes its turn in the queue,
+   * so that it cannot bring back a paper that is being removed.
+   */
+  function loadPaper(id: string) {
+    if (known[id] !== true || writes.pending.has(`paper:${id}`)) return;
+    if (writer.halted) throw new Error("The queue waits for Try again.");
+    return new Promise<void>((resolve, reject) => writer.add({
+      key: `open:${id}`,
+      label: "opening a saved paper",
+      // Nothing is lost if this fails, so it does not stop the queue.
+      run: async (signal) => {
+        try {
+          return await library.save(options(signal), id);
+        } catch (reason) {
+          return reason;
+        }
+      },
+      done: (value) => {
+        if (value instanceof Error) return reject(value);
+        setKnown((known) => known[id] === true ? { ...known, [id]: value as SavedPaper } : known);
+        resolve();
+      },
+    }));
   }
 
   /** One request at a time, since the server reads one body per client and refuses the rest. */
@@ -246,31 +316,40 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     setPage((page) => ({ ...page, data: page.data.map((s) => s.paper.id === saved.paper.id ? saved : s) }));
   }
 
-  /** Nothing is saved without an account, and the visitor is told so. */
+  /** Nothing is saved without an account, and the visitor is told so, in the sign-in window if it opens. */
   function signedIn(what: string) {
     if (csrf) return true;
     if (!sessionReady || !accountsAvailable) {
       notify(`Saving ${what} isn’t available here. Nothing was saved.`);
     } else {
-      notify(`Sign in to save ${what}. Nothing was saved.`);
-      signIn();
+      signIn(`Sign in to save ${what}. Nothing was saved.`);
     }
     return false;
   }
 
+  /** False if nothing was saved because nobody is signed in. */
   function save(id: string) {
     const before = known[id];
-    if (!signedIn("papers") || before) return;
-    setKnown((known) => ({ ...known, [id]: true }));
+    if (!signedIn("papers")) return false;
+    if (before) return true;
+    // A new paper is in no folder yet, so it can be filed before the server confirms it.
+    setKnown((known) => ({ ...known, [id]: before === false ? { note: "", folders: [] } : true }));
     // Unknown after a failed lookup: it may be saved already, so the count is read again.
     if (before === false) count(1);
     writer.add({
       key: `paper:${id}`,
       label: "saving a paper",
+      adds: `paper:${id}`,
       run: (signal) => library.save(options(signal), id),
       done: (value) => {
         const saved = value as SavedPaper;
-        remember([saved]);
+        setKnown((known) => {
+          const kept = known[id];
+          // It may be removed again, or filed, while it was on its way.
+          if (kept === false) return known;
+          const folders = typeof kept === "object" ? [...new Set([...saved.folders, ...kept.folders])] : saved.folders;
+          return { ...known, [id]: { ...saved, folders } };
+        });
         setPage((page) => page.folder === null && page.offset === 0 && !page.q && !page.data.some((s) => s.paper.id === id)
           ? { ...page, data: [saved, ...page.data].slice(0, PAGE), total: page.total + 1 }
           : page);
@@ -281,6 +360,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
         if (before === false) count(-1);
       },
     });
+    return true;
   }
 
   /** When the last paper of a later page goes, the page before it is shown. */
@@ -288,14 +368,14 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     if (going && page.offset > 0 && page.data.length === 1) void loadPage(page.folder, Math.max(0, page.offset - PAGE)).catch(fail);
   }
 
-  /** Gone at once; back with a message if the server refuses. */
+  /** Gone at once; back with a message if the server refuses. False if the person kept it. */
   async function remove(id: string) {
     const saved = known[id];
     const note = typeof saved === "object" ? saved.note : null;
     if (note !== "" && !(await confirm(
       note === null ? "Remove this paper and any note on it from your library?" : "Remove this paper and its note from your library?",
       "Remove",
-    ))) return;
+    ))) return false;
     const index = page.data.findIndex((s) => s.paper.id === id);
     const shown = page.data[index];
     const inFolders = typeof saved === "object" ? saved.folders : [];
@@ -311,6 +391,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       // Its folders were not known, so their counts are read again.
       done: () => {
         forget(id);
+        notify("Removed from your library.");
         if (typeof saved !== "object" && loaded.current) void reload();
       },
       undo: () => {
@@ -321,6 +402,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
         setKnown((known) => ({ ...known, [id]: saved ?? true }));
       },
     });
+    return true;
   }
 
   /** The text stays as typed, also when the server refuses it; only the newest waiting edit is sent. */
@@ -350,44 +432,57 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     else drafts.current.delete(key);
   }
 
-  function file(saved: SavedPaper, folder: string, inside: boolean) {
-    const changed = { ...saved, folders: inside ? [...saved.folders, folder] : saved.folders.filter((f) => f !== folder) };
-    const leaves = page.folder === folder && !inside;
-    if (leaves) setPage((page) => ({ ...page, data: page.data.filter((s) => s.paper.id !== saved.paper.id), total: page.total - 1 }));
-    if (leaves) back(saved);
-    replace(changed);
+  function file(id: string, folder: string, inside: boolean) {
+    const kept = known[id];
+    if (typeof kept !== "object") return;
+    setRefusal("");
+    const change = <T extends Kept>(paper: T) =>
+      ({ ...paper, folders: [...paper.folders.filter((f) => f !== folder), ...(inside ? [folder] : [])] });
+    const shown = page.data.find((s) => s.paper.id === id);
+    if (shown && page.folder === folder && !inside) {
+      setPage((page) => ({ ...page, data: page.data.filter((s) => s.paper.id !== id), total: page.total - 1 }));
+      back(shown);
+    }
+    setPage((page) => ({ ...page, data: page.data.map((s) => s.paper.id === id ? change(s) : s) }));
+    setKnown((known) => typeof known[id] === "object" ? { ...known, [id]: change(known[id]) } : known);
     countIn([folder], inside ? 1 : -1);
     writer.add({
-      key: `folders:${saved.paper.id}`,
-      label: `the folders of “${titleOf(saved)}”`,
-      run: (signal) => library.file(options(signal), folder, saved.paper.id, inside),
+      key: `folders:${id}`,
+      label: `the folders of ${kept.paper ? `“${kept.paper.title || "Untitled paper"}”` : "a paper"}`,
+      needs: [`paper:${id}`, `folder:${folder}`],
+      run: (signal) => library.file(options(signal), folder, id, inside),
       // A later change may have gone through, so the server's state is read again.
-      undo: () => void latest.current(),
+      undo: () => {
+        recheck(id);
+        if (loaded.current) void latest.current();
+      },
     });
   }
 
-  function createFolder(name: string, colour: Colour) {
-    if (folders.some((f) => sameName(f.name, name))) {
-      notify("You already have a folder with that name.");
-      return false;
-    }
+  /** Puts `paper` into the new folder, if given. Answers with what is wrong, if anything. */
+  function createFolder(name: string, colour: Colour, paper?: string) {
+    if (folders.some((f) => sameName(f.name, name))) return FOLDER_EXISTS;
+    setRefusal("");
     const id = crypto.randomUUID();
     setFolders((folders) => [...folders, { id, name, colour, paper_count: 0, created_at: new Date().toISOString() }]);
     writer.add({
       key: `folder:${id}`,
       label: `the folder “${name}”`,
+      adds: `folder:${id}`,
       run: (signal) => library.createFolder(options(signal), id, name, colour),
-      undo: () => void latest.current(),
+      done: () => notify("Folder added."),
+      undo: () => {
+        setFolders((folders) => folders.filter((f) => f.id !== id));
+        void latest.current();
+      },
     });
-    return true;
+    if (paper) file(paper, id, true);
+    return null;
   }
 
   function changeFolder(folder: Folder, change: { name?: string; colour?: Colour }) {
-    if (change.name !== undefined && folders.some((f) => f.id !== folder.id && sameName(f.name, change.name!))) {
-      notify("You already have a folder with that name.");
-      return false;
-    }
-    if (change.name === undefined && change.colour === undefined) return true;
+    if (change.name !== undefined && folders.some((f) => f.id !== folder.id && sameName(f.name, change.name!))) return FOLDER_EXISTS;
+    if (change.name === undefined && change.colour === undefined) return null;
     setFolders((folders) => folders.map((f) => f.id === folder.id ? { ...f, ...change } : f));
     writer.add({
       key: `folder:${folder.id}`,
@@ -395,12 +490,12 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       run: (signal) => library.changeFolder(options(signal), folder.id, change),
       undo: () => void latest.current(),
     });
-    return true;
+    return null;
   }
 
   async function deleteFolder(folder: Folder) {
     const papers = folder.paper_count === 1 ? "The paper in it stays" : "Papers in it stay";
-    if (!(await confirm(`Delete the folder “${folder.name}”? ${papers} saved in your library.`, "Delete folder"))) return;
+    if (!(await confirm(`Delete the folder “${folder.name}”? ${papers} saved in your library.`, "Delete folder"))) return false;
     setFolders((folders) => folders.filter((f) => f.id !== folder.id));
     const strip = (saved: SavedPaper) => ({ ...saved, folders: saved.folders.filter((f) => f !== folder.id) });
     setPage((page) => ({ ...page, data: page.data.map(strip) }));
@@ -412,6 +507,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       undo: () => void latest.current(),
     });
     if (page.folder === folder.id) void loadPage(null, 0).catch(fail);
+    return true;
   }
 
   function saveSearch(name: string, request: SearchRequest) {
@@ -434,6 +530,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       key: `search:${search.id}`,
       label: `deleting the saved search “${search.name}”`,
       run: (signal) => library.deleteSearch(options(signal), search.id),
+      done: () => notify("Search deleted."),
       undo: () => setSearches((searches) => insert(searches, index, search)),
     });
   }
@@ -475,9 +572,13 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
 
   return {
     status: shown, error, folders, searches, total, page, known, writes, ask, setAsk, refusedNotes, drafting,
+    refusal, foldersRead, readFolders,
     open, refresh: () => { setStatus("loading"); void refresh(); },
     loadPage: (folder: string | null, offset: number, q?: string) => void loadPage(folder, offset, q).catch(fail),
-    resume: () => writer.resume(),
+    resume: () => {
+      writer.resume();
+      if (stale.current) void latest.current();
+    },
     check, save, remove, setNote, file, createFolder, changeFolder, deleteFolder, saveSearch, deleteSearch, download,
   };
 }
@@ -498,7 +599,7 @@ function Provider({ csrf, notify, children }: { csrf: string | null; notify: (me
             {stopped.length > 2 && ` and ${stopped.length - 2} more`}. {reason?.message}
           </span>
           {reason?.kind !== "signed-out" && (
-            <button onClick={value.resume} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf]">Try again</button>
+            <TryAgain />
           )}
         </div>
       )}
@@ -522,6 +623,40 @@ export function LibraryProvider({ notify, children }: { notify: (message: string
 
 export function useLibrary() {
   return useContext(LibraryContext)!;
+}
+
+/** The button goes away with its message, so the focus returns to where it came from. */
+function TryAgain() {
+  const { resume } = useLibrary();
+  const from = useRef<Element>(null);
+  return (
+    <button onFocus={(event) => { from.current = event.relatedTarget; }}
+      onClick={() => {
+        resume();
+        if (from.current instanceof HTMLElement) from.current.focus();
+      }}
+      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#757baf]">
+      Try again
+    </button>
+  );
+}
+
+/**
+ * The library's notices inside a dialog or panel, which covers the page's: what the last library action said, and
+ * changes the server has not confirmed, with Try again. People always see whether a change was saved.
+ */
+export function LibraryNotice({ notice }: { notice: string }) {
+  const { writes } = useLibrary();
+  const stopped = writes.stopped.length;
+  if (!stopped && !notice) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ok-recessed-soft px-3 py-2 text-xs text-ink">
+      <span>
+        {stopped ? `${stopped === 1 ? "1 library change isn’t" : `${stopped.toLocaleString()} library changes aren’t`} saved yet. ${writes.reason?.message ?? ""}` : notice}
+      </span>
+      {stopped > 0 && writes.reason?.kind !== "signed-out" && <TryAgain />}
+    </div>
+  );
 }
 
 function Confirm({ ask, close }: { ask: Ask; close: () => void }) {

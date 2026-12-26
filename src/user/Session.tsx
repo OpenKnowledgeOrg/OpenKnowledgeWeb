@@ -4,6 +4,7 @@ import {
   createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps,
 } from "react";
 import { sameOrigin } from ".";
+import { useDismiss } from "../components/overlay";
 import { LIBRARY_URL } from "../features";
 
 type Session = {
@@ -112,7 +113,8 @@ const Account = createContext<{
   csrf: string | null;
   feedback: boolean | undefined;
   busy: boolean;
-  activate: () => void;
+  /** `reason`: why the sign-in window opens, shown in it. */
+  activate: (reason?: string) => void;
 } | null>(null);
 
 export function SessionProvider({ children, notify }: {
@@ -121,7 +123,8 @@ export function SessionProvider({ children, notify }: {
 }) {
   const [session, setSession] = useState<Session | null>();
   const [signingOut, setSigningOut] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
+  // Why the sign-in window is open, or an empty text without a reason. Null while it is closed.
+  const [signingIn, setSigningIn] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const guarding = useRef(false);
 
@@ -178,7 +181,7 @@ export function SessionProvider({ children, notify }: {
     };
   }, [signingOut]);
 
-  async function activate() {
+  async function activate(reason = "") {
     if (!session) return notify("Unable to check your session. Reload to try again.");
     if (session.csrf_token) {
       // A second click while the library finishes its changes does nothing.
@@ -202,7 +205,7 @@ export function SessionProvider({ children, notify }: {
     } else if (session.mode === "dev") {
       startSignIn();
     } else {
-      setSigningIn(true);
+      setSigningIn(reason);
     }
   }
 
@@ -220,7 +223,7 @@ export function SessionProvider({ children, notify }: {
   return (
     <Account.Provider value={account}>
       {children}
-      {signingIn && !account.authenticated && <SignIn onClose={() => setSigningIn(false)} />}
+      {signingIn !== null && !account.authenticated && <SignIn reason={signingIn} onClose={() => setSigningIn(null)} />}
       {ended && (
         <div role="alert" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 ok-float rounded-2xl px-4 py-3 w-max max-w-[calc(100vw-2rem)] flex flex-wrap items-center gap-3 text-xs text-ink">
           <span className="min-w-0 flex-1">Your session has ended. Copy any text you still need, then reload to sign in again.</span>
@@ -231,7 +234,7 @@ export function SessionProvider({ children, notify }: {
   );
 }
 
-function SignIn({ onClose }: { onClose: () => void }) {
+function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
   const [remember, setRemember] = useState(false);
@@ -242,9 +245,10 @@ function SignIn({ onClose }: { onClose: () => void }) {
     submit.current!.focus();
     return () => element.close();
   }, []);
+  const dismiss = useDismiss(onClose);
 
   return (
-    <dialog ref={dialog} aria-labelledby="sign-in-title" onCancel={onClose}
+    <dialog ref={dialog} aria-labelledby="sign-in-title" aria-describedby={reason ? "sign-in-reason" : undefined} {...dismiss}
       className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-sm p-5 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px]">
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
@@ -256,6 +260,7 @@ function SignIn({ onClose }: { onClose: () => void }) {
             <X className="w-4 h-4" />
           </button>
         </div>
+        {reason && <p id="sign-in-reason" className="text-sm text-ink">{reason}</p>}
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)}
             className="mt-0.5 accent-[#757baf]" />
@@ -315,7 +320,7 @@ export function AccountButton({ children, ...props }:
   }
   const label = authenticated ? "Sign out" : dev ? "Dev login" : children;
   return (
-    <button type="button" disabled={busy} onClick={activate}
+    <button type="button" disabled={busy} onClick={() => activate()}
       title={dev ? "Local development user" : undefined} {...props}>
       {label}
     </button>
