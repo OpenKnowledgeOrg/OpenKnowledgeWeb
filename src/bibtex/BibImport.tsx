@@ -203,8 +203,9 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
     const checked = () => queue.filter((row) => row.result).length;
     update({});
     setMessage("");
-    for (let start = 0; start < queue.length; start += RESOLVE_BATCH) {
-      const batch = queue.slice(start, start + RESOLVE_BATCH);
+    const pending: Row[][] = [];
+    batches: for (let start = 0; start < queue.length;) {
+      const batch = pending.pop() ?? queue.slice(start, start + RESOLVE_BATCH);
       let failed = false;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -226,9 +227,14 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
           }
           const reason = error instanceof SearchError ? error.message : "Matching failed.";
           const final = error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy || error instanceof NotAvailable);
-          // The server could not read these references: another try would not help, the next batch may.
+          // Process both halves in order, skipping only a rejected singleton.
           if (!final && error instanceof SearchError && error.kind === "invalid") {
-            batch.forEach((row) => { row.skipped = `Not checked: ${reason}`; });
+            if (batch.length > 1) {
+              const middle = Math.floor(batch.length / 2);
+              pending.push(batch.slice(middle), batch.slice(0, middle));
+              continue batches;
+            }
+            batch[0]!.skipped = `Not checked: ${reason}`;
             break;
           }
           if (!final && !failed) {
@@ -243,6 +249,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
           return update({ waiting: undefined, retrying: undefined, checked: checked(), done: true, error: reason, rows: [...rows] });
         }
       }
+      start += batch.length;
       update({ checked: checked(), rows: [...rows] });
     }
     update({ done: true });
