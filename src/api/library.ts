@@ -190,9 +190,9 @@ export const library = {
   export: async (o: Options, format: ExportFormat, folder: string | null, notes: boolean) => {
     const query = `format=${format}&notes=${notes}${folder ? `&folder=${id(folder)}` : ""}`;
     // The server builds for up to 20 s and sends for up to 40 s; its requests end after 60 s.
-    const smaller = folder && !notes
-      ? "Move some of its papers into another folder and export each folder."
-      : folder ? "Export it without notes." : "Export one folder at a time, or without notes.";
+    const smaller = folder
+      ? notes ? "Export it without notes." : "Move some of its papers into another folder and export each folder."
+      : `Export one folder at a time${notes ? ", or without notes" : ""}.`;
     const response = await call("GET", `/export?${query}`, { ...o, wait: 65_000, smaller });
     const name = /filename="([\w.-]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
     // A connection that breaks while the file arrives fails here, so a partial file is never saved.
