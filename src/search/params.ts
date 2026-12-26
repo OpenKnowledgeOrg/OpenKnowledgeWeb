@@ -104,6 +104,20 @@ export function fragmentFromState(state: SearchState): string {
   return `#${params.toString()}`;
 }
 
+/** The selected paper in a location's `hash`, apart from the search, which it does not change. */
+export function paperFromUrl(hash: string): string | undefined {
+  const id = new URLSearchParams(hash.slice(1)).get("paper");
+  return id && /^\d{1,20}$/.test(id) ? id : undefined;
+}
+
+/** The same fragment with this paper selected, or none. */
+export function withPaper(hash: string, id: string | undefined): string {
+  const params = new URLSearchParams(hash.slice(1));
+  if (id) params.set("paper", id);
+  else params.delete("paper");
+  return `#${params.toString()}`;
+}
+
 export function searchRequest(state: SearchState): SearchRequest {
   return { ...filters(state), limit: PAGE_SIZE, offset: state.offset };
 }

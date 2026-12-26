@@ -1,66 +1,85 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { authorFromUrl, authorUrl, type AuthorState } from "../author/url";
 import { LIBRARY_URL } from "../features";
-import { EMPTY_STATE, fragmentFromState, stateFromUrl, type SearchState } from "./params";
+import { EMPTY_STATE, fragmentFromState, paperFromUrl, stateFromUrl, withPaper, type SearchState } from "./params";
 
-const inLibrary = () => window.location.pathname === LIBRARY_URL;
-const author = () => authorFromUrl(window.location);
-const away = () => inLibrary() || author() !== null;
+/** Pages with a fixed text, by their fragment. */
+const PAGES = { "#platform": "features", "#contact": "contact" } as const;
+type PageName = typeof PAGES[keyof typeof PAGES];
 
-const push = (url: string) => window.history.pushState(null, "", url);
+/** What an address shows. `search` is null where there is none: in the library, on an author's page and on PAGES. */
+function read({ pathname, hash }: Pick<Location, "pathname" | "hash">) {
+  const library = pathname === LIBRARY_URL;
+  const author = authorFromUrl({ pathname, hash });
+  const page = library || author ? undefined : (PAGES as Record<string, PageName | undefined>)[hash];
+  return { library, author, page, paper: paperFromUrl(hash), search: library || author || page ? null : stateFromUrl(hash) };
+}
 
 /**
- * Keeps the search in the URL fragment, so back, forward and shared links work. Other fragments mean no search.
- * The library and the author pages have their own addresses, which never hold a search: the last one stays in
- * memory meanwhile.
+ * Keeps the search and the selected paper in the URL fragment, so back, forward, reload and shared links work. Other
+ * fragments mean no search. While an address holds no search, the last one stays in memory.
  */
 export function useUrlState() {
-  const [state, setState] = useState(() => away() ? EMPTY_STATE : stateFromUrl(window.location.hash));
-  const [library, setLibrary] = useState(inLibrary);
-  const [authorState, setAuthor] = useState(author);
+  const [place, setPlace] = useState(() => read(window.location));
+  const [state, setState] = useState(place.search ?? EMPTY_STATE);
+  // A step back to close a paper takes a moment.
+  const closing = useRef(false);
+
+  const show = useCallback((address: Pick<Location, "pathname" | "hash">) => {
+    const next = read(address);
+    setPlace(next);
+    // For the same search, the results are still there.
+    if (next.search) setState((state) => fragmentFromState(state) === fragmentFromState(next.search!) ? state : next.search!);
+  }, []);
 
   useEffect(() => {
     const onPop = () => {
-      setLibrary(inLibrary());
-      setAuthor(author());
-      if (away()) return;
-      const next = stateFromUrl(window.location.hash);
-      // Back from there, the results are still there.
-      setState((state) => fragmentFromState(state) === fragmentFromState(next) ? state : next);
+      closing.current = false;
+      show(window.location);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  const go = useCallback((url: string, change: () => void = () => window.history.pushState(null, "", url)) => {
+    const { pathname, search, hash } = window.location;
+    if (url !== pathname + search + hash) change();
+    show(new URL(url, "https://app.invalid"));
+  }, []);
+
   const navigate = useCallback((next: SearchState) => {
     const fragment = fragmentFromState(next);
-    const { hash, pathname, search } = window.location;
-    if (away()) push(import.meta.env.BASE_URL + fragment);
-    else if (fragment !== hash) push(pathname + search + fragment);
-    setLibrary(false);
-    setAuthor(null);
+    go(import.meta.env.BASE_URL + fragment);
+    // Also asks again for the same search.
     setState(stateFromUrl(fragment));
   }, []);
 
-  const openLibrary = useCallback(() => {
-    if (!inLibrary()) push(LIBRARY_URL);
-    setLibrary(true);
-    setAuthor(null);
-  }, []);
-
-  const openAuthor = useCallback((next: AuthorState) => {
-    const url = authorUrl(next);
-    if (url !== window.location.pathname + window.location.hash) push(url);
-    setLibrary(false);
-    setAuthor(next);
+  const openLibrary = useCallback(() => go(LIBRARY_URL), []);
+  const openAuthor = useCallback((next: AuthorState) => go(authorUrl(next)), []);
+  const openPage = useCallback((page: PageName) => {
+    go(import.meta.env.BASE_URL + Object.entries(PAGES).find(([, name]) => name === page)![0]);
   }, []);
 
   /** Goes on with the search that was open before the library or an author page. */
   const backToSearch = useCallback(() => {
-    if (away()) push(import.meta.env.BASE_URL + fragmentFromState(state));
-    setLibrary(false);
-    setAuthor(null);
-  }, [state]);
+    if (!place.search) go(import.meta.env.BASE_URL + fragmentFromState(state));
+  }, [place, state]);
 
-  return { state, navigate, library, openLibrary, author: authorState, openAuthor, backToSearch };
+  /**
+   * Selects a paper of the list at this address, or none. Only `covers`, for a paper shown over the list, adds a step
+   * for Back, and closing the paper takes that step back. Until it is done, a second click does nothing.
+   */
+  const selectPaper = useCallback((id: string | undefined, covers = false) => {
+    const { history, location } = window;
+    if (closing.current) return;
+    if (!id && history.state?.covers) {
+      closing.current = true;
+      return history.back();
+    }
+    const url = location.pathname + location.search + withPaper(location.hash, id);
+    const step = covers && !history.state?.covers;
+    go(url, () => step ? history.pushState({ covers }, "", url) : history.replaceState(history.state, "", url));
+  }, []);
+
+  return { state, navigate, ...place, openLibrary, openAuthor, openPage, backToSearch, selectPaper };
 }

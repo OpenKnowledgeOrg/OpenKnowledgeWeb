@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { paperLinks } from "../api/links";
 import type { Paper, PaperDetail } from "../api/types";
 
-// The URL stays the same. Notify the connector once after React replaces or removes the metadata.
+// At most the part after the "#" changes. Notify the connector once after React replaces or removes the metadata.
 let pending: number;
 function notify() {
   clearTimeout(pending);

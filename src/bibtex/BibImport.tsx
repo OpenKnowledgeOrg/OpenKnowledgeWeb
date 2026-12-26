@@ -8,6 +8,7 @@ import { type BibProblem, decode, parseBibtex, TooLarge } from "./parse";
 import { type BibReference, bibReference } from "./references";
 import { useDismiss } from "../components/overlay";
 import { LibraryNotice, useLibrary } from "../user/LibraryState";
+import { returnedImport, setOpenImport } from "../user/place";
 import { SaveButton } from "../user/SaveButton";
 
 // Larger lists take long to check: the server takes 12 batches in a row, then 20 a minute.
@@ -29,7 +30,7 @@ interface Row extends BibReference {
   skipped?: string;
 }
 
-interface Import {
+export interface Import {
   name: string;
   rows: Row[];
   problems: BibProblem[];
@@ -127,7 +128,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const running = useRef<AbortController>(null);
-  const [state, setState] = useState<Import>();
+  const [state, setState] = useState(returnedImport);
   const [message, setMessage] = useState("");
 
   useLayoutEffect(() => {
@@ -141,6 +142,10 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
     };
   }, []);
   useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => {
+    setOpenImport(state);
+    return () => setOpenImport(undefined);
+  }, [state]);
   // A stray click must not lose a running import or its results.
   const dismiss = useDismiss(onClose, !state && message !== READING);
 

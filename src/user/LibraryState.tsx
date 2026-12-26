@@ -334,13 +334,16 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     setPage((page) => ({ ...page, data: page.data.map((s) => s.paper.id === id ? { ...s, note } : s) }));
   }
 
-  /** Nothing is saved without an account, and the visitor is told so, in the sign-in window if it opens. */
-  function signedIn(what: string) {
+  /**
+   * Nothing is saved without an account, and the visitor is told so, in the sign-in window if it opens. `paper` is
+   * selected after the sign-in.
+   */
+  function signedIn(what: string, paper?: string) {
     if (csrf) return true;
     if (!sessionReady || !accountsAvailable) {
       notify(`Saving ${what} isn’t available here. Nothing was saved.`);
     } else {
-      signIn(`Sign in to save ${what}. Nothing was saved.`);
+      signIn(`Sign in to save ${what}. Nothing was saved.`, paper);
     }
     return false;
   }
@@ -348,7 +351,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   /** False if nothing was saved because nobody is signed in. */
   function save(id: string) {
     const before = known[id];
-    if (!signedIn("papers")) return false;
+    if (!signedIn("papers", id)) return false;
     if (before) return true;
     // A new paper is in no folder yet, so it can be filed before the server confirms it.
     setKnown((known) => ({ ...known, [id]: before === false ? { note: "", folders: [] } : true }));

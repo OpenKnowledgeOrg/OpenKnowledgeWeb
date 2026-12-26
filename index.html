@@ -7,6 +7,16 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Search scholarly papers by title, identifier or topic, with source attribution and available release dates." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Before the first paint. src/theme.ts goes on from here.
+      {
+        let theme;
+        try { theme = localStorage.getItem("ok-theme"); } catch {}
+        const dark = theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+        document.querySelector("meta[name=color-scheme]").content = dark ? "dark" : "light";
+      }
+    </script>
     <title>OpenKnowledge — Academic Literature Discovery &amp; Citation Graph</title>
   </head>
   <body>

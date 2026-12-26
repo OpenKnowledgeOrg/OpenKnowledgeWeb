@@ -16,6 +16,8 @@ import { useUrlState } from "./search/useUrlState";
 import { AccountButton, SessionProvider, useAccount } from "./user/Session";
 import { LibraryPage } from "./user/LibraryPage";
 import { LibraryProvider, useLibrary } from "./user/LibraryState";
+import { returnedImport } from "./user/place";
+import { useTheme } from "./theme";
 import { useMedia } from "./useMedia";
 
 const TITLE = document.title;
@@ -114,17 +116,17 @@ function WorkspaceHeader({ view, dark, toggleTheme, search, onNavigate }: {
 }
 
 export function App() {
-  const { state, navigate, library, openLibrary, author, openAuthor, backToSearch } = useUrlState();
-  const [panel, setPanel] = useState<Exclude<HomeView, "bib" | "library"> | null>(null);
-  const [bib, setBib] = useState(false);
-  const [dark, setDark] = useState(false);
+  const { state, navigate, library, openLibrary, author, openAuthor, page, openPage, backToSearch, paper, selectPaper } = useUrlState();
+  const [panel, setPanel] = useState<"home" | "list" | "clusters" | "graph" | null>(null);
+  const [bib, setBib] = useState(() => !!returnedImport());
+  const theme = useTheme();
   const [paperId, setPaperId] = useState<string>();
   const [message, setMessage] = useState("");
   const timer = useRef<number>(undefined);
   const filters = useRef<HTMLDialogElement>(null);
   const linked = useRef(false);
   const { result, retry } = useSearch(state);
-  const view = author ? "author" : library ? "library" : panel ?? (state.q ? "list" : "home");
+  const view = author ? "author" : library ? "library" : page ?? panel ?? (state.q ? "list" : "home");
   const canvas = view === "clusters" || view === "graph";
 
   useEffect(() => {
@@ -132,7 +134,6 @@ export function App() {
     window.addEventListener("popstate", back);
     return () => { window.removeEventListener("popstate", back); window.clearTimeout(timer.current); };
   }, []);
-  useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   useEffect(() => { document.title = view === "home" ? TITLE : `${titles[view]} — OpenKnowledge`; }, [view]);
   const shown = useRef({ view, q: state.q });
   useEffect(() => {
@@ -152,6 +153,7 @@ export function App() {
   function open(next: HomeView, id?: string) {
     if (next === "bib") return setBib(true);
     if (next === "library") openLibrary();
+    else if (next === "features" || next === "contact") openPage(next);
     else {
       if (next === "home") navigate(EMPTY_STATE);
       else backToSearch();
@@ -178,7 +180,6 @@ export function App() {
   // As Tailwind's md. Below it the header has no room for the search.
   const wide = useMedia("(min-width: 48rem)");
   const search = <SearchForm state={state} onSearch={submit} onNavigate={open} className={wide ? "flex-1 max-w-md" : "mx-4 sm:mx-6 mt-4"} />;
-  const theme = { dark, toggleTheme: () => setDark(!dark) };
   return (
     <SessionProvider notify={notify}>
       <LibraryProvider notify={notify}>
@@ -200,7 +201,7 @@ export function App() {
             {!wide && search}
             {author ? (
               <main id="workspace-main" className="flex-1 w-full max-w-7xl mx-auto min-w-0 flex flex-col p-4 sm:p-6">
-                <AuthorPage key={author.id} author={author} focus={linked.current} onChange={showAuthor} onNavigate={open} notify={notify} notice={message} />
+                <AuthorPage key={author.id} author={author} selected={paper} onSelect={selectPaper} focus={linked.current} onChange={showAuthor} onNavigate={open} notify={notify} notice={message} />
               </main>
             ) : view === "library" ? <main className="flex-1 flex flex-col"><LibraryPage onSearch={submit} /></main> : (
               <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
@@ -210,7 +211,7 @@ export function App() {
                   {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
                     papers={result.status === "success" ? result.response.data : []}
                     onNavigate={open} notify={notify} /> :
-                    <Results state={state} result={result} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message}
+                    <Results state={state} result={result} selected={paper} onSelect={selectPaper} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message}
                       onFilters={() => filters.current?.showModal()} />}
                 </main>
               </div>

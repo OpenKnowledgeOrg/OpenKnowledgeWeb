@@ -8,6 +8,7 @@ headers disabled, then open http://127.0.0.1:8110/ directly.
 
 A search lives in the URL fragment (`#q=…`) and reaches the API in a request body.
 Never put search text in a path or query string, because servers and proxies log those.
+The selected paper follows as `&paper=…`, also on author pages. Platform is at `/#platform` and Contact at `/#contact`.
 
 The privacy page is its own document at `/privacy/`, a copy of `index.html`. Update its text
 whenever the processing of personal data changes. A PR preview does not include it.

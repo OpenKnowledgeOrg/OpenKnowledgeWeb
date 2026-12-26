@@ -6,6 +6,7 @@ import {
 import { sameOrigin } from ".";
 import { useDismiss } from "../components/overlay";
 import { LIBRARY_URL, PRIVACY_URL } from "../features";
+import { forgetPlace, keepPlace } from "./place";
 
 type Session = {
   mode: "disabled" | "dev" | "workos";
@@ -62,8 +63,12 @@ async function signOut(token: string, hosted: boolean) {
 
 const LOGIN = "/api/v1/auth/login?screen=sign-in";
 
-/** Goes to the sign-in page, which comes back to the library if it was opened there, else to the home page. */
-function startSignIn(remember = false) {
+/**
+ * Goes to the sign-in page, which comes back to the library if it was opened there, else to the home page. From there
+ * the browser goes on to the kept place.
+ */
+function startSignIn(remember = false, paper?: string) {
+  keepPlace(paper);
   location.assign(LOGIN + (remember ? "&remember=true" : "") + (location.pathname === LIBRARY_URL ? "&library=true" : ""));
 }
 
@@ -113,8 +118,8 @@ const Account = createContext<{
   csrf: string | null;
   feedback: boolean | undefined;
   busy: boolean;
-  /** `reason`: why the sign-in window opens, shown in it. */
-  activate: (reason?: string) => void;
+  /** `reason`: why the sign-in window opens, shown in it. `paper`: selected after the sign-in. */
+  activate: (reason?: string, paper?: string) => void;
 } | null>(null);
 
 export function SessionProvider({ children, notify }: {
@@ -124,7 +129,7 @@ export function SessionProvider({ children, notify }: {
   const [session, setSession] = useState<Session | null>();
   const [signingOut, setSigningOut] = useState(false);
   // Why the sign-in window is open, or an empty text without a reason. Null while it is closed.
-  const [signingIn, setSigningIn] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState<{ reason: string; paper: string | undefined } | null>(null);
   const [ended, setEnded] = useState(false);
   const guarding = useRef(false);
 
@@ -181,7 +186,7 @@ export function SessionProvider({ children, notify }: {
     };
   }, [signingOut]);
 
-  async function activate(reason = "") {
+  async function activate(reason = "", paper?: string) {
     if (!session) return notify("Unable to check your session. Reload to try again.");
     if (session.csrf_token) {
       // A second click while the library finishes its changes does nothing.
@@ -210,9 +215,10 @@ export function SessionProvider({ children, notify }: {
         location.replace("/");
       }
     } else if (session.mode === "dev") {
-      startSignIn();
+      startSignIn(false, paper);
     } else {
-      setSigningIn(reason);
+      const lost = !keepPlace(paper) && "This import can’t be kept. Choose the file again after you sign in.";
+      setSigningIn({ reason: [reason, lost].filter(Boolean).join(" "), paper });
     }
   }
 
@@ -230,7 +236,7 @@ export function SessionProvider({ children, notify }: {
   return (
     <Account.Provider value={account}>
       {children}
-      {signingIn !== null && !account.authenticated && <SignIn reason={signingIn} onClose={() => setSigningIn(null)} />}
+      {signingIn !== null && !account.authenticated && <SignIn {...signingIn} onClose={() => setSigningIn(null)} />}
       {ended && (
         <div role="alert" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 ok-float rounded-2xl px-4 py-3 w-max max-w-[calc(100vw-2rem)] flex flex-wrap items-center gap-3 text-xs text-ink">
           <span className="min-w-0 flex-1">Your session has ended. Copy any text you still need, then reload to sign in again.</span>
@@ -241,7 +247,7 @@ export function SessionProvider({ children, notify }: {
   );
 }
 
-function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
+function SignIn({ reason, paper, onClose }: { reason: string; paper: string | undefined; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
   const [remember, setRemember] = useState(false);
@@ -250,7 +256,13 @@ function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
     element.showModal();
     // The browser would choose the close button.
     submit.current!.focus();
-    return () => element.close();
+    // Back leaves the place this sign-in would return to.
+    window.addEventListener("popstate", onClose);
+    return () => {
+      window.removeEventListener("popstate", onClose);
+      element.close();
+      forgetPlace();
+    };
   }, []);
   const dismiss = useDismiss(onClose);
 
@@ -259,7 +271,7 @@ function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
       className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-sm p-5 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px]">
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
-        startSignIn(remember);
+        startSignIn(remember, paper);
       }}>
         <div className="flex items-center justify-between">
           <h2 id="sign-in-title" className="type-h4 text-ink">Sign in</h2>
