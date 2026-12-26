@@ -226,7 +226,7 @@ export function BibImport({ onClose, notice }: { onClose: () => void; notice: st
             continue;
           }
           const reason = error instanceof SearchError ? error.message : "Matching failed.";
-          const final = error instanceof SearchError && (error.kind === "access" || error.kind === "preview" || error instanceof Busy || error instanceof NotAvailable);
+          const final = error instanceof SearchError && (error.kind === "access" || error instanceof Busy || error instanceof NotAvailable);
           // Process both halves in order, skipping only a rejected singleton.
           if (!final && error instanceof SearchError && error.kind === "invalid") {
             if (batch.length > 1) {

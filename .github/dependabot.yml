@@ -1,18 +1,14 @@
+# Security updates only: a limit of 0 turns off routine version updates and leaves security
+# updates on. Dependabot has no alerts for Actions pinned to a commit, so check those by hand.
 version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "cron"
-      cronjob: "20 3 * * *"
-    groups:
-      npm-minor-and-patch:
-        update-types: ["minor", "patch"]
+      interval: "monthly"
+    open-pull-requests-limit: 0
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "cron"
-      cronjob: "20 4 * * *"
-    groups:
-      github-actions-minor-and-patch:
-        update-types: ["minor", "patch"]
+      interval: "monthly"
+    open-pull-requests-limit: 0
