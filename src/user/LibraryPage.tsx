@@ -6,12 +6,13 @@ import {
 import { PANEL, usePopover } from "../components/overlay";
 import { stateFromRequest, type SearchState } from "../search/params";
 import { accent, colour, FolderForm, FolderPicker, iconButton, primary, rescueFocus, Saving, useFocusBack } from "./Folders";
-import { LibraryNotice, useLibrary } from "./LibraryState";
+import { LibraryNotice, StoredNote, useLibrary } from "./LibraryState";
 import { AccountButton, useAccount } from "./Session";
 
 const countClass = "font-mono-metric text-[11px] px-1.5 py-0.5 rounded-full ok-recessed text-sec";
 const paperCountClass = "font-mono-metric text-xs font-semibold px-2 py-0.5 rounded-full ok-recessed text-sec";
 const quiet = "px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-sec hover:text-ink";
+const notSaved = "text-[#a35f70] dark:text-[#d4919f]";
 const formats: [ExportFormat, string][] = [["bibtex", "BibTeX"], ["ris", "RIS"], ["csl-json", "CSL-JSON"]];
 
 function count(n: number | null | undefined) {
@@ -152,13 +153,17 @@ const NOTE_PAUSE = 800;
 
 /** A private note, saved after a short pause in typing and when the field is left. */
 function Note({ saved }: { saved: SavedPaper }) {
-  const { setNote, writes, refusedNotes, drafting } = useLibrary();
+  const { editNote, setNote, resendNote, discardNote, drafts, drafting } = useLibrary();
+  const draft = drafts[saved.paper.id];
+  const shown = draft ? draft.text : saved.note;
+  const trouble = draft?.trouble;
+  const stored = trouble?.stored ?? saved.note;
   const [editing, setEditing] = useState(false);
   const { target, focusBack } = useFocusBack();
-  const [draft, setDraft] = useState(saved.note);
-  const sent = useRef(saved.note);
+  const [text, setText] = useState(shown);
+  const sent = useRef(shown);
   // The newest text and paper, for sending when the field goes away.
-  const typed = useRef(saved.note);
+  const typed = useRef(shown);
   const current = useRef(saved);
   current.current = saved;
   const timer = useRef<number>(undefined);
@@ -167,76 +172,116 @@ function Note({ saved }: { saved: SavedPaper }) {
   useLayoutEffect(() => {
     caret.current?.field.setSelectionRange(caret.current.at, caret.current.at);
     caret.current = null;
-  }, [draft]);
+  }, [text]);
   const id = useId();
   const key = `note:${saved.paper.id}`;
   const title = saved.paper.title || "Untitled paper";
-  const confirmed = !writes.pending.has(key);
-  const refused = refusedNotes[saved.paper.id];
 
-  function send(text: string) {
+  function send() {
     window.clearTimeout(timer.current);
     drafting(key, false);
-    if (text === sent.current) return;
-    sent.current = text;
-    setNote(current.current, text);
+    if (typed.current === sent.current) return;
+    sent.current = typed.current;
+    setNote(current.current, typed.current);
   }
-  function start(text: string) {
-    setDraft(text);
-    typed.current = text;
-    sent.current = text;
+  function start() {
+    editNote(saved);
+    setText(shown);
+    typed.current = shown;
+    sent.current = shown;
     setEditing(true);
   }
-  // A note typed just before the list changes is still sent.
-  useEffect(() => () => send(typed.current), []);
-
-  const notSaved = refused && (
-    <span className="text-[#a35f70] dark:text-[#d4919f]">
-      Not saved: {refused}{" "}
-      <button onMouseDown={(event) => event.preventDefault()} onClick={() => setNote(current.current, current.current.note)} className="font-semibold underline">Try again</button>
-    </span>
-  );
-
-  if (!editing) {
-    return saved.note ? (
-      <div className="ok-recessed-soft rounded-xl p-2.5 flex items-start gap-2">
-        <p className="flex-1 min-w-0 text-xs text-sec whitespace-pre-wrap [overflow-wrap:anywhere]">{saved.note}</p>
-        {refused ? <span className="text-[11px]">{notSaved}</span> : <Saving keys={[key]} />}
-        <button ref={target} onClick={() => start(saved.note)}
-          aria-label={`Edit note on ${title}`} className={iconButton}>
-          <Pencil className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    ) : (
-      <button ref={target} onClick={() => start("")} className="text-xs font-semibold hover:underline" style={accent}>
-        Add note
-      </button>
-    );
+  function resend() {
+    send();
+    resendNote(saved.paper.id);
+    if (!editing) focusBack();
+    // On a paper outside the list, the note is shown only while it is refused.
+    rescueFocus("lib-papers-heading");
   }
+  function discard() {
+    sent.current = typed.current;
+    send();
+    discardNote(saved.paper.id);
+    setEditing(false);
+    focusBack();
+    // The paper may leave the list with its note.
+    rescueFocus("lib-papers-heading");
+  }
+  // A note typed just before the list changes is still sent.
+  useEffect(() => () => send(), []);
+
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="sr-only">Private note on {title}</label>
-      <textarea id={id} autoFocus value={draft} maxLength={MAX_NOTE} rows={4}
-        onChange={(event) => {
-          // The field shows the text as it is stored: pasted control characters are left out.
-          const field = event.currentTarget;
-          const text = cleanNote(field.value);
-          if (text !== field.value && text !== draft) caret.current = { field, at: cleanNote(field.value.slice(0, field.selectionStart)).length };
-          setDraft(text);
-          typed.current = text;
-          drafting(key, text !== sent.current);
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => send(text), NOTE_PAUSE);
-        }}
-        onBlur={() => { send(draft); setEditing(false); }}
-        onKeyDown={(event) => { if (event.key === "Escape") { focusBack(); event.currentTarget.blur(); } }}
-        placeholder="Only you can see this note. It saves as you type."
-        className="w-full ok-recessed-soft rounded-xl p-2.5 text-xs text-ink placeholder:text-mut resize-y" />
-      <div className="flex items-center justify-between gap-2 text-[11px] text-mut" aria-live="polite">
-        <span>{draft !== sent.current ? "Not saved yet" : refused ? notSaved : confirmed ? "Saved" : <Saving keys={[key]} />}</span>
-        <span className="font-mono-metric" aria-hidden="true">{draft.length.toLocaleString()} / {MAX_NOTE.toLocaleString()}</span>
-      </div>
+    <div className="space-y-2">
+      {editing ? (
+        <div className="space-y-1.5">
+          <label htmlFor={id} className="sr-only">Private note on {title}</label>
+          <textarea id={id} autoFocus value={text} maxLength={MAX_NOTE} rows={4}
+            onChange={(event) => {
+              // The field shows the text as it is stored: pasted control characters are left out.
+              const field = event.currentTarget;
+              const cleaned = cleanNote(field.value);
+              if (cleaned !== field.value && cleaned !== text) caret.current = { field, at: cleanNote(field.value.slice(0, field.selectionStart)).length };
+              setText(cleaned);
+              typed.current = cleaned;
+              drafting(key, cleaned !== sent.current);
+              window.clearTimeout(timer.current);
+              timer.current = window.setTimeout(send, NOTE_PAUSE);
+            }}
+            onBlur={() => { send(); setEditing(false); }}
+            onKeyDown={(event) => { if (event.key === "Escape") { focusBack(); event.currentTarget.blur(); } }}
+            placeholder="Only you can see this note. It saves as you type."
+            className="w-full ok-recessed-soft rounded-xl p-2.5 text-xs text-ink placeholder:text-mut resize-y" />
+          <div className="flex items-center justify-between gap-2 text-[11px] text-mut" aria-live="polite">
+            <span>{text !== sent.current ? "Not saved yet" : trouble ? "Not saved" : draft ? <Saving keys={[key]} /> : "Saved"}</span>
+            <span className="font-mono-metric" aria-hidden="true">{text.length.toLocaleString()} / {MAX_NOTE.toLocaleString()}</span>
+          </div>
+        </div>
+      ) : draft || saved.note ? (
+        <div className="ok-recessed-soft rounded-xl p-2.5 flex items-start gap-2">
+          <p className="flex-1 min-w-0 text-xs text-sec whitespace-pre-wrap [overflow-wrap:anywhere]">{shown || "Note erased"}</p>
+          {trouble ? <span className={`text-[11px] ${notSaved}`}>Not saved</span> : <Saving keys={[key]} />}
+          <button ref={target} onClick={start} aria-label={`Edit note on ${title}`} className={iconButton}>
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ) : (
+        <button ref={target} onClick={start} className="text-xs font-semibold hover:underline" style={accent}>
+          Add note
+        </button>
+      )}
+      {trouble && (
+        // A click on a button leaves the field open, which would otherwise close and move the button away.
+        <div role="group" aria-label={`Unsaved note on ${title}`} onMouseDown={(event) => { if (event.target instanceof HTMLButtonElement) event.preventDefault(); }}
+          className="space-y-2">
+          <p className={`text-xs ${notSaved}`}>Not saved: {trouble.message}</p>
+          {!draft.gone && <StoredNote note={stored} />}
+          <div className="flex flex-wrap gap-2">
+            <button onClick={resend} className={primary}>
+              {draft.gone ? "Save paper with this note" : trouble.stored !== undefined ? "Replace with my note" : "Try again"}
+            </button>
+            <button onClick={discard} className={quiet}>{draft.gone || !stored ? "Discard note" : "Keep stored note"}</button>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Refused notes on papers that the list does not show, such as one that was removed elsewhere. */
+function UnsavedNotes() {
+  const { drafts, page, known } = useLibrary();
+  const away = Object.entries(drafts).filter(([id, { trouble, gone }]) =>
+    trouble && (gone || known[id] !== false) && !page.data.some((s) => s.paper.id === id));
+  if (!away.length) return null;
+  return (
+    <ul aria-label="Unsaved notes" className="space-y-3">
+      {away.map(([id, { saved }]) => (
+        <li key={id} className="ok-card rounded-2xl space-y-2.5 [overflow-wrap:anywhere]">
+          <h3 className="type-h5 text-ink">{saved.paper.title || "Untitled paper"}</h3>
+          <Note saved={saved} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -273,8 +318,10 @@ function PaperFolders({ saved }: { saved: SavedPaper }) {
 }
 
 function PaperItem({ saved }: { saved: SavedPaper }) {
-  const { remove } = useLibrary();
+  const { remove, drafts } = useLibrary();
   const paper = saved.paper;
+  // Removed elsewhere, so only its unsaved note is left.
+  const gone = drafts[paper.id]?.gone;
   const title = paper.title || "Untitled paper";
   return (
     <li className="ok-card rounded-2xl space-y-2.5 [overflow-wrap:anywhere]">
@@ -292,11 +339,13 @@ function PaperItem({ saved }: { saved: SavedPaper }) {
             </>
           )}
         </div>
-        <button onClick={async () => { if (await remove(paper.id)) rescueFocus("lib-papers-heading"); }} aria-label={`Remove ${title} from library`} title="Remove from library" className={iconButton}>
-          <Trash2 className="w-4 h-4" />
-        </button>
+        {!gone && (
+          <button onClick={async () => { if (await remove(paper.id)) rescueFocus("lib-papers-heading"); }} aria-label={`Remove ${title} from library`} title="Remove from library" className={iconButton}>
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
       </div>
-      <PaperFolders saved={saved} />
+      {!gone && <PaperFolders saved={saved} />}
       <Note saved={saved} />
       <div className="empty:hidden"><Saving keys={[`paper:${paper.id}`, `folders:${paper.id}`]} /></div>
     </li>
@@ -304,7 +353,7 @@ function PaperItem({ saved }: { saved: SavedPaper }) {
 }
 
 function Export() {
-  const { page, folders, download } = useLibrary();
+  const { page, folders, drafts, download } = useLibrary();
   const { button, panel } = usePopover();
   const [format, setFormat] = useState<ExportFormat>("bibtex");
   const [notes, setNotes] = useState(false);
@@ -339,6 +388,9 @@ function Export() {
             <input type="checkbox" checked={notes} onChange={(event) => setNotes(event.target.checked)} className="accent-[#757baf]" />
             Include my notes
           </label>
+          {notes && Object.values(drafts).some((draft) => draft.trouble) && (
+            <p className="text-xs text-sec">Notes that aren’t saved are left out. The file has the stored ones.</p>
+          )}
           <button disabled={busy} className={`${primary} w-full`}>{busy ? "Preparing…" : "Download"}</button>
         </form>
       </div>
@@ -361,6 +413,7 @@ function Papers() {
         </div>
         <Export />
       </div>
+      <UnsavedNotes />
       {page.data.length === 0 ? (
         <div id="lib-saved-papers" className="ok-card rounded-2xl p-6 text-center text-xs text-mut" aria-busy={page.loading}>
           {page.loading ? "Loading…" : page.q ? "No saved papers match this filter."

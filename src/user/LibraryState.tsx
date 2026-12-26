@@ -4,12 +4,23 @@ import {
   type SavedSearch,
 } from "../api/library";
 import type { SearchRequest } from "../api/types";
+import { useDismiss } from "../components/overlay";
 import { sleep, WriteQueue, type QueueState } from "./queue";
 import { sessionEnded, setSignOutGuard, useAccount } from "./Session";
 
 export type LibraryStatus = "loading" | "ready" | "signed-out" | "unavailable" | "error";
 type Page = { folder: string | null; offset: number; q: string; data: SavedPaper[]; total: number; loading: boolean };
-type Ask = { text: string; confirm: string; answer: (yes: boolean) => void };
+type Ask = { id: string; text: string; confirm: string; note: string; answer: (yes: boolean) => void };
+
+/** A note the server has not confirmed. `trouble`: why it was refused. `gone`: its paper is no longer saved. */
+export type Draft = { saved: SavedPaper; text: string; trouble?: LibraryError; gone: boolean };
+
+/**
+ * What an edit of a note builds on. `base`: the server's text it started from, not one that was read since.
+ * `lost`: texts whose answer got lost, so that they may be stored. `gone`: the refusal, once the paper is no
+ * longer saved. `restore`: the person chose to save it again.
+ */
+type Edit = { base: string; lost: Set<string>; gone: LibraryError | null; restore: boolean };
 
 /** What is known of a saved paper. One that was just saved has no more than this until the server answers. */
 type Kept = Pick<SavedPaper, "note" | "folders"> & Partial<SavedPaper>;
@@ -48,35 +59,37 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   // Reloads asked for while one runs become one more, not one each.
   const reloading = useRef<"idle" | "running" | "again">("idle");
   // Notes typed but not handed to the queue yet.
-  const drafts = useRef(new Set<string>());
+  const typing = useRef(new Set<string>());
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // The same drafts for callbacks, which outlive a render.
+  const draftsNow = useRef(drafts);
+  const edits = useRef(new Map<string, Edit>());
   // Set once the person chose to sign out, so the browser does not ask again.
   const leaving = useRef(false);
   // True after the library was read once.
   const loaded = useRef(false);
   // Callbacks of the queue outlive a render: they reload through the newest one.
-  const latest = useRef<() => Promise<void>>(async () => {});
+  const latest = useRef<typeof refresh>(async () => {});
+  const latestTakeOut = useRef<typeof takeOut>(undefined);
+  // The question on screen. The next one waits for its answer.
+  const asking = useRef<Promise<unknown>>(Promise.resolve());
   // The library page is read again after changes that were stuck while it was read.
   const stale = useRef(false);
   const [foldersRead, setFoldersRead] = useState(false);
   const foldersNow = useRef(false);
   // The last refusal, shown in an open folder panel, which may cover the page's message.
   const [refusal, setRefusal] = useState("");
-  const [refusedNotes, setRefusedNotes] = useState<Record<string, string>>({});
-  // The text of refused notes, which a reload must not replace with the server's older one.
-  const refusedText = useRef(new Map<string, string>());
   // Cancels the account's work a moment after unmounting, so a remount (StrictMode) keeps it.
   const ending = useRef<number>(undefined);
   const queue = useRef<WriteQueue>(null);
   queue.current ??= new WriteQueue(life.current.signal, setWrites, (error) => {
     if (error.kind === "unavailable") setStatus("unavailable");
-    // A refused note stays on screen with its text, so the list is not read again over it,
-    // unless its paper is gone.
     if (error.kind === "missing") void latest.current();
     setRefusal(error.message);
     notify(error.message);
   });
   const writer = queue.current;
-  const unsaved = () => writer.busy || drafts.current.size > 0 || refusedText.current.size > 0;
+  const unsaved = () => writer.busy || typing.current.size > 0 || Object.keys(draftsNow.current).length > 0;
 
   const options = (signal = life.current.signal) => {
     // Another account may own the cookie now: nothing more is read or sent for this one.
@@ -108,13 +121,15 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     if (life.current.signal.aborted) return;
     const error = reason instanceof LibraryError ? reason : null;
     if (error?.kind === "unavailable") setStatus("unavailable");
+    // The folder was deleted elsewhere.
+    if (error?.kind === "missing") void latest.current(null);
     notify(error?.message ?? "Something went wrong in the library. Try again.");
   }
 
-  /** A refused note whose paper is gone is nothing left to save. */
-  function forget(id: string) {
-    refusedText.current.delete(id);
-    setRefusedNotes(({ [id]: _, ...others }) => others);
+  function keep(id: string, draft: Draft | null) {
+    const { [id]: _, ...others } = draftsNow.current;
+    draftsNow.current = draft ? { ...others, [id]: draft } : others;
+    setDrafts(draftsNow.current);
   }
 
   function remember(papers: SavedPaper[]) {
@@ -157,14 +172,12 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     }
     if (signal.aborted) return;
     if (!answer) return setPage((page) => ({ ...page, loading: false }));
-    const data = answer.data.map((saved) => refusedText.current.has(saved.paper.id)
-      ? { ...saved, note: refusedText.current.get(saved.paper.id)! } : saved);
-    setPage({ folder, offset, q, data, total: answer.meta.total, loading: false });
+    setPage({ folder, offset, q, data: answer.data, total: answer.meta.total, loading: false });
     if (folder === null && !q) setTotal(answer.meta.total);
-    remember(data);
+    remember(answer.data);
   }
 
-  async function refresh() {
+  async function refresh(shown = page.folder) {
     const signal = life.current.signal;
     try {
       const lists = await read(signal, () => Promise.all([library.folders(options()), library.searches(options())]));
@@ -174,7 +187,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       setFolders(folderList.data);
       setFoldersRead(true);
       setSearches(searchList.data);
-      const folder = folderList.data.some((f) => f.id === page.folder) ? page.folder : null;
+      const folder = folderList.data.some((f) => f.id === shown) ? shown : null;
       await loadPage(folder, folder === page.folder ? page.offset : 0);
       if (signal.aborted) return;
       loaded.current = true;
@@ -303,17 +316,21 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     reloading.current = "idle";
   }
 
-  function confirm(text: string, confirm: string) {
-    return new Promise<boolean>((answer) => setAsk({ text, confirm, answer }));
+  function confirm(text: string, confirm: string, note = "") {
+    const answer = asking.current.then(() =>
+      new Promise<boolean>((answer) => setAsk({ id: crypto.randomUUID(), text, confirm, note, answer })));
+    asking.current = answer;
+    return answer;
   }
 
   function countIn(folderIds: string[], change: number) {
     setFolders((folders) => folders.map((f) => folderIds.includes(f.id) ? { ...f, paper_count: f.paper_count + change } : f));
   }
 
-  function replace(saved: SavedPaper) {
-    remember([saved]);
-    setPage((page) => ({ ...page, data: page.data.map((s) => s.paper.id === saved.paper.id ? saved : s) }));
+  /** The note as the server has it. */
+  function setStored(id: string, note: string) {
+    setKnown((known) => typeof known[id] === "object" ? { ...known, [id]: { ...known[id], note } } : known);
+    setPage((page) => ({ ...page, data: page.data.map((s) => s.paper.id === id ? { ...s, note } : s) }));
   }
 
   /** Nothing is saved without an account, and the visitor is told so, in the sign-in window if it opens. */
@@ -372,10 +389,17 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   async function remove(id: string) {
     const saved = known[id];
     const note = typeof saved === "object" ? saved.note : null;
-    if (note !== "" && !(await confirm(
+    const noted = note !== "" || !!draftsNow.current[id]?.text;
+    if (noted && !(await confirm(
       note === null ? "Remove this paper and any note on it from your library?" : "Remove this paper and its note from your library?",
       "Remove",
     ))) return false;
+    latestTakeOut.current!(id, noted);
+    return true;
+  }
+
+  function takeOut(id: string, discardNote: boolean) {
+    const saved = known[id];
     const index = page.data.findIndex((s) => s.paper.id === id);
     const shown = page.data[index];
     const inFolders = typeof saved === "object" ? saved.folders : [];
@@ -387,49 +411,134 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     writer.add({
       key: `paper:${id}`,
       label: shown ? `removing “${titleOf(shown)}”` : "removing a paper",
-      run: (signal) => library.remove(options(signal), id),
-      // Its folders were not known, so their counts are read again.
-      done: () => {
-        forget(id);
+      run: async (signal) => {
+        try {
+          await library.remove(options(signal), id, discardNote);
+        } catch (reason) {
+          if (!(reason instanceof LibraryError) || reason.kind !== "has-note") throw reason;
+          // Saving a saved paper again changes nothing and answers with its note.
+          return library.save(options(signal), id);
+        }
+      },
+      done: (value) => {
+        if (value) return void askAgain(value as SavedPaper);
+        keep(id, null);
         notify("Removed from your library.");
+        // Its folders were not known, so their counts are read again.
         if (typeof saved !== "object" && loaded.current) void reload();
       },
-      undo: () => {
-        if (shown) setPage((page) => page.data.some((s) => s.paper.id === id) ? page
-          : { ...page, data: insert(page.data, index, shown), total: page.total + 1 });
-        count(1);
-        countIn(inFolders, 1);
-        setKnown((known) => ({ ...known, [id]: saved ?? true }));
-      },
+      undo,
     });
-    return true;
+    function undo() {
+      if (shown) setPage((page) => page.data.some((s) => s.paper.id === id) ? page
+        : { ...page, data: insert(page.data, index, shown), total: page.total + 1 });
+      count(1);
+      countIn(inFolders, 1);
+      setKnown((known) => ({ ...known, [id]: saved ?? true }));
+    }
+    /** The note was added elsewhere, so the person has not seen it yet. */
+    async function askAgain({ note }: SavedPaper) {
+      undo();
+      setStored(id, note);
+      if (!note || await confirm("This paper got a note elsewhere. Remove the paper and this note from your library?", "Remove", note)) {
+        latestTakeOut.current!(id, !!note);
+      }
+    }
   }
 
-  /** The text stays as typed, also when the server refuses it; only the newest waiting edit is sent. */
-  function setNote(saved: SavedPaper, note: string) {
+  latestTakeOut.current = takeOut;
+
+  /** Called when a note is opened for editing. An unsaved one goes on from where it started. */
+  function editNote({ paper, note }: SavedPaper) {
+    if (!draftsNow.current[paper.id]) edits.current.set(paper.id, { base: note, lost: new Set(), gone: null, restore: false });
+  }
+
+  /** While the person has to choose what happens to a refused note, further typing only changes the draft. */
+  function setNote(saved: SavedPaper, text: string) {
+    const draft = draftsNow.current[saved.paper.id];
+    if (draft?.trouble && (draft.gone || draft.trouble.kind === "note-changed")) keep(saved.paper.id, { ...draft, text });
+    else sendNote(saved, text);
+  }
+
+  /** The draft stays until the server confirmed it. Only the newest waiting edit is sent. */
+  function sendNote(saved: SavedPaper, text: string) {
     const id = saved.paper.id;
-    const settle = (message?: string) => {
-      if (message) refusedText.current.set(id, note);
-      else refusedText.current.delete(id);
-      setRefusedNotes(({ [id]: _, ...others }) => message ? { ...others, [id]: message } : others);
-    };
-    replace({ ...saved, note });
-    settle();
+    const edit = edits.current.get(id)!;
+    keep(id, { saved, text, gone: !!edit.gone });
     writer.add({
       key: `note:${id}`,
       merge: true,
       label: `the note on “${titleOf(saved)}”`,
-      run: (signal) => library.note(options(signal), id, note),
-      // A newer edit carries the whole text, so its success also ends an older refusal.
-      done: () => settle(),
-      undo: (error) => error.kind === "missing" ? forget(id) : settle(error.message),
+      run: async (signal) => {
+        if (edit.gone) {
+          if (!edit.restore) throw edit.gone;
+          remember([await library.save(options(signal), id)]);
+          edit.gone = null;
+          edit.restore = false;
+          edit.base = "";
+          if (loaded.current) void reload();
+        }
+        for (;;) {
+          try {
+            return await library.note(options(signal), id, text, edit.base);
+          } catch (reason) {
+            if (!(reason instanceof LibraryError)) throw reason;
+            if (reason.kind === "network" || reason.kind === "outage") edit.lost.add(text);
+            if (reason.stored === undefined) throw reason;
+            const own = edit.lost.has(reason.stored);
+            // The server said what is stored, so no answer is open any more.
+            edit.lost.clear();
+            if (!own) throw reason;
+            edit.base = reason.stored;
+          }
+        }
+      },
+      done: (value) => {
+        const { note } = value as SavedPaper;
+        edit.base = note;
+        edit.lost.clear();
+        setStored(id, note);
+        if (draftsNow.current[id]?.text === text) keep(id, null);
+      },
+      undo: (error) => {
+        edit.restore = false;
+        if (error.kind === "not-saved") {
+          edit.gone = error;
+          setKnown((known) => ({ ...known, [id]: false }));
+        }
+        if (error.stored !== undefined) setStored(id, error.stored);
+        const draft = draftsNow.current[id];
+        // If the text is another one, a newer edit is still to be sent.
+        if (draft?.text !== text) return;
+        // Of an erased note whose paper is gone, nothing is left to save.
+        if (edit.gone && !text) discardNote(id);
+        else keep(id, { ...draft, trouble: error, gone: !!edit.gone });
+      },
     });
+  }
+
+  /** Sends a refused note again. If it was changed elsewhere, it now replaces the text that was shown. */
+  function resendNote(id: string) {
+    const draft = draftsNow.current[id];
+    if (!draft?.trouble) return;
+    const edit = edits.current.get(id)!;
+    if (draft.trouble.stored !== undefined) edit.base = draft.trouble.stored;
+    edit.restore = draft.gone;
+    sendNote(draft.saved, draft.text);
+  }
+
+  function discardNote(id: string) {
+    const gone = draftsNow.current[id]?.gone;
+    keep(id, null);
+    if (!gone) return;
+    setPage((page) => ({ ...page, data: page.data.filter((s) => s.paper.id !== id) }));
+    void reload();
   }
 
   /** A note being typed counts as unsaved until it is handed to the queue. */
   function drafting(key: string, open: boolean) {
-    if (open) drafts.current.add(key);
-    else drafts.current.delete(key);
+    if (open) typing.current.add(key);
+    else typing.current.delete(key);
   }
 
   function file(id: string, folder: string, inside: boolean) {
@@ -571,7 +680,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
   else if (!csrf) shown = "signed-out";
 
   return {
-    status: shown, error, folders, searches, total, page, known, writes, ask, setAsk, refusedNotes, drafting,
+    status: shown, error, folders, searches, total, page, known, writes, ask, setAsk, drafts, drafting,
     refusal, foldersRead, readFolders,
     open, refresh: () => { setStatus("loading"); void refresh(); },
     loadPage: (folder: string | null, offset: number, q?: string) => void loadPage(folder, offset, q).catch(fail),
@@ -579,7 +688,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       writer.resume();
       if (stale.current) void latest.current();
     },
-    check, save, remove, setNote, file, createFolder, changeFolder, deleteFolder, saveSearch, deleteSearch, download,
+    check, save, remove, editNote, setNote, resendNote, discardNote, file, createFolder, changeFolder, deleteFolder, saveSearch, deleteSearch, download,
   };
 }
 
@@ -603,7 +712,7 @@ function Provider({ csrf, notify, children }: { csrf: string | null; notify: (me
           )}
         </div>
       )}
-      {value.ask && <Confirm ask={value.ask} close={() => value.setAsk(null)} />}
+      {value.ask && <Confirm key={value.ask.id} ask={value.ask} close={() => value.setAsk(null)} />}
     </LibraryContext.Provider>
   );
 }
@@ -659,23 +768,41 @@ export function LibraryNotice({ notice }: { notice: string }) {
   );
 }
 
+/** Scrolls if it is long, also with the keyboard. */
+export function StoredNote({ note }: { note: string }) {
+  return (
+    <div className="space-y-1 text-xs">
+      <p className="font-semibold text-sec">Stored note</p>
+      <p tabIndex={0} role="group" aria-label="Stored note"
+        className="max-h-40 overflow-y-auto rounded-xl ok-recessed-soft p-2.5 text-sec whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {note || "Empty"}
+      </p>
+    </div>
+  );
+}
+
 function Confirm({ ask, close }: { ask: Ask; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
+    // The browser would choose a note that is shown.
+    cancel.current!.focus();
     return () => element.close();
   }, []);
   function answer(yes: boolean) {
     ask.answer(yes);
     close();
   }
+  const dismiss = useDismiss(() => answer(false));
   return (
-    <dialog ref={dialog} role="alertdialog" aria-labelledby="confirm-text" onCancel={() => answer(false)}
+    <dialog ref={dialog} role="alertdialog" aria-labelledby="confirm-text" {...dismiss}
       className="ok-float rounded-2xl w-[calc(100%-2rem)] max-w-sm p-5 space-y-4 m-auto backdrop:bg-black/40 backdrop:backdrop-blur-[1px] [overflow-wrap:anywhere]">
       <p id="confirm-text" className="text-sm text-ink">{ask.text}</p>
+      {ask.note && <StoredNote note={ask.note} />}
       <div className="flex justify-end gap-2">
-        <button autoFocus onClick={() => answer(false)} className="px-3.5 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-sec">Cancel</button>
+        <button ref={cancel} onClick={() => answer(false)} className="px-3.5 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-sec">Cancel</button>
         <button onClick={() => answer(true)} className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#a35f70]">{ask.confirm}</button>
       </div>
     </dialog>

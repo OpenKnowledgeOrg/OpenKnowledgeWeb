@@ -3,7 +3,7 @@ import { LibraryError } from "../api/library";
 export interface Change {
   /** What it changes, such as `note:<paper>`, so that the page can mark it as saving. */
   key: string;
-  /** A waiting change with the same key is replaced by this one, such as an older edit of one note. */
+  /** Replaces every waiting change with the same key, such as older edits of one note. */
   merge?: boolean;
   /** What the change was, for "Not saved: …". */
   label: string;
@@ -58,11 +58,11 @@ export class WriteQueue {
   ) {}
 
   add(change: Change) {
-    // The first change may already be on its way, so only a waiting one is replaced.
-    const waiting = !change.merge ? -1
-      : this.changes.findIndex((c, i) => c.merge && c.key === change.key && (i > 0 || !this.running));
-    if (waiting >= 0) this.changes[waiting] = change;
-    else this.changes.push(change);
+    // The first change may already be on its way, so only waiting ones are replaced.
+    if (change.merge) {
+      this.changes = this.changes.filter((c, i) => !c.merge || c.key !== change.key || (i === 0 && this.running));
+    }
+    this.changes.push(change);
     this.added++;
     this.report();
     void this.pump();

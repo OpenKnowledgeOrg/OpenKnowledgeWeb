@@ -17,7 +17,7 @@ type Session = {
 };
 
 /** Null means refused. Throws if the session could not be read. */
-async function readSession(signal: AbortSignal): Promise<Session | null> {
+export async function readSession(signal: AbortSignal): Promise<Session | null> {
   const response = await fetch("/api/v1/session", { ...sameOrigin, signal });
   if (response.status === 403) return null;
   if (!response.ok) throw new Error();
@@ -191,8 +191,15 @@ export function SessionProvider({ children, notify }: {
       guarding.current = false;
       if (!go) return;
       setSigningOut(true);
+      // Nothing can be typed that would be lost: the page is replaced in every case.
+      document.body.inert = true;
+      // Also if it comes back from the back cache.
+      window.addEventListener("pageshow", (event) => { if (event.persisted) location.replace("/"); });
       try {
         await signOut(session.csrf_token, session.mode === "workos");
+        // Still here after this: the provider does not answer, or the browser's Stop button was used.
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
+        throw new Error();
       } catch {
         // Start a fresh document so no private state outlives a session that may have ended.
         try {
