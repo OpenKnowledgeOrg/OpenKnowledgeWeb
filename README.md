@@ -18,7 +18,7 @@ never holds a folder, paper or search. Every other view is at `/`.
 Each build type-checks the app and replaces `dist/`.
 
 - `npm run build` serves the production app at `/` with a same-origin API under `/api/v1`.
-- `npm run build:preview` builds a static preview at `/` without API requests or sign-in.
+- `npm run build:preview` builds a static preview at `/` with example data and a simulated sign-in.
 - `npm run build:pages` builds the same preview at `/OpenKnowledgeWeb/`.
 
 Run `npm run preview` to inspect the last build. For Pages, pass
