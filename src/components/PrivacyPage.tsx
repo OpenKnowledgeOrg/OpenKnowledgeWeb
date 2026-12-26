@@ -81,14 +81,15 @@ export function PrivacyPage() {
               <li>
                 <strong className="text-ink">Feedback, if you send it.</strong> We keep the topic, your message, the
                 page and the details the form shows before you send it, such as a search you choose to include, and
-                your email address only if you enter one, for 365 days. We link it to your account only if you tick
-                that we may contact you about it. Then we answer at your account&rsquo;s email address, and deleting your
-                account deletes the feedback too.
+                your email address only if you enter one, for 365 days. We use it to fix problems and to answer you.
+                Only our team can read it. We link it to your account only if you tick that we may contact you about
+                it. Then we answer at your account&rsquo;s email address, and deleting your account deletes the feedback
+                too.
               </li>
             </ul>
             <p>
               The legal basis under the GDPR is our legitimate interest in running a working and secure search for
-              scholarly papers (Art. 6(1)(f)). For your account and your library, it is providing the service you
+              scholarly papers, improving it with your feedback and answering you (Art. 6(1)(f)). For your account and your library, it is providing the service you
               asked for (Art. 6(1)(b)).
             </p>
           </Section>
