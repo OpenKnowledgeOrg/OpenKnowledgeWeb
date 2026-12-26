@@ -7,11 +7,17 @@
  */
 
 export type Direction = "out" | "in" | "both";
-export type FrontierSelection = "stratified_velocity" | "citation_velocity" | "corpusid";
+/** Which papers a hop keeps when `max_nodes` cuts it: those with the lowest IDs. */
+export type FrontierSelection = "corpusid";
+/** The listings that share a node: those of one version of a paper, or of all versions of a work. */
+export type DuplicateLayer = "version" | "work";
 export type ClusteringMethod =
   | "hybrid_leiden" | "leiden" | "bib_cocitation" | "embedding_knn" | "openalex_hierarchy" | "paris";
 export type OKScorePreset = "balanced" | "foundational" | "recent_rising" | "custom";
+/** The signals that a request can weigh. */
 export type SignalName = "relevance" | "recency_velocity" | "graph_authority" | "archetype_boost";
+/** A signal in a response. A newer server can send names that are missing here. */
+export type ReportedSignal = SignalName | (string & {});
 export type LabelSource = "ctfidf" | "llm";
 /** How a paper got into the graph: requested, over citations, or by similarity to the seeds. */
 export type DiscoverySource = "seed" | "citation" | "semantic_ann";
@@ -35,7 +41,7 @@ export interface GraphExploreRequest {
   k?: number;
   /** Default "both". */
   direction?: Direction;
-  /** Default "stratified_velocity". */
+  /** Default "corpusid". */
   frontier_selection?: FrontierSelection;
   /** 1 to 4096, counting the seeds. Default 500. */
   max_nodes?: number;
@@ -48,22 +54,28 @@ export interface GraphExploreRequest {
   expansion_year_max?: number | null;
   /** Default "hybrid_leiden". */
   clustering_method?: ClusteringMethod;
-  /** Layers of the hierarchy, 1 to 4. Default 2. */
+  /** Layers of the hierarchy at most, 1 to 4, since one that splits no cluster is left out. Default 2. */
   layers?: number;
   /** Default "balanced". */
   score_preset?: OKScorePreset;
   /** Required with the "custom" preset and refused with any other. Not negative, not all zero. */
   custom_weights?: Partial<Record<SignalName, number>> | null;
-  /** Default true. */
+  /** Default true. The server decides whether a language model may improve the labels. */
   include_labels?: boolean;
-  /** Waits for generated labels. Default false, which gives labels made of keyphrases. */
-  allow_llm_labels?: boolean;
 }
 
 /** What produced a response. A null model means that its signal was not used. */
 export interface GraphProvenance {
   /** Release per source, null if the source did not state it. */
   releases: Record<string, string | null>;
+  /** The verified duplicate groups behind the nodes. Null if every listing is a node of its own. */
+  duplicate_layer: DuplicateLayer | null;
+  group_build: number | null;
+  /**
+   * The node that stands for each requested seed. With duplicate groups that can be another listing
+   * of the same paper, and two seeds can share one. Seeds that the store lacks are absent.
+   */
+  seed_nodes: Record<CorpusId, CorpusId>;
   /** Behind similar papers, clusters or scores, which never mix two models. */
   embedding_model: string | null;
   intent_model: string | null;
@@ -84,28 +96,33 @@ export interface GraphProvenance {
 }
 
 export interface ScoreSignalDetail {
-  signal: SignalName;
+  signal: ReportedSignal;
   available: boolean;
   raw: number | null;
   /** 0 to 1. */
   normalized: number | null;
+  /** Stands in for the missing value of a signal that other papers have, 0 to 1. It was not measured. */
+  assumed: number | null;
   /** As in the preset or `custom_weights`. Only the ratios between signals matter. */
   requested_weight: number;
-  /** The share of the total after unavailable signals gave up theirs, 0 to 1. */
+  /** The share of the total after signals without a measured or assumed value gave up theirs, 0 to 1. */
   weight_effective: number;
-  /** `normalized` times `weight_effective`. The contributions add up to the total. */
+  /** `weight_effective` times the normalized or assumed value. */
   contribution: number;
   explanation: string;
 }
 
 export interface NodeOKScore {
-  /** 0 to 1. */
+  /** The sum of the contributions, times the retraction factor if there is one. 0 to 1. */
   total: number;
   /** The total on a scale from 0 to 5, rounded for display. */
   display_score: number;
   preset: OKScorePreset;
-  active_signals: SignalName[];
-  missing_signals: SignalName[];
+  /** Null unless the paper is known to be retracted. */
+  retraction_factor: number | null;
+  /** Measured for this paper. An assumed value leaves a signal missing. */
+  active_signals: ReportedSignal[];
+  missing_signals: ReportedSignal[];
   breakdown: ScoreSignalDetail[];
 }
 
@@ -118,7 +135,7 @@ export interface NodeArchetype {
 export interface GraphNode {
   id: CorpusId;
   discovery_source: DiscoverySource;
-  /** 0 for seeds only. A paper found by similarity counts as one step away. */
+  /** 0 for the nodes of seeds only. A paper found by similarity counts as one step away. */
   hop: number;
   title: string | null;
   year: number | null;
@@ -157,7 +174,7 @@ export interface ClusterSummary {
   member_ids: CorpusId[];
   representative_ids: CorpusId[];
   keyphrases: string[];
-  /** Empty if labels were not requested or no member has usable text. */
+  /** Empty if labels were not requested or no member has a usable title. */
   label: string;
   /** Like the label, plain text that a model can have written. */
   summary: string | null;

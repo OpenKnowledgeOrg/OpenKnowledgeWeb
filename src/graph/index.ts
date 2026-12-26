@@ -1,6 +1,6 @@
 /** Everything a view needs to request and describe a citation graph. */
 
-import type { ArchetypeTag, ClusterLayer, DiscoverySource, GraphNode, NodeOKScore, SignalName } from "../api/graphTypes";
+import type { ArchetypeTag, ClusterLayer, DiscoverySource, GraphNode, NodeOKScore, ReportedSignal, SignalName } from "../api/graphTypes";
 
 export { exploreGraph, GraphError } from "../api/graphClient";
 export type * from "../api/graphTypes";
@@ -31,41 +31,44 @@ export const SIGNAL_LABELS: Record<SignalName, string> = {
 };
 
 export interface ScoreRow {
-  signal: SignalName;
+  signal: ReportedSignal;
   label: string;
-  /** For example "80% × 50% weight", or "Not available". */
+  /** For example "80% × 50% weight", "Assumed 40% × 25% weight" if it was not measured, or "Not available". */
   text: string;
-  /** What the signal adds to the total, null if it is not available. */
+  /** What the signal adds to the total before any retraction factor, null if it has no value. */
   contribution: number | null;
   explanation: string;
 }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-/** Lists the signals of a score by their contribution, the unavailable ones last. */
+// A newer server can send a signal that this version does not know.
+const isNamed = (signal: ReportedSignal): signal is SignalName => Object.hasOwn(SIGNAL_LABELS, signal);
+
+/** Lists the signals of a score by their contribution, those without a value last. */
 export function formatScoreBreakdown(score: NodeOKScore): ScoreRow[] {
   return score.breakdown
-    .map(({ signal, available, normalized, weight_effective, contribution, explanation }): ScoreRow => {
-      // A newer server can send a signal that this version does not know.
-      const label = SIGNAL_LABELS[signal] ?? signal;
-      return available && normalized !== null
-        ? {
-            signal,
-            label,
-            text: `${percent(normalized)} × ${percent(weight_effective)} weight`,
-            contribution,
-            explanation,
-          }
-        : { signal, label, text: "Not available", contribution: null, explanation };
+    .map(({ signal, normalized, assumed, weight_effective, contribution, explanation }): ScoreRow => {
+      const label = isNamed(signal) ? SIGNAL_LABELS[signal] : signal;
+      const value = normalized ?? assumed;
+      if (value === null) return { signal, label, text: "Not available", contribution: null, explanation };
+      const text = `${percent(value)} × ${percent(weight_effective)} weight`;
+      return { signal, label, text: normalized === null ? `Assumed ${text}` : text, contribution, explanation };
     })
     .sort((a, b) => (b.contribution ?? -1) - (a.contribution ?? -1));
 }
 
 /** Names a paper's clusters from coarse to fine, for example "Machine Learning › Cluster 3". */
 export function clusterPathLabel(node: Pick<GraphNode, "cluster_path">, hierarchy: ClusterLayer[]): string {
+  const labels = node.cluster_path.map((id, depth) =>
+    hierarchy[depth]?.clusters.find(c => c.cluster_id === id)?.label.trim());
   return node.cluster_path
-    .map((id, depth) => hierarchy[depth]?.clusters.find(c => c.cluster_id === id)?.label.trim() || `Cluster ${id + 1}`)
-    // A cluster that the next layer leaves whole often keeps its label.
-    .filter((label, depth, labels) => label !== labels[depth - 1])
+    .flatMap((id, depth) => {
+      const label = labels[depth];
+      // Numbers start again in each layer, so the same one names another cluster.
+      if (!label) return `Cluster ${id + 1}`;
+      // A cluster that the next layer leaves whole often keeps its label.
+      return label === labels[depth - 1] ? [] : label;
+    })
     .join(" › ");
 }
