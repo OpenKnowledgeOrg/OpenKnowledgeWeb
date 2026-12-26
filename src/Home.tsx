@@ -33,7 +33,7 @@ import {
 } from "./components/FeaturesSections";
 import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
-import { GRAPH_ENABLED } from "./features";
+import { GRAPH_ENABLED, LIBRARY_URL } from "./features";
 import { useShownError } from "./search/useShownError";
 import { AccountButton, REQUEST_ACCOUNT_URL } from "./user/Session";
 
@@ -113,7 +113,7 @@ function HomeHeader({
   const isHome = page === "home";
   const isPlatform = page === "features";
   return (
-    <header id="home-header" className="home-frosted-nav sticky top-0 z-40 px-4 sm:px-8 h-16 grid grid-cols-3 items-center">
+    <header id="home-header" className="home-frosted-nav sticky top-0 z-40 px-4 sm:px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
       <div className="flex items-center">
         <button
           type="button"
@@ -121,15 +121,15 @@ function HomeHeader({
           className="flex items-center gap-2.5 focus:outline-none"
         >
           <BrandMark />
-          <span className="font-display font-bold text-base text-ink tracking-tight">OpenKnowledge</span>
+          <span className="max-sm:sr-only font-display font-bold text-base text-ink tracking-tight">OpenKnowledge</span>
         </button>
       </div>
 
-      <nav className="hidden md:flex items-center justify-center gap-2" aria-label="Main">
+      <nav className="flex items-center justify-center gap-2" aria-label="Main">
         <button
           type="button"
           onClick={() => onNavigate("home")}
-          className={isHome ? NAV_ACTIVE : NAV_INACTIVE}
+          className={`max-md:hidden ${isHome ? NAV_ACTIVE : NAV_INACTIVE}`}
           style={isHome ? ACTIVE_PILL : undefined}
           aria-current={isHome ? "page" : undefined}
         >
@@ -138,12 +138,23 @@ function HomeHeader({
         <button
           type="button"
           onClick={() => onNavigate("features")}
-          className={isPlatform ? NAV_ACTIVE : NAV_INACTIVE}
+          className={`max-md:hidden ${isPlatform ? NAV_ACTIVE : NAV_INACTIVE}`}
           style={isPlatform ? ACTIVE_PILL : undefined}
           aria-current={isPlatform ? "page" : undefined}
         >
           Platform
         </button>
+        <a
+          href={LIBRARY_URL}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onNavigate("library");
+          }}
+          className={NAV_INACTIVE}
+        >
+          Library
+        </a>
       </nav>
 
       <div className="flex items-center justify-end gap-2">

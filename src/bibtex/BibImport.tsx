@@ -45,7 +45,7 @@ const link = "hover:underline text-[var(--accent-primary-text)]";
 const save = "shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg ok-recessed text-[11px] font-semibold text-sec disabled:opacity-60";
 
 function paperUrl(paper: Paper) {
-  return `#q=${encodeURIComponent(`corpusid:${paper.id}`)}`;
+  return `${import.meta.env.BASE_URL}#q=${encodeURIComponent(`corpusid:${paper.id}`)}`;
 }
 
 function PaperLink({ paper }: { paper: Paper }) {

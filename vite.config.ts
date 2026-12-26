@@ -5,19 +5,21 @@ import { defineConfig, type Plugin } from "vite";
 // Dev login requires a direct connection. Keep the browser host and mark forwarded requests.
 const proxy = { "/api": { target: "http://127.0.0.1:8110", changeOrigin: false, xfwd: true } };
 
-// The backend and GitHub Pages have no fallback route, so /privacy/ needs a file of its own.
-const privacyPage: Plugin = {
-  name: "privacy-page",
+// The backend and GitHub Pages have no fallback route, so these addresses need a file of their own.
+const pages: Plugin = {
+  name: "pages",
   enforce: "post",
   generateBundle(_, bundle) {
     const shell = bundle["index.html"];
     if (shell?.type !== "asset") throw new Error("Missing index.html");
-    this.emitFile({ type: "asset", fileName: "privacy/index.html", source: shell.source });
+    for (const page of ["privacy", "library"]) {
+      this.emitFile({ type: "asset", fileName: `${page}/index.html`, source: shell.source });
+    }
   },
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), privacyPage],
+  plugins: [react(), tailwindcss(), pages],
   server: { proxy },
   preview: { proxy },
 });

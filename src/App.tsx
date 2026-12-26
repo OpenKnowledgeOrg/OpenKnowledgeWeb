@@ -13,6 +13,7 @@ import { AccountButton, SessionProvider } from "./user/Session";
 import { LibraryPage } from "./user/LibraryPage";
 import { LibraryProvider, useLibrary } from "./user/LibraryState";
 
+const TITLE = document.title;
 const tabs = { list: "List", clusters: "Communities", graph: "Graph", library: "Library" } as const;
 
 function LibraryCount() {
@@ -84,15 +85,15 @@ function WorkspaceHeader({ view, dark, toggleTheme, state, onSearch, onNavigate 
 }
 
 export function App() {
-  const [state, navigate] = useUrlState();
-  const [panel, setPanel] = useState<Exclude<HomeView, "bib"> | null>(null);
+  const { state, navigate, library, openLibrary, leaveLibrary } = useUrlState();
+  const [panel, setPanel] = useState<Exclude<HomeView, "bib" | "library"> | null>(null);
   const [bib, setBib] = useState(false);
   const [dark, setDark] = useState(false);
   const [paperId, setPaperId] = useState<string>();
   const [message, setMessage] = useState("");
   const timer = useRef<number>(undefined);
   const { result, retry } = useSearch(state);
-  const view = panel ?? (state.q ? "list" : "home");
+  const view = library ? "library" : panel ?? (state.q ? "list" : "home");
   const canvas = view === "clusters" || view === "graph";
 
   useEffect(() => {
@@ -101,6 +102,7 @@ export function App() {
     return () => { window.removeEventListener("popstate", back); window.clearTimeout(timer.current); };
   }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
+  useEffect(() => { document.title = library ? "Library — OpenKnowledge" : TITLE; }, [library]);
 
   function notify(text: string) {
     window.clearTimeout(timer.current);
@@ -110,9 +112,13 @@ export function App() {
 
   function open(next: HomeView, id?: string) {
     if (next === "bib") return setBib(true);
-    if (next === "home") navigate(EMPTY_STATE);
-    setPaperId(id);
-    setPanel(next);
+    if (next === "library") openLibrary();
+    else {
+      if (next === "home") navigate(EMPTY_STATE);
+      else leaveLibrary();
+      setPaperId(id);
+      setPanel(next);
+    }
     window.scrollTo(0, 0);
   }
 
