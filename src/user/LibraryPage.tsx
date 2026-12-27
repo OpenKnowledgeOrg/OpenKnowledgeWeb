@@ -13,6 +13,7 @@ import { EMPTY_STATE, stateFromRequest, type SearchState } from "../search/param
 import { accent, colour, FolderForm, FolderPicker, iconButton, primary, rescueFocus, Saving, useFocusBack } from "./Folders";
 import { LibraryNotice, StoredNote, useLibrary } from "./LibraryState";
 import { AccountButton, useAccount } from "./Session";
+import { useZoteroSend } from "./ZoteroSend";
 
 const countClass = "font-mono-metric text-[11px] px-1.5 py-0.5 rounded-full ok-recessed text-sec";
 const paperCountClass = "font-mono-metric text-xs font-semibold px-2 py-0.5 rounded-full ok-recessed text-sec";
@@ -371,7 +372,8 @@ function PaperItem({ saved, onSearch }: { saved: SavedPaper; onSearch: (state: S
 
 function Export() {
   const { page, folders, drafts, download } = useLibrary();
-  const { button, panel } = usePopover();
+  const { button, panel, close } = usePopover();
+  const zotero = useZoteroSend(page.folder, close);
   const [format, setFormat] = useState<ExportFormat>("bibtex");
   const [notes, setNotes] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -410,7 +412,9 @@ function Export() {
           )}
           <button disabled={busy} className={`${primary} w-full`}>{busy ? "Preparing…" : "Download"}</button>
         </form>
+        {zotero.button}
       </div>
+      {zotero.window}
     </>
   );
 }
