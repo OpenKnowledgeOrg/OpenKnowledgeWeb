@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AuthorPage as Page } from "../api/authors";
 import { PaperBrowser, Pager, primary } from "../components/Results";
-import { reportAuthor, useFeedback } from "../feedback/Feedback";
+import { reportAuthor, ReportLink, useFeedback } from "../feedback/Feedback";
 import type { HomeView } from "../Home";
 import { useShownError } from "../search/useShownError";
 import { AuthorLinks } from "./AuthorNames";
@@ -144,6 +144,7 @@ export function AuthorPage({ author, focus, onChange, onNavigate, notify, notice
               ) : (
                 <button className={primary} onClick={() => { retry(); works.current?.focus({ preventScroll: true }); }}>Try again</button>
               )}
+              <ReportLink reference={error.reference} />
             </div>
           )}
           {page && papers.length === 0 && (

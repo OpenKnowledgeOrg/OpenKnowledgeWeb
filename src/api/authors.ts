@@ -1,4 +1,5 @@
 import { busy, read, SearchError } from "./client";
+import { failed, referenceOf } from "./failures";
 import type { Paper } from "./types";
 
 export type AuthorSort = "citations" | "year";
@@ -45,10 +46,10 @@ export async function authorPage(id: string, sort: AuthorSort, offset: number, s
   }
   if (response.status === 400) throw new SearchError("invalid", "This page of papers can’t be shown.");
   if (response.status === 429) throw busy(response);
-  if (!response.ok) throw new SearchError("unavailable", "Author pages are temporarily unavailable. Try again in a moment.");
+  if (!response.ok) throw new SearchError("unavailable", "Author pages are temporarily unavailable. Try again in a moment.", failed(response));
   const page: AuthorPage | null = await response.json().catch(() => null);
   if (page?.id !== id || !page.meta || ![page.papers, page.names, page.years, page.fields, page.venues].every(Array.isArray)) {
-    throw new SearchError("unexpected", "The server sent an author page we couldn’t read.");
+    throw new SearchError("unexpected", "The server sent an author page we couldn’t read.", referenceOf(response));
   }
   return page;
 }

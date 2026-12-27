@@ -5,6 +5,7 @@ import {
 } from "../api/library";
 import type { SearchRequest } from "../api/types";
 import { useDismiss } from "../components/overlay";
+import { ReportLink } from "../feedback/Feedback";
 import { sleep, WriteQueue, type QueueState } from "./queue";
 import { sessionEnded, setSignOutGuard, useAccount } from "./Session";
 
@@ -41,7 +42,7 @@ function insert<T>(list: T[], index: number, item: T) {
 function useLibraryState(csrf: string | null, notify: (message: string) => void) {
   const { sessionReady, accountsAvailable, signIn } = useAccount();
   const [status, setStatus] = useState<LibraryStatus>("loading");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Pick<LibraryError, "message" | "reference">>({ message: "" });
   const [folders, setFolders] = useState<Folder[]>([]);
   const [searches, setSearches] = useState<SavedSearch[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -197,7 +198,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       if (signal.aborted) return;
       const error = reason instanceof LibraryError ? reason : null;
       setStatus(error?.kind === "unavailable" ? "unavailable" : "error");
-      setError(error?.message ?? "The library is temporarily unavailable. Try again in a moment.");
+      setError(error ?? { message: "The library is temporarily unavailable. Try again in a moment." });
     }
   }
 
@@ -703,10 +704,11 @@ function Provider({ csrf, notify, children }: { csrf: string | null; notify: (me
       {children}
       {stopped.length > 0 && (
         <div role="alert" id="lib-unsaved" className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 ok-float rounded-2xl px-4 py-3 w-max max-w-[calc(100vw-2rem)] flex flex-wrap items-center gap-3 text-xs text-ink [overflow-wrap:anywhere]">
-          <span className="min-w-0 flex-1">
+          <span className="min-w-48 flex-1">
             Not saved: {stopped.slice(0, 2).map((s) => s.label).join(", ")}
             {stopped.length > 2 && ` and ${stopped.length - 2} more`}. {reason?.message}
           </span>
+          <ReportLink reference={reason?.reference} />
           {reason?.kind !== "signed-out" && (
             <TryAgain />
           )}
@@ -763,6 +765,7 @@ export function LibraryNotice({ notice }: { notice: string }) {
       <span>
         {stopped ? `${stopped === 1 ? "1 library change isn’t" : `${stopped.toLocaleString()} library changes aren’t`} saved yet. ${writes.reason?.message ?? ""}` : notice}
       </span>
+      <ReportLink reference={writes.reason?.reference} />
       {stopped > 0 && writes.reason?.kind !== "signed-out" && <TryAgain />}
     </div>
   );

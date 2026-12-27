@@ -4,6 +4,7 @@ import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
 import { MAX_NAME } from "../api/library";
 import { SEMANTIC_SORT } from "../features";
+import { ReportLink } from "../feedback/Feedback";
 import { EMPTY_STATE, searchRequest, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { useShownError } from "../search/useShownError";
@@ -91,6 +92,7 @@ function Inspector({ paper, snapshot, onRetry, ...actions }: Pick<Props, "notify
       ) : (
         <button className={primary} onClick={() => { setResult(undefined); setAttempt(n => n + 1); }}>Try again</button>
       )}
+      <ReportLink reference={error.reference} />
     </div>
   );
 }
@@ -237,6 +239,7 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
                 Try again
               </button>
             )}
+            <ReportLink reference={error.reference} />
             {error.kind === "invalid" && state.offset > 0 && (
               <button className={primary} onClick={() => page(0)}>
                 Go to the first page

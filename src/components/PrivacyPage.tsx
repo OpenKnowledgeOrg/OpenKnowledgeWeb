@@ -86,9 +86,9 @@ export function PrivacyPage() {
                 <strong className="text-ink">Feedback, if you send it.</strong> We keep the topic, your message, the
                 page and the details the form shows before you send it, such as a search you choose to include, and
                 your email address only if you enter one, for 365 days. We use it to fix problems and to answer you.
-                Only our team can read it. We link it to your account only if you tick that we may contact you about
-                it. Then we answer at your account&rsquo;s email address, and deleting your account deletes the feedback
-                too.
+                Only our team can read it. If you include an error reference, we can use it to find the log entry of
+                that error. We link feedback to your account only if you tick that we may contact you about it. Then we
+                answer at your account&rsquo;s email address, and deleting your account deletes the feedback too.
               </li>
             </ul>
             <p>

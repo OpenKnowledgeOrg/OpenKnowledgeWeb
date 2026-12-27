@@ -6,6 +6,7 @@ import {
 import { withIds } from "../api/authors";
 import { AuthorNames } from "../author/AuthorNames";
 import { PANEL, usePopover } from "../components/overlay";
+import { ReportLink } from "../feedback/Feedback";
 import { stateFromRequest, type SearchState } from "../search/params";
 import { accent, colour, FolderForm, FolderPicker, iconButton, primary, rescueFocus, Saving, useFocusBack } from "./Folders";
 import { LibraryNotice, StoredNote, useLibrary } from "./LibraryState";
@@ -258,11 +259,12 @@ function Note({ saved }: { saved: SavedPaper }) {
           className="space-y-2">
           <p className={`text-xs ${notSaved}`}>Not saved: {trouble.message}</p>
           {!draft.gone && <StoredNote note={stored} />}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button onClick={resend} className={primary}>
               {draft.gone ? "Save paper with this note" : trouble.stored !== undefined ? "Replace with my note" : "Try again"}
             </button>
             <button onClick={discard} className={quiet}>{draft.gone || !stored ? "Discard note" : "Keep stored note"}</button>
+            <ReportLink reference={trouble.reference} />
           </div>
         </div>
       )}
@@ -494,8 +496,11 @@ export function LibraryPage({ onSearch }: { onSearch: (state: SearchState) => vo
       {status === "unavailable" && <Message><p>The library isn’t available here.</p></Message>}
       {status === "error" && (
         <Message>
-          <p role="alert">{error}</p>
-          <button className={primary} onClick={refresh}>Try again</button>
+          <div role="alert" className="space-y-3">
+            <p>{error.message}</p>
+            <button className={primary} onClick={refresh}>Try again</button>
+            <ReportLink reference={error.reference} />
+          </div>
         </Message>
       )}
       {status === "ready" && (

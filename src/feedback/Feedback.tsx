@@ -1,6 +1,7 @@
 import { init, open } from "feedback-kit";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
+import { recentReference } from "../api/failures";
 import { stateFromUrl } from "../search/params";
 import { sameOrigin } from "../user";
 import { useSessionFeedback } from "../user/Session";
@@ -11,18 +12,23 @@ const KINDS = {
   problem: "Something doesn’t work",
 };
 
-type Known = { feedback: boolean | undefined; signedIn: boolean };
+type Known = { feedback: boolean | undefined; csrf: string | null };
 
 let started = false;
-// Asked each time the form opens: signed in, a tick to be contacted through the account replaces the address.
-let signedIn = false;
+// Asked each time the form opens: signed in, a tick to be contacted through the account replaces the address. The
+// session's token goes with a ticked entry, so that it is never linked to an account chosen since in another tab.
+let token: string | null = null;
 
 function start() {
   if (started) return;
   started = true;
   init({
     endpoint: "/api/v1/feedback", app: "openknowledge", lang: "en", kinds: KINDS, button: false,
-    account: () => signedIn,
+    account: () => token !== null && { "X-CSRF-Token": token },
+    texts: {
+      // Also shown when the server refuses the token of an earlier session.
+      failed: "Not sent. Your text is still here. If you changed accounts, remove the contact tick and send it again, or copy your text and reload the page.",
+    },
   });
 }
 
@@ -30,9 +36,9 @@ function start() {
 async function readFeedback(signal: AbortSignal): Promise<Known | undefined> {
   try {
     const response = await fetch("/api/v1/session", { ...sameOrigin, signal });
-    if (!response.ok) return response.status === 403 ? { feedback: false, signedIn: false } : undefined;
-    const { feedback, authenticated }: { feedback?: unknown; authenticated?: unknown } = await response.json();
-    return { feedback: feedback === true, signedIn: authenticated === true };
+    if (!response.ok) return response.status === 403 ? { feedback: false, csrf: null } : undefined;
+    const { feedback, csrf_token: csrf }: { feedback?: unknown; csrf_token?: unknown } = await response.json();
+    return { feedback: feedback === true, csrf: typeof csrf === "string" ? csrf : null };
   } catch {
     return undefined;
   }
@@ -67,39 +73,61 @@ export function useFeedback(): boolean | undefined {
   }, [outside, preview]);
   const known = shared ?? own;
   const available = preview ? false : known?.feedback;
-  const person = known?.signedIn === true;
+  const csrf = known?.csrf ?? null;
   useEffect(() => {
-    signedIn = person;
+    token = csrf;
     if (available) start();
-  }, [available, person]);
+  }, [available, csrf]);
   return available;
 }
 
 /** The form about one author page. The ID starts ticked, since the report is about it, and can be removed. */
 export function reportAuthor(id: string) {
   // The page's own title holds the name, which would stay without the ID.
-  open({ kind: "paper_data", context: { title: "Author page" }, details: { "Author ID": id } });
-  // The kit can only offer details unticked.
-  const box = document.querySelector("[data-feedback-kit]")?.shadowRoot
-    ?.querySelector<HTMLInputElement>("input[type=checkbox]:not([name])");
-  if (box && !box.checked) box.click();
+  open({ kind: "paper_data", context: { title: "Author page" }, details: { "Author ID": id }, ticked: ["Author ID"] });
 }
 
-/** The form, about one paper if given. The search is offered, sent only if ticked. */
-export function openFeedback(paperId?: string) {
+const REFERENCE = "Error reference";
+
+/** What the form offers and sends only if ticked. */
+function offered(reference: string | undefined) {
   const search = stateFromUrl(location.hash).q;
-  const details = search ? { Search: search } : {};
+  return { ...(reference && { [REFERENCE]: reference }), ...(search && { Search: search }) };
+}
+
+/** The form, about one paper if given. */
+export function openFeedback(paperId?: string) {
+  const details = offered(recentReference());
   open(paperId ? { kind: "paper_data", context: { "Paper ID": paperId }, details } : { details });
 }
 
-/** The button on every page. Nothing while the server stores no feedback. */
+/** The form about one error, with its reference ticked. */
+function reportProblem(reference: string) {
+  open({ kind: "problem", details: offered(reference), ticked: [REFERENCE] });
+}
+
+/** For a message about an unexpected error. Nothing without a reference or while the server stores no feedback. */
+export function ReportLink({ reference }: { reference: string | undefined }) {
+  const available = useFeedback();
+  if (!reference || !available) return null;
+  return (
+    <button type="button" onClick={() => reportProblem(reference)} className="px-2 py-1 text-xs font-semibold underline hover:text-ink">
+      Report this problem
+    </button>
+  );
+}
+
+/**
+ * The button on every page, placed after its content. It has its own room at the end of the page and sticks to the
+ * window before that, so it never covers the last controls. Nothing while the server stores no feedback.
+ */
 export function FeedbackButton({ raised = false }: { raised?: boolean }) {
   if (!useFeedback()) return null;
   return (
     <button
       type="button"
       onClick={() => openFeedback()}
-      className={`fixed right-4 ${raised ? "bottom-20" : "bottom-5"} z-40 ok-float rounded-full px-3.5 py-2 text-xs font-semibold text-ink inline-flex items-center gap-1.5 hover:opacity-90`}
+      className={`${raised ? "fixed right-4 bottom-20" : "sticky bottom-5 self-end shrink-0 mt-2 mr-4 mb-5"} z-40 ok-float rounded-full px-3.5 py-2 text-xs font-semibold text-ink inline-flex items-center gap-1.5 hover:opacity-90`}
     >
       <MessageSquare className="w-3.5 h-3.5 text-[#757baf]" aria-hidden="true" />
       Feedback
