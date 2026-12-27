@@ -406,29 +406,29 @@ export function FaqSection() {
 }
 
 const SUPPORTERS = [
-  { name: "University of Zurich", href: "https://www.uzh.ch/en.html", logo: uzhLogo, look: "h-14" },
-  { name: "ETH Zurich", href: "https://ethz.ch/en.html", logo: ethLogo, look: "h-6" },
-  { name: "Student Project House, ETH Zurich", href: "https://sph.ethz.ch/", logo: sphLogo, look: "h-12" },
-  { name: "Agentic Systems Lab, ETH Zurich", href: "https://agenticsystemslab.org/", logo: aslLogo, look: "h-16 rounded-md bg-black" },
-  { name: "UZH.ai", href: "https://www.ai.uzh.ch/en.html", logo: uzhAiLogo, look: "h-14" },
-  { name: "Blockchain & DLT Group, UZH", href: "https://www.ifi.uzh.ch/en/bdlt.html", logo: bdltLogo, look: "h-16 rounded-md bg-[#0d279e] px-3 py-2.5" },
+  { name: "University of Zurich", href: "https://www.uzh.ch/en.html", logo: uzhLogo, look: "h-9 sm:h-10 md:h-9 lg:h-13 xl:h-14 dark:invert" },
+  { name: "UZH.ai", href: "https://www.ai.uzh.ch/en.html", logo: uzhAiLogo, look: "h-9 sm:h-10 md:h-9 lg:h-13 xl:h-14 mix-blend-multiply dark:invert dark:mix-blend-screen" },
+  { name: "ETH Zurich", href: "https://ethz.ch/en.html", logo: ethLogo, look: "h-4 sm:h-5 md:h-4 lg:h-5 xl:h-[22px] dark:invert" },
+  { name: "Student Project House, ETH Zurich", href: "https://sph.ethz.ch/", logo: sphLogo, look: "h-7 sm:h-8 md:h-7 lg:h-9 xl:h-[38px] dark:invert" },
+  { name: "Agentic Systems Lab, ETH Zurich", href: "https://agenticsystemslab.org/", logo: aslLogo, look: "h-10 sm:h-11 md:h-10 lg:h-15 xl:h-16 invert dark:invert-0" },
+  { name: "Blockchain & DLT Group, UZH", href: "https://www.ifi.uzh.ch/en/bdlt.html", logo: bdltLogo, look: "h-9 sm:h-10 md:h-9 lg:h-13 xl:h-14 invert dark:invert-0" },
 ];
 
 export function SupportedByStrip() {
   return (
-    <section aria-label="Supported by" className="pt-10 border-t ok-divider space-y-8">
+    <section aria-label="Supported by" className="pt-10 border-t ok-divider space-y-6">
       <h2 className="text-center type-h2 text-ink">Supported by:</h2>
-      {/* Most files are black, so the card stays white in both themes. The two white ones keep their owners' background. */}
-      <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-8 rounded-2xl border ok-divider bg-white p-8">
+      {/* Official logo assets stay unaltered; CSS invert/blend keeps them black in light mode and white in dark mode on transparent backgrounds. */}
+      <div className="grid grid-cols-2 md:flex md:flex-nowrap items-center justify-items-center md:justify-between gap-x-6 gap-y-6 md:gap-x-4 lg:gap-x-6 w-full py-2">
         {SUPPORTERS.map(({ name, href, logo, look }) => (
           <a
             key={href}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-sm hover:opacity-70 transition-opacity"
+            className="flex items-center justify-center shrink-0 rounded-sm hover:opacity-70 transition-opacity"
           >
-            <img src={logo} alt={name} className={`${look} w-auto`} />
+            <img src={logo} alt={name} className={`${look} w-auto max-w-full object-contain`} />
           </a>
         ))}
       </div>
@@ -464,43 +464,36 @@ export function FeaturesFooter({ onNavigate }: { onNavigate: (view: "home" | "co
 
   return (
     <>
-      <footer className="mt-14 pt-6 border-t ok-divider flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-sec">
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-ink">
-          <button
-            type="button"
-            onClick={() => onNavigate("home")}
-            aria-label="OpenKnowledge Home"
-            className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity shrink-0"
-          >
-            <span
-              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
-              style={{ backgroundColor: "#757baf" }}
+      <footer className="mt-10 border-t ok-divider">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 text-xs sm:text-sm text-sec">
+          <div className="flex items-center justify-center sm:justify-start gap-2 text-ink whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => onNavigate("home")}
+              aria-label="OpenKnowledge Home"
+              className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity shrink-0"
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <line x1="7" y1="8" x2="17" y2="7" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
-                <line x1="7" y1="8" x2="12" y2="17" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
-                <line x1="17" y1="7" x2="12" y2="17" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
-                <circle cx="7" cy="8" r="3.4" fill="#ffffff" />
-                <circle cx="17" cy="7" r="2.8" fill="#aea96e" />
-                <circle cx="12" cy="17" r="3.1" fill="#8ea99d" />
+              <svg className="w-6 h-6 shrink-0" viewBox="2 2 28 28" fill="none" aria-hidden="true">
+                <path d="M22.8 8.8A10 10 0 1 0 22.8 23.2" stroke="#757baf" strokeWidth="3.2" strokeLinecap="round" />
+                <circle cx="19.5" cy="16" r="4.2" fill="#aea96e" />
               </svg>
-            </span>
-            <span className="font-display font-bold text-sm text-ink tracking-tight">OpenKnowledge</span>
-          </button>
-          <span aria-hidden="true" className="text-mut">·</span>
-          <span className="text-ink">Open-source scholarly discovery, mapped by citation intent</span>
+              <span className="font-display font-bold text-xs sm:text-sm text-ink tracking-tight">OpenKnowledge</span>
+            </button>
+            <span aria-hidden="true" className="text-mut">·</span>
+            <span className="text-ink">Open science, mapped</span>
+          </div>
+          <nav aria-label="Footer" className="flex items-center justify-center gap-5 sm:gap-6 whitespace-nowrap">
+            <a href={PRIVACY_URL} className="hover:text-ink hover:underline transition-colors">
+              Privacy
+            </a>
+            <button type="button" onClick={() => setTopic("attribution")} className="hover:text-ink hover:underline transition-colors">
+              Data Attribution
+            </button>
+            <button type="button" onClick={() => onNavigate("contact")} className="hover:text-ink hover:underline transition-colors">
+              Contact / Feedback
+            </button>
+          </nav>
         </div>
-        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-6">
-          <a href={PRIVACY_URL} className="hover:text-ink hover:underline transition-colors">
-            Privacy
-          </a>
-          <button type="button" onClick={() => setTopic("attribution")} className="hover:text-ink hover:underline transition-colors">
-            Data Attribution
-          </button>
-          <button type="button" onClick={() => onNavigate("contact")} className="hover:text-ink hover:underline transition-colors">
-            Contact / Feedback
-          </button>
-        </nav>
       </footer>
 
       <dialog

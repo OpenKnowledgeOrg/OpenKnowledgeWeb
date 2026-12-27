@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUp,
@@ -11,6 +11,7 @@ import {
   Globe,
   Layers,
   ListFilter,
+  Menu,
   Moon,
   Network,
   Plus,
@@ -19,6 +20,7 @@ import {
   Sparkles,
   Sun,
   Upload,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -31,6 +33,7 @@ import {
   TrustBlock,
   WorkflowStrip,
 } from "./components/FeaturesSections";
+import { useDismiss } from "./components/overlay";
 import { EMPTY_STATE, MAX_QUERY_LENGTH } from "./search/params";
 import { useSearch } from "./search/useSearch";
 import { COMMUNITIES_ENABLED, GRAPH_ENABLED, LIBRARY_URL } from "./features";
@@ -70,8 +73,10 @@ const BRAND: CSSProperties = { backgroundColor: "#757baf" };
 const NAV_ACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors";
 const NAV_INACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-medium text-sec hover:text-ink transition-colors";
 
-const MODE_ACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors";
-const MODE_INACTIVE = "px-3.5 py-1.5 rounded-full ok-recessed text-sm font-semibold text-sec hover:text-ink transition-colors";
+const MODE_ACTIVE =
+  "px-4 py-2 rounded-full text-sm font-semibold transition-colors";
+const MODE_INACTIVE =
+  "px-4 py-2 rounded-full text-sm font-semibold bg-[#e4e1d8] dark:bg-[#262a38] text-ink hover:bg-[#dad6cb] dark:hover:bg-[#2e3344] transition-colors";
 
 export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: HomeProps) {
   return (
@@ -84,25 +89,17 @@ export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: 
       ) : (
         <HomeMain onNavigate={onNavigate} onSearch={onSearch} notify={notify} />
       )}
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pb-12">
-        <FeaturesFooter onNavigate={onNavigate} />
-      </div>
+      <FeaturesFooter onNavigate={onNavigate} />
     </>
   );
 }
 
-export function BrandMark({ workspace = false }: { workspace?: boolean }) {
+export function BrandMark({ workspace: _workspace = false }: { workspace?: boolean }) {
   return (
-    <div className={`w-8 h-8 flex items-center justify-center shrink-0 ${workspace ? "rounded-xl" : "rounded-full"}`} style={BRAND}>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <line x1="7" y1="8" x2="17" y2="7" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
-        <line x1="7" y1="8" x2="12" y2="17" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
-        <line x1="17" y1="7" x2="12" y2="17" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
-        <circle cx="7" cy="8" r="3.4" fill="#ffffff" />
-        <circle cx="17" cy="7" r="2.8" fill="#aea96e" />
-        <circle cx="12" cy="17" r="3.1" fill="#8ea99d" />
-      </svg>
-    </div>
+    <svg className="w-8 h-8 shrink-0" viewBox="2 2 28 28" fill="none" aria-hidden="true">
+      <path d="M22.8 8.8A10 10 0 1 0 22.8 23.2" stroke="#757baf" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="19.5" cy="16" r="4.2" fill="#aea96e" />
+    </svg>
   );
 }
 
@@ -116,69 +113,164 @@ function HomeHeader({
   const { csrf } = useAccount();
   const isHome = page === "home";
   const isPlatform = page === "features";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = menuDialog.current;
+    if (!element) return;
+    if (menuOpen) {
+      if (!element.open) element.showModal();
+    } else if (element.open) {
+      element.close();
+    }
+  }, [menuOpen]);
+
+  const dismissMenu = useDismiss(() => setMenuOpen(false));
+
+  const go = (view: HomeView) => {
+    setMenuOpen(false);
+    if (view === "home" && isHome) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    onNavigate(view);
+  };
+
   return (
-    <header id="home-header" className="home-frosted-nav sticky top-0 z-40 px-4 sm:px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-      <div className="flex items-center">
-        <button
-          type="button"
-          onClick={() => (isHome ? window.scrollTo({ top: 0, behavior: "auto" }) : onNavigate("home"))}
-          className="flex items-center gap-2.5 focus:outline-none"
-        >
-          <BrandMark />
-          <span className="max-sm:sr-only font-display font-bold text-base text-ink tracking-tight">OpenKnowledge</span>
-        </button>
-      </div>
+    <>
+      <header id="home-header" className="home-frosted-nav sticky top-0 z-40 px-4 sm:px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
+            className="md:hidden w-9 h-9 rounded-full ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors shrink-0"
+          >
+            <Menu className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => (isHome ? window.scrollTo({ top: 0, behavior: "auto" }) : onNavigate("home"))}
+            className="flex items-center gap-2.5 focus:outline-none"
+          >
+            <BrandMark />
+            <span className="max-sm:sr-only font-display font-bold text-base text-ink tracking-tight">OpenKnowledge</span>
+          </button>
+        </div>
 
-      <nav className="flex items-center justify-center gap-2" aria-label="Main">
-        <button
-          type="button"
-          onClick={() => onNavigate("home")}
-          className={`max-md:hidden ${isHome ? NAV_ACTIVE : NAV_INACTIVE}`}
-          style={isHome ? ACTIVE_PILL : undefined}
-          aria-current={isHome ? "page" : undefined}
-        >
-          Home
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate("features")}
-          className={`max-md:hidden ${isPlatform ? NAV_ACTIVE : NAV_INACTIVE}`}
-          style={isPlatform ? ACTIVE_PILL : undefined}
-          aria-current={isPlatform ? "page" : undefined}
-        >
-          Platform
-        </button>
-        {csrf && <a
-          href={LIBRARY_URL}
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onNavigate("library");
-          }}
-          className={NAV_INACTIVE}
-        >
-          Library
-        </a>}
-      </nav>
+        <nav className="max-md:hidden flex items-center justify-center gap-2" aria-label="Main">
+          <button
+            type="button"
+            onClick={() => onNavigate("home")}
+            className={isHome ? NAV_ACTIVE : NAV_INACTIVE}
+            style={isHome ? ACTIVE_PILL : undefined}
+            aria-current={isHome ? "page" : undefined}
+          >
+            Home
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("features")}
+            className={isPlatform ? NAV_ACTIVE : NAV_INACTIVE}
+            style={isPlatform ? ACTIVE_PILL : undefined}
+            aria-current={isPlatform ? "page" : undefined}
+          >
+            Platform
+          </button>
+          {csrf && (
+            <a
+              href={LIBRARY_URL}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onNavigate("library");
+              }}
+              className={NAV_INACTIVE}
+            >
+              Library
+            </a>
+          )}
+        </nav>
 
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          title="Toggle light/dark mode"
-          aria-pressed={dark}
-          className="w-9 h-9 rounded-full ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors"
-        >
-          <ThemeIcon className="w-4 h-4" aria-hidden="true" />
-        </button>
-        <AccountButton
-          className="px-3.5 py-2 rounded-full text-xs font-semibold text-white transition-opacity hover:opacity-90"
-          style={BRAND}
-        >
-          Sign in
-        </AccountButton>
-      </div>
-    </header>
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title="Toggle light/dark mode"
+            aria-pressed={dark}
+            className="w-9 h-9 rounded-full ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors"
+          >
+            <ThemeIcon className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <AccountButton
+            className="px-3.5 py-2 rounded-full text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            style={BRAND}
+          >
+            Sign in
+          </AccountButton>
+        </div>
+      </header>
+
+      <dialog
+        id="mobile-nav-drawer"
+        ref={menuDialog}
+        aria-label="Mobile navigation"
+        onClose={() => setMenuOpen(false)}
+        {...dismissMenu}
+        className="ok-float fixed inset-y-0 left-0 m-0 h-full max-h-none w-72 max-w-[82vw] rounded-r-3xl p-0 backdrop:bg-black/35 backdrop:backdrop-blur-[2px]"
+      >
+        <div className="h-full flex flex-col gap-6 p-5">
+          <div className="flex items-center justify-between gap-2 pb-4 border-b ok-divider">
+            <button
+              type="button"
+              onClick={() => go("home")}
+              className="flex items-center gap-2.5 focus:outline-none"
+            >
+              <BrandMark />
+              <span className="font-display font-bold text-base text-ink tracking-tight">OpenKnowledge</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+              className="w-9 h-9 rounded-full ok-recessed flex items-center justify-center text-sec hover:text-ink transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <nav className="flex flex-col gap-1.5" aria-label="Mobile">
+            <button
+              type="button"
+              onClick={() => go("features")}
+              className={`w-full text-left px-4 py-3 rounded-2xl text-base transition-colors ${
+                isPlatform ? "font-semibold" : "font-medium text-ink hover:bg-[var(--bg-hover)]"
+              }`}
+              style={isPlatform ? ACTIVE_PILL : undefined}
+              aria-current={isPlatform ? "page" : undefined}
+            >
+              Platform
+            </button>
+            {csrf && (
+              <a
+                href={LIBRARY_URL}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  go("library");
+                }}
+                className="w-full text-left px-4 py-3 rounded-2xl text-base font-medium text-ink hover:bg-[var(--bg-hover)] transition-colors"
+              >
+                Library
+              </a>
+            )}
+          </nav>
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -187,7 +279,29 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
   const [value, setValue] = useState("");
   const [seed, setSeed] = useState("");
   const [focused, setFocused] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [cycleIndex, setCycleIndex] = useState(2);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+
+  // Close the seed paper dropdown on outside click or Escape from anywhere (including checkboxes).
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (composerRef.current && !composerRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const onDocKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onDocKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onDocKeyDown);
+    };
+  }, [dropdownOpen]);
 
   // Placeholder rotation pauses while the user is typing, focused, or in seed mode.
   const cycling = mode === "question" && !focused && value.trim().length === 0;
@@ -206,7 +320,9 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
   const selectMode = (next: ComposerMode) => {
     setMode(next);
     setSeed("");
+    setDropdownOpen(next === "seed" && value.trim().length > 0);
     if (next === "question") setCycleIndex(0);
+    inputRef.current?.focus();
   };
 
   const launch = () => {
@@ -215,15 +331,22 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
       notify(mode === "seed" ? "Enter a paper title or ID to search." : "Enter a research question to search.");
       return;
     }
+    setDropdownOpen(false);
     onSearch(q, mode === "seed" ? "paper" : "topic");
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      setDropdownOpen(false);
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       launch();
     }
   };
+
+  const showSeedDropdown = mode === "seed" && dropdownOpen && value.trim().length > 0;
 
   return (
     <main id="view-home" className="flex-1">
@@ -236,58 +359,75 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
             Start from a research question, select seed papers, or upload a .bib bibliography.
           </p>
 
-          <div className="ok-composer rounded-3xl w-full max-w-3xl mt-7 px-4 py-3.5 text-left space-y-3">
-            <textarea
-              id="home-composer-input" maxLength={MAX_QUERY_LENGTH} rows={1}
-              value={value}
-              onChange={(event) => { setValue(event.target.value); setSeed(""); }}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              onKeyDown={onKeyDown}
-              placeholder={placeholder}
-              aria-label={mode === "seed" ? "Seed paper title or ID" : "Research question"}
-              className="w-full bg-transparent text-sm text-ink placeholder:text-mut resize-none focus:outline-none leading-relaxed pt-0.5"
-            />
-
-            {mode === "seed" && <SeedPicker query={value.trim()} selected={seed} onSelect={setSeed} />}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="flex flex-wrap items-center gap-2">
+          <div ref={composerRef} className="w-full max-w-3xl mt-7">
+            <div className="relative">
+              <div className="ok-composer rounded-full w-full px-2.5 py-2 flex items-center gap-2.5 text-left">
                 <button
                   type="button"
                   onClick={() => onNavigate("bib")}
                   title="Upload .bib bibliography"
-                  className="w-8 h-8 rounded-full ok-recessed flex items-center justify-center text-ink hover:opacity-80 transition-opacity"
+                  className="w-9 h-9 rounded-full ok-recessed flex items-center justify-center text-ink hover:opacity-80 transition-opacity shrink-0"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                 </button>
+
+                <input
+                  ref={inputRef}
+                  id="home-composer-input"
+                  type="text"
+                  maxLength={MAX_QUERY_LENGTH}
+                  value={value}
+                  onChange={(event) => {
+                    const nextVal = event.target.value;
+                    setValue(nextVal);
+                    setSeed("");
+                    if (mode === "seed") setDropdownOpen(nextVal.trim().length > 0);
+                  }}
+                  onFocus={() => {
+                    setFocused(true);
+                    if (mode === "seed" && value.trim().length > 0) setDropdownOpen(true);
+                  }}
+                  onBlur={() => setFocused(false)}
+                  onKeyDown={onKeyDown}
+                  placeholder={placeholder}
+                  aria-label={mode === "seed" ? "Seed paper title or ID" : "Research question"}
+                  className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-mut focus:outline-none focus-visible:!outline-none leading-relaxed"
+                />
+
                 <button
                   type="button"
-                  onClick={() => selectMode("question")}
-                  aria-pressed={mode === "question"}
-                  className={mode === "question" ? MODE_ACTIVE : MODE_INACTIVE}
-                  style={mode === "question" ? ACTIVE_PILL : undefined}
+                  onClick={launch}
+                  title="Explore Literature"
+                  className="w-9 h-9 rounded-full text-white flex items-center justify-center hover:opacity-90 transition-opacity shrink-0"
+                  style={BRAND}
                 >
-                  Research Question
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectMode("seed")}
-                  aria-pressed={mode === "seed"}
-                  className={mode === "seed" ? MODE_ACTIVE : MODE_INACTIVE}
-                  style={mode === "seed" ? ACTIVE_PILL : undefined}
-                >
-                  Seed Paper
+                  <ArrowUp className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
+              {showSeedDropdown && (
+                <SeedPicker query={value.trim()} selected={seed} onSelect={setSeed} />
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
-                onClick={launch}
-                title="Explore Literature"
-                className="w-9 h-9 rounded-full text-white flex items-center justify-center hover:opacity-90 transition-opacity shrink-0"
-                style={BRAND}
+                onClick={() => selectMode("question")}
+                aria-pressed={mode === "question"}
+                className={mode === "question" ? MODE_ACTIVE : MODE_INACTIVE}
+                style={mode === "question" ? ACTIVE_PILL : undefined}
               >
-                <ArrowUp className="w-4 h-4" aria-hidden="true" />
+                Research Question
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMode("seed")}
+                aria-pressed={mode === "seed"}
+                className={mode === "seed" ? MODE_ACTIVE : MODE_INACTIVE}
+                style={mode === "seed" ? ACTIVE_PILL : undefined}
+              >
+                Seed Paper
               </button>
             </div>
           </div>
@@ -347,21 +487,53 @@ function SeedPicker({ query, selected, onSelect }: {
   const pending = query !== lookup.q || result.status === "loading" || (result.status === "error" && !error);
   const papers = result.status === "success" ? result.response.data.slice(0, 8) : [];
   return (
-    <div id="home-composer-seed-panel" className="pt-2 border-t ok-divider space-y-2" aria-busy={pending}>
-      <div className="flex items-center justify-between text-xs">
-        <span className="type-h6 text-mut">SELECT SEED PAPERS</span>
+    <div
+      id="home-composer-seed-panel"
+      className="absolute left-0 right-0 top-full mt-2 z-30 ok-float rounded-2xl p-3 text-left space-y-2"
+      aria-busy={pending}
+    >
+      <div className="flex items-center justify-between px-1 text-xs">
+        <span className="type-h6 text-mut">SELECT A SEED PAPER</span>
         <span className="font-mono-metric text-sec">{selected ? 1 : 0} selected</span>
       </div>
-      {pending ? <div role="status" className="ok-recessed rounded-xl h-8 motion-safe:animate-pulse"><span className="sr-only">Searching…</span></div>
-        : papers.length ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-1">
-          {papers.map(paper => (
-            <label key={paper.id} className={`flex items-start gap-2 p-2 rounded-xl cursor-pointer text-[11px] ${selected === paper.id ? "ok-card font-semibold text-ink" : "text-sec hover:text-ink"}`}>
-              <input type="checkbox" checked={selected === paper.id} onChange={e => onSelect(e.target.checked ? paper.id : "")} className="mt-0.5 accent-[#757baf]" />
-              <span className="line-clamp-2">{paper.title || "Untitled paper"} ({paper.year ?? "Year unknown"})</span>
-            </label>
-          ))}
-        </div> : <p role="status" className="text-xs text-sec">{error ? error.message :
-          query ? "No matching papers." : "Enter a title or identifier to find a seed paper."}</p>}
+      {pending ? (
+        <div role="status" className="ok-recessed rounded-xl h-9 motion-safe:animate-pulse">
+          <span className="sr-only">Searching…</span>
+        </div>
+      ) : papers.length ? (
+        <div className="flex flex-col gap-1 max-h-60 overflow-y-auto pr-0.5">
+          {papers.map((paper) => {
+            const checked = selected === paper.id;
+            return (
+              <label
+                key={paper.id}
+                className={`flex items-start justify-between gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-xs transition-colors ${
+                  checked
+                    ? "bg-[var(--accent-primary-soft)] font-semibold text-ink"
+                    : "text-sec hover:bg-[var(--bg-hover)] hover:text-ink"
+                }`}
+              >
+                <span className="flex items-start gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => onSelect(e.target.checked ? paper.id : "")}
+                    className="mt-0.5 accent-[#757baf] shrink-0"
+                  />
+                  <span className="line-clamp-2 leading-snug">{paper.title || "Untitled paper"}</span>
+                </span>
+                <span className="font-mono-metric text-[11px] text-mut shrink-0">
+                  {paper.year ?? "—"}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      ) : (
+        <p role="status" className="px-1 py-1 text-xs text-sec">
+          {error ? error.message : "No matching papers."}
+        </p>
+      )}
     </div>
   );
 }
