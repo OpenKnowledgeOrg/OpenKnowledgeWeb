@@ -14,7 +14,6 @@ interface PaperProps {
 }
 
 const accent = { background: "var(--accent-primary-soft)", color: "var(--accent-primary-text)" };
-export const abstractsHidden = "Abstracts are hidden for now.";
 const unavailable = "Relevance scores are unavailable for this search.";
 
 function citations(paper: Paper) {
@@ -99,7 +98,7 @@ export function ResultCard({
 }
 
 /** Plain links out; the card's own click selects the paper, so a link click stops there. */
-function PaperLinks({ paper }: { paper: Paper }) {
+export function PaperLinks({ paper }: { paper: Pick<Paper, "id" | "ids" | "title"> }) {
   const links = paperLinks(paper).filter((item) => item.href);
   if (!links.length) return null;
   return (
@@ -119,6 +118,23 @@ function PaperLinks({ paper }: { paper: Paper }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Shown while abstracts are withheld. */
+export function AbstractLink({ paper }: { paper: Paper }) {
+  const source = paperLinks(paper).find((item) => item.href);
+  if (!source) return "Abstracts are hidden for now.";
+  return (
+    <a
+      href={source.href!}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={source.href!}
+      className="font-semibold hover:underline text-[var(--accent-primary-text)]"
+    >
+      Look for the abstract at the source ({source.label}) <ExternalLink aria-hidden="true" className="inline w-3.5 h-3.5" />
+    </a>
   );
 }
 
@@ -209,7 +225,7 @@ export function PaperInspector({ paper, ...actions }: PaperProps & { paper: Pape
 
       <div className="pt-2 border-t ok-divider space-y-1.5">
         <div className="type-h6 text-mut">ORIGINAL AUTHOR ABSTRACT{paper.abstract_truncated && " · EXCERPT"}</div>
-        <p className="type-abstract text-sec">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable · source unknown")}</p>
+        <p className="type-abstract text-sec">{paper.abstract || (paper.text_hidden ? <AbstractLink paper={paper} /> : "Abstract unavailable · source unknown")}</p>
         {paper.abstract && (
           <div className="text-xs text-mut">
             {paper.abstract_source === "openalex"

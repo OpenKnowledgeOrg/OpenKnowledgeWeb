@@ -5,7 +5,7 @@ import type { Paper } from "../api/types";
 import { GRAPH_ENABLED } from "../features";
 import { SaveButton } from "../user/SaveButton";
 import { PANEL, usePopover } from "./overlay";
-import { abstractsHidden, IdentifierRow } from "./ResultCard";
+import { AbstractLink, IdentifierRow } from "./ResultCard";
 
 interface Props {
   graph: boolean;
@@ -96,7 +96,7 @@ function NodeInspector({ paper, close, notify }: { paper: Paper; close: () => vo
         <span className="text-mut">{paper.citation_count?.toLocaleString() ?? "—"} citations</span>
       </div>
       <IdentifierRow {...(doiLink(paper.ids.doi) ?? { label: "DOI", value: null, href: null })} notify={notify} />
-      <p className="text-xs text-sec leading-relaxed">{paper.abstract || (paper.text_hidden ? abstractsHidden : "Abstract unavailable")}</p>
+      <p className="text-xs text-sec leading-relaxed">{paper.abstract || (paper.text_hidden ? <AbstractLink paper={paper} /> : "Abstract unavailable")}</p>
       <p className="text-xs text-mut">Semantic Scholar · {paper.release || "release not stated"}
         {paper.abstract_source === "openalex" && " · Abstract from OpenAlex"}</p>
       <SaveButton id={paper.id} label="Save to Library"

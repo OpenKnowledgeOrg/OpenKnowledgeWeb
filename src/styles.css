@@ -343,7 +343,8 @@ html.dark .ok-composer {
 
 html {
   scroll-behavior: smooth;
-  scrollbar-gutter: stable;
+  /* Always there: in WebKit a scrollbar that comes and goes changes the width that media queries see. */
+  overflow-y: scroll;
 }
 
 /* Scroll-Animated Vertical Timeline */

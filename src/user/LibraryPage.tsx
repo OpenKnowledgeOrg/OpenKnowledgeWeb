@@ -4,10 +4,12 @@ import {
   cleanNote, MAX_FILTER, MAX_NOTE, PAGE, type ExportFormat, type Folder, type SavedPaper, type SavedSearch,
 } from "../api/library";
 import { withIds } from "../api/authors";
+import { paperSearch, paperUrl } from "../api/links";
 import { AuthorNames } from "../author/AuthorNames";
 import { PANEL, usePopover } from "../components/overlay";
+import { PaperLinks } from "../components/ResultCard";
 import { ReportLink } from "../feedback/Feedback";
-import { stateFromRequest, type SearchState } from "../search/params";
+import { EMPTY_STATE, stateFromRequest, type SearchState } from "../search/params";
 import { accent, colour, FolderForm, FolderPicker, iconButton, primary, rescueFocus, Saving, useFocusBack } from "./Folders";
 import { LibraryNotice, StoredNote, useLibrary } from "./LibraryState";
 import { AccountButton, useAccount } from "./Session";
@@ -322,7 +324,7 @@ function PaperFolders({ saved }: { saved: SavedPaper }) {
   );
 }
 
-function PaperItem({ saved }: { saved: SavedPaper }) {
+function PaperItem({ saved, onSearch }: { saved: SavedPaper; onSearch: (state: SearchState) => void }) {
   const { remove, drafts } = useLibrary();
   const paper = saved.paper;
   // Removed elsewhere, so only its unsaved note is left.
@@ -332,7 +334,16 @@ function PaperItem({ saved }: { saved: SavedPaper }) {
     <li className="ok-card rounded-2xl space-y-2.5 [overflow-wrap:anywhere]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h3 className="type-h5 text-ink">{saved.outdated ? `Paper ${paper.id}` : title}</h3>
+          <h3 className="type-h5 text-ink">
+            <a href={paperUrl(paper.id)} className="hover:underline"
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onSearch({ ...EMPTY_STATE, q: paperSearch(paper.id) });
+              }}>
+              {saved.outdated ? `Paper ${paper.id}` : title}
+            </a>
+          </h3>
           {saved.outdated ? (
             <p className="text-xs text-mut">Saved in an older form, so only its ID is shown. You can remove it and save it again.</p>
           ) : (
@@ -341,6 +352,7 @@ function PaperItem({ saved }: { saved: SavedPaper }) {
               <p className="text-xs text-mut">
                 {paper.journal || paper.venue || "Venue unknown"} · {paper.year ?? "Year unknown"}
               </p>
+              <PaperLinks paper={paper} />
             </>
           )}
         </div>
@@ -403,7 +415,7 @@ function Export() {
   );
 }
 
-function Papers() {
+function Papers({ onSearch }: { onSearch: (state: SearchState) => void }) {
   const { page, folders, loadPage } = useLibrary();
   const folder = folders.find((f) => f.id === page.folder);
   const end = page.offset + page.data.length;
@@ -426,7 +438,7 @@ function Papers() {
         </div>
       ) : (
         <ul id="lib-saved-papers" aria-labelledby="lib-papers-heading" aria-busy={page.loading} className="space-y-3">
-          {page.data.map((saved) => <PaperItem key={saved.paper.id} saved={saved} />)}
+          {page.data.map((saved) => <PaperItem key={saved.paper.id} saved={saved} onSearch={onSearch} />)}
         </ul>
       )}
       {page.total > PAGE && (
@@ -509,7 +521,7 @@ export function LibraryPage({ onSearch }: { onSearch: (state: SearchState) => vo
             <Folders />
             <SavedSearches onSearch={onSearch} />
           </div>
-          <Papers />
+          <Papers onSearch={onSearch} />
         </div>
       )}
     </section>
