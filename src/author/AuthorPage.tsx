@@ -58,8 +58,10 @@ function Header({ author }: { author: Page }) {
 }
 
 /** The papers under one Semantic Scholar author ID. Mount it anew for another author. */
-export function AuthorPage({ author, focus, onChange, onNavigate, notify, notice }: {
+export function AuthorPage({ author, selected, onSelect, focus, onChange, onNavigate, notify, notice }: {
   author: AuthorState;
+  selected: string | undefined;
+  onSelect: (id: string | undefined, covers?: boolean) => void;
   /** Whether a link in the app led here, so that the keyboard goes on from the name. */
   focus: boolean;
   onChange: (next: AuthorState) => void;
@@ -93,6 +95,8 @@ export function AuthorPage({ author, focus, onChange, onNavigate, notify, notice
         labelledBy="author-name"
         loading={loading}
         papers={papers}
+        selected={selected}
+        onSelect={onSelect}
         snapshot={page?.meta.snapshot ?? null}
         onRetry={retry}
         onNavigate={onNavigate}

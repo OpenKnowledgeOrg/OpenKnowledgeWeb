@@ -141,11 +141,12 @@ export function PrivacyPage() {
               browser, but then you cannot sign in.
               The sign-in page belongs to WorkOS, which sets its own cookies there to sign you in and to keep out
               bots. If we cannot confirm that you were signed out, your browser also remembers that until the page has
-              loaded again.
+              loaded again. While you sign in, it keeps your search, the selected paper and a finished BibTeX import
+              until you return or close the tab.
             </p>
             <p>
-              Your search is part of the page address after the “#”, so it appears in your browser history and in links
-              you share.
+              Your search and the selected paper are in the page address after the “#”, so they appear in your browser
+              history and in links you share. Your browser remembers if you choose light or dark mode.
             </p>
           </Section>
 

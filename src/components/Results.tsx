@@ -1,5 +1,5 @@
 import { BookmarkPlus, ChevronRight, ListFilter, SearchX, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
 import { MAX_NAME } from "../api/library";
@@ -8,6 +8,7 @@ import { ReportLink } from "../feedback/Feedback";
 import { EMPTY_STATE, searchRequest, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { useShownError } from "../search/useShownError";
+import { useMedia } from "../useMedia";
 import { LibraryNotice, useLibrary } from "../user/LibraryState";
 import { activeFilters } from "./Filters";
 import { useDismiss } from "./overlay";
@@ -17,6 +18,10 @@ import { PaperInspector, ResultCard } from "./ResultCard";
 interface Props {
   state: SearchState;
   result: SearchResult;
+  /** The paper the address names. Without one, the first is shown beside the list. */
+  selected: string | undefined;
+  /** `covers`: the paper is shown over the list, so that Back closes it. */
+  onSelect: (id: string | undefined, covers?: boolean) => void;
   onRetry: () => void;
   onSearch: (next: SearchState) => void;
   onNavigate: (view: "home" | "graph" | "clusters" | "library", paperId?: string) => void;
@@ -117,9 +122,7 @@ function MobileInspector({ notice, ...props }: Omit<Parameters<typeof Inspector>
   );
 }
 
-const desktop = window.matchMedia("(min-width: 1280px)");
-
-export function Results({ state, result, onRetry, onSearch, onNavigate, onFilters, notify, notice }: Props) {
+export function Results({ state, result, selected, onSelect, onRetry, onSearch, onNavigate, onFilters, notify, notice }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { saveSearch } = useLibrary();
 
@@ -156,6 +159,8 @@ export function Results({ state, result, onRetry, onSearch, onNavigate, onFilter
       labelledBy="results-heading"
       loading={loading}
       papers={papers}
+      selected={selected}
+      onSelect={onSelect}
       snapshot={meta?.snapshot ?? null}
       onRetry={onRetry}
       onNavigate={onNavigate}
@@ -322,8 +327,8 @@ export function Pager({ meta, onPage }: {
 
 /** Paper cards with the inspector of the selected one, beside them or in a dialog. */
 export function PaperBrowser({
-  id, labelledBy, loading, papers, snapshot, onRetry, onNavigate, notify, notice, header, footer,
-}: Pick<Props, "onRetry" | "onNavigate" | "notify" | "notice"> & {
+  id, labelledBy, loading, papers, selected, onSelect, snapshot, onRetry, onNavigate, notify, notice, header, footer,
+}: Pick<Props, "selected" | "onSelect" | "onRetry" | "onNavigate" | "notify" | "notice"> & {
   id: string;
   labelledBy: string;
   loading: boolean;
@@ -332,37 +337,37 @@ export function PaperBrowser({
   header: ReactNode;
   footer: ReactNode;
 }) {
-  const [selected, setSelected] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const dismiss = useDismiss(() => dialog.current?.close());
-  const [modalPaper, setModalPaper] = useState<Paper>();
-  const [wide, setWide] = useState(desktop.matches);
-  useEffect(() => {
-    function resize() {
-      if (desktop.matches) dialog.current?.close();
-      setWide(desktop.matches);
-    }
-    desktop.addEventListener("change", resize);
-    return () => desktop.removeEventListener("change", resize);
-  }, []);
-  const active = papers.find((paper) => paper.id === selected) ?? papers[0];
+  const close = () => onSelect(undefined);
+  const dismiss = useDismiss(close);
+  const cards = useRef<HTMLDivElement>(null);
+  const waited = useRef(false);
+  const wide = useMedia("(min-width: 1280px)");
+  // A link can name a paper that has left this list since. Then none is selected, rather than another one.
+  const active = selected ? papers.find((paper) => paper.id === selected) : papers[0];
+  const covering = !wide && !!selected && !!active;
   const actions = { onNavigate, notify };
 
-  function select(paper: Paper) {
-    setSelected(paper.id);
-    if (!wide) {
-      setModalPaper(paper);
-      dialog.current?.showModal();
+  // The address decides whether the dialog is open. The browser can close it by itself, so this looks each time.
+  useLayoutEffect(() => {
+    if (!covering) dialog.current?.close();
+    else if (!dialog.current?.open) dialog.current?.showModal();
+  });
+  // While the list loads, the browser has nothing to scroll back to.
+  useEffect(() => {
+    if (waited.current && !loading && selected && active) {
+      cards.current?.children[papers.indexOf(active)]?.scrollIntoView({ block: "center" });
     }
-  }
+    waited.current = loading;
+  }, [loading]);
 
   return (
     <section id={id} className="flex-1 flex gap-4 min-h-0" aria-labelledby={labelledBy} aria-busy={loading}>
-      {papers.length > 0 && (wide ? collapsed : modalPaper !== active) && <ResultMetadata papers={papers} />}
+      {papers.length > 0 && (wide ? collapsed : !covering) && <ResultMetadata papers={papers} />}
       <div className="flex-1 min-w-0 space-y-4">
         {header}
-        <div id="list-cards-container" className="space-y-3.5">
+        <div ref={cards} id="list-cards-container" className="space-y-3.5">
           {loading &&
             Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="ok-card rounded-2xl" style={{ paddingBlock: 30 }}>
@@ -374,7 +379,7 @@ export function PaperBrowser({
               key={paper.id}
               paper={paper}
               selected={paper === active}
-              onSelect={() => select(paper)}
+              onSelect={() => onSelect(paper.id, !wide)}
               {...actions}
             />
           ))}
@@ -426,28 +431,25 @@ export function PaperBrowser({
         <dialog
           ref={dialog}
           aria-label="Paper Inspector"
-          onClose={() => setModalPaper(undefined)}
+          onClose={() => { if (covering && !dialog.current?.open) close(); }}
           {...dismiss}
           className="ok-panel m-auto rounded-2xl p-5 w-[360px] max-h-[85dvh] backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out]"
         >
           <button
             className="float-right sticky top-0 z-10 -ml-5 text-mut"
-            onClick={() => dialog.current?.close()}
+            onClick={close}
             aria-label="Close inspector"
           >
             <X size={20} />
           </button>
-          {!wide && modalPaper === active && (
+          {covering && (
             <MobileInspector
               key={active.id}
               paper={active}
               snapshot={snapshot}
               onRetry={onRetry}
               notice={notice}
-              onNavigate={(view, paperId) => {
-                dialog.current?.close();
-                onNavigate(view, paperId);
-              }}
+              onNavigate={onNavigate}
             />
           )}
         </dialog>
