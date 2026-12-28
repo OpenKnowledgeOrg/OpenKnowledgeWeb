@@ -1,11 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { BrandMark } from "../Home";
-import { useApproved, withdraw } from "../approval";
 import { FeedbackButton } from "../feedback/Feedback";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section id={id} className="space-y-3 scroll-mt-20">
       <h2 className="type-h3 text-ink">{title}</h2>
       {children}
     </section>
@@ -13,10 +12,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const listClass = "list-disc pl-5 space-y-2";
+const PRIVACY_EMAIL = "hello@openknowledgehub.app";
 
 export function PrivacyPage() {
-  const approved = useApproved();
-  useEffect(() => { document.title = "Privacy — OpenKnowledge"; }, []);
+  useEffect(() => {
+    document.title = "Privacy & Terms — OpenKnowledge";
+    if (location.hash === "#terms") {
+      document.getElementById("terms")?.scrollIntoView({ behavior: "instant" });
+    }
+  }, []);
   return (
     <>
       <header className="home-frosted-nav sticky top-0 z-40 px-4 sm:px-8 h-16 flex items-center">
@@ -29,7 +33,10 @@ export function PrivacyPage() {
         <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-12 pb-16 space-y-10 text-base text-sec leading-relaxed">
           <div className="space-y-3">
             <h1 className="type-hero-display text-ink">Privacy</h1>
-            <p>This page explains which personal data OpenKnowledge processes. Last updated: 26 December 2026.</p>
+            <p>
+              This page explains which personal data OpenKnowledge processes, followed by our{" "}
+              <a href="#terms" className="text-ink underline">terms of use</a>. Last updated: 27 December 2026.
+            </p>
           </div>
 
           <Section title="Who is responsible">
@@ -39,15 +46,20 @@ export function PrivacyPage() {
               <br />
               Zurich, Switzerland
             </address>
-            <p>We do not have an email address for privacy requests yet.</p>
+            <p>
+              For privacy requests, write to{" "}
+              <a href={`mailto:${PRIVACY_EMAIL}`} className="text-ink underline">{PRIVACY_EMAIL}</a>.
+            </p>
           </Section>
 
           <Section title="What we process and why">
             <ul className={listClass}>
               <li>
-                <strong className="text-ink">Your search.</strong> We use your search text and filters to find papers.
-                The search database keeps a performance record of its most demanding searches. It contains the search
-                text but not your IP address, and is deleted after about a week.
+                <strong className="text-ink">Your search and BibTeX imports.</strong> We use your search text, filters
+                and, if you import a BibTeX file, the paper titles, identifiers, publication years and first-author
+                names in that file to find matching papers. The search database keeps a performance record of its most
+                demanding searches. It contains the search text but not your IP address, and is deleted after about a
+                week.
               </li>
               <li>
                 <strong className="text-ink">Your IP address.</strong> We use it to deliver the page and to limit how
@@ -64,9 +76,10 @@ export function PrivacyPage() {
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
                 your email address and, depending on how you sign in, details such as your name, until we delete your
                 account there. Apart from your library and feedback you link to it, our own database keeps only your
-                WorkOS user ID, our own ID and a few dates, such as your last sign-in. We delete this entry within 30 days after your account is
-                removed. If you take part in our user study, we may keep it until the study has ended. When you sign
-                out, we also keep the ID of that session for at least 15 days, so that nobody can use it again.
+                WorkOS user ID, our own ID and a few dates, such as your last sign-in. When you ask us to delete your
+                account, we delete your account entry, library and linked feedback, and remove your account at WorkOS.
+                We delete our database entry within 30 days after an account is removed. When you sign out, we also keep
+                the ID of that session for at least 15 days, so that nobody can use it again.
               </li>
               <li>
                 <strong className="text-ink">Your library, if you use it.</strong> We store the papers, folders and
@@ -92,22 +105,20 @@ export function PrivacyPage() {
               </li>
             </ul>
             <p>
-              The legal basis under the GDPR is your consent (Art. 6(1)(a)), which you give with “Approve”. It covers
-              your searches, your account, your library and your feedback, including an email address you enter.
-              Delivering and protecting the page itself (IP address, technical logs) and showing the names of authors
-              rest on our legitimate interest (Art. 6(1)(f)).
+              Deleted accounts, library entries and expired feedback also stay in our database backups for about 8 days
+              until those backups expire.
             </p>
             <p>
-              You can withdraw your approval here at any time, with effect from then on. The site then asks again
-              before you can use it. This does not delete your account, library or feedback. Ask us if you want that.
+              <strong className="text-ink">Legal bases under the GDPR:</strong> We process your account and library to
+              provide the service you signed in for (Art. 6(1)(b)). Delivering and protecting the site (IP address,
+              technical logs), answering searches and BibTeX matches, handling feedback (including an optional email
+              address you enter so we can reply) and showing the names and pages of paper authors rest on our legitimate
+              interest in running a useful, accurate and secure search for scholarly papers (Art. 6(1)(f)). If you are
+              signed in and tick that we may contact you about feedback, linking your account rests on your consent
+              (Art. 6(1)(a)), which you can withdraw at any time by writing to{" "}
+              <a href={`mailto:${PRIVACY_EMAIL}`} className="text-ink underline">{PRIVACY_EMAIL}</a> (withdrawing does
+              not affect processing before withdrawal).
             </p>
-            {approved && (
-              <button type="button" onClick={withdraw}
-                className="px-3.5 py-2 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 transition-opacity">
-                Withdraw approval
-              </button>
-            )}
-            <p role="status">{!approved && "No approval is stored in this browser."}</p>
           </Section>
 
           <Section title="In your browser">
@@ -131,10 +142,6 @@ export function PrivacyPage() {
               The sign-in page belongs to WorkOS, which sets its own cookies there to sign you in and to keep out
               bots. If we cannot confirm that you were signed out, your browser also remembers that until the page has
               loaded again.
-            </p>
-            <p>
-              Your browser remembers that you approved until you withdraw it or clear the data of this site. This is
-              not a cookie.
             </p>
             <p>
               Your search is part of the page address after the “#”, so it appears in your browser history and in links
@@ -167,8 +174,8 @@ export function PrivacyPage() {
             <p>
               Data can therefore reach the USA and, through Cloudflare, other countries. Cloudflare, Google and GitHub
               are certified under the EU-US and Swiss-US Data Privacy Frameworks. For WorkOS, and for Cloudflare in
-              other countries, the EU standard contractual clauses apply. You find them in the data processing terms
-              of{" "}
+              other countries, the EU standard contractual clauses apply (with Swiss FADP adaptations for WorkOS). You
+              find them in the data processing terms of{" "}
               <a href="https://workos.com/legal/dpa" className="text-ink underline">WorkOS</a> and{" "}
               <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" className="text-ink underline">Cloudflare</a>.
             </p>
@@ -176,19 +183,60 @@ export function PrivacyPage() {
 
           <Section title="Your rights">
             <p>
-              You can ask us for access to your data, a copy in a common format, correction, deletion or restriction, and you can object
-              to its use. We store a search with your account only if you save it in your library or send it with
-              feedback that you link to your account, and with your email address only if you send it with feedback
-              and enter your address. Otherwise we do not store searches together with an IP address, a name or an account, so we usually cannot tell which ones are yours.
+              You can ask us at{" "}
+              <a href={`mailto:${PRIVACY_EMAIL}`} className="text-ink underline">{PRIVACY_EMAIL}</a>{" "}
+              for access to your data, a copy in a common format, correction, deletion or restriction, or to withdraw
+              consent you have given. We store a search with your account only if you save it in your library or send it
+              with feedback that you link to your account, and with your email address only if you send it with feedback
+              and enter your address. Otherwise we do not store searches together with an IP address, a name or an
+              account, so we usually cannot tell which ones are yours.
             </p>
+            <div className="ok-recessed rounded-2xl p-4 space-y-1.5">
+              <h3 className="text-sm font-semibold text-ink">Right to object (Art. 21 GDPR)</h3>
+              <p className="text-sm">
+                You have the right to object at any time, on grounds relating to your particular situation, to
+                processing based on our legitimate interest (Art. 6(1)(f) GDPR), including author pages. Write to{" "}
+                <a href={`mailto:${PRIVACY_EMAIL}`} className="text-ink underline">{PRIVACY_EMAIL}</a>{" "}
+                and we will stop unless we have compelling legitimate grounds or need the data for legal claims.
+              </p>
+            </div>
             <p>
               You can also complain to a data protection authority, for example the Federal Data Protection and
               Information Commissioner (FDPIC) in Switzerland or the authority where you live in the EU.
             </p>
           </Section>
+
+          <Section id="terms" title="Terms of use">
+            <p>
+              OpenKnowledge provides a free scholarly paper search and, for invited accounts, a personal library for
+              saving papers, folders, searches and notes.
+            </p>
+            <ul className={listClass}>
+              <li>
+                <strong className="text-ink">Accounts.</strong> Accounts are personal and issued by invitation. Keep
+                your sign-in secure and do not share access.
+              </li>
+              <li>
+                <strong className="text-ink">Acceptable use.</strong> Do not abuse, scrape at disruptive rates, or try
+                to bypass security limits. Please do not enter sensitive personal data (such as health or patient data)
+                in notes or feedback.
+              </li>
+              <li>
+                <strong className="text-ink">Early version and data sources.</strong> Paper metadata comes from
+                third-party scholarly sources such as Semantic Scholar and may be incomplete or contain errors.
+                OpenKnowledge is an early research platform provided as-is; we may change, pause or end features at any
+                time.
+              </li>
+              <li>
+                <strong className="text-ink">Leaving.</strong> You can export your library while you are signed in and
+                ask us to delete your account at{" "}
+                <a href={`mailto:${PRIVACY_EMAIL}`} className="text-ink underline">{PRIVACY_EMAIL}</a>.
+              </li>
+            </ul>
+          </Section>
         </div>
       </main>
-      {approved && <FeedbackButton />}
+      <FeedbackButton />
     </>
   );
 }

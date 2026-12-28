@@ -12,10 +12,6 @@ Never put search text in a path or query string, because servers and proxies log
 The privacy page is its own document at `/privacy/`, a copy of `index.html`. Update its text
 whenever the processing of personal data changes. A PR preview does not include it.
 
-Nothing is sent to the server before the visitor clicks "Approve". The browser then stores `ok-approval` = `1` in
-localStorage (`src/approval.ts`). Raise that version when the approval window says something new. Browser tests
-set the entry before the page loads. The static preview does not ask.
-
 The library has an address of its own, `/library/`, also a copy of `index.html`. It is part of the app and
 never holds a folder, paper or search.
 

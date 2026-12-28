@@ -5,7 +5,7 @@ import {
 } from "react";
 import { sameOrigin } from ".";
 import { useDismiss } from "../components/overlay";
-import { LIBRARY_URL } from "../features";
+import { LIBRARY_URL, PRIVACY_URL } from "../features";
 
 type Session = {
   mode: "disabled" | "dev" | "workos";
@@ -282,6 +282,16 @@ function SignIn({ reason, onClose }: { reason: string; onClose: () => void }) {
         <button ref={submit} className="w-full px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--accent-fill)] hover:brightness-95 transition">
           Continue
         </button>
+        <p className="text-xs text-sec">
+          By signing in, you agree to the{" "}
+          <a href={`${PRIVACY_URL}#terms`} className="font-semibold underline text-[var(--accent-primary-text)]">
+            terms of use
+          </a>{" "}
+          and acknowledge the{" "}
+          <a href={PRIVACY_URL} className="font-semibold underline text-[var(--accent-primary-text)]">
+            privacy notice
+          </a>.
+        </p>
         <p className="text-xs text-sec">
           Accounts are by invitation.{" "}
           <a href={REQUEST_ACCOUNT_URL} className="font-semibold hover:underline text-[var(--accent-primary-text)]">
