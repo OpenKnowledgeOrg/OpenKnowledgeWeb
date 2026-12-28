@@ -70,14 +70,14 @@ export function PrivacyPage() {
                 request, the result and the duration, but not your IP address or search text. For a small sample of
                 requests, Google Cloud also records technical details such as the address of the page, but not your
                 search text. When you sign in, and when some library requests fail, the log also gets our ID of your
-                account. If a saved item no longer fits our format, it gets that ID and the ID of the item. We keep all of this for 30 days to find and fix faults.
+                account. If a saved item no longer fits our format, the log gets that ID and the ID of the item. We keep all of this for 30 days to find and fix faults.
               </li>
               <li>
                 <strong className="text-ink">Your account, if you have one.</strong> Our sign-in provider WorkOS keeps
                 your email address and, depending on how you sign in, details such as your name, until we delete your
-                account there. Apart from your library and feedback you link to it, our own database keeps only your
-                WorkOS user ID, our own ID and a few dates, such as your last sign-in. When you ask us to delete your
-                account, we delete your account entry, library and linked feedback, and remove your account at WorkOS.
+                account there. Apart from your library, your Zotero records and feedback you link to it, our own database
+                keeps only your WorkOS user ID, our own ID and a few dates, such as your last sign-in. When you ask us
+                to delete your account, we delete your account entry, library and linked feedback, and remove your account at WorkOS.
                 We delete our database entry within 30 days after an account is removed. When you sign out, we also keep
                 the ID of that session for at least 15 days, so that nobody can use it again.
               </li>
@@ -89,6 +89,13 @@ export function PrivacyPage() {
                 for author pages the author&rsquo;s ID, but never your notes or search text. These addresses can be part
                 of the technical details that Google Cloud records and of Cloudflare&rsquo;s security records, both
                 described on this page.
+              </li>
+              <li>
+                <strong className="text-ink">Zotero, if you send papers there.</strong> If you choose to stay connected
+                to Zotero, we store an encrypted access key and your Zotero user ID until you disconnect. We send the
+                citations and notes you choose, and keep a list of what we sent or tried to send, with your Zotero
+                user ID, until your account is deleted, to avoid duplicates. Deleting your account deletes our copy of
+                the key, but not the key at Zotero. Disconnect first, or remove the key on zotero.org.
               </li>
               <li>
                 <strong className="text-ink">Authors of papers.</strong> The search shows the names of authors with
@@ -109,9 +116,9 @@ export function PrivacyPage() {
               until those backups expire.
             </p>
             <p>
-              <strong className="text-ink">Legal bases under the GDPR:</strong> We process your account and library to
-              provide the service you signed in for (Art. 6(1)(b)). Delivering and protecting the site (IP address,
-              technical logs), answering searches and BibTeX matches, handling feedback (including an optional email
+              <strong className="text-ink">Legal bases under the GDPR:</strong> We process your account and library, and
+              send papers to Zotero when you ask us to, to provide the service you signed in for (Art. 6(1)(b)).
+              Delivering and protecting the site (IP address, technical logs), answering searches and BibTeX matches, handling feedback (including an optional email
               address you enter so we can reply) and showing the names and pages of paper authors rest on our legitimate
               interest in running a useful, accurate and secure search for scholarly papers (Art. 6(1)(f)). If you are
               signed in and tick that we may contact you about feedback, linking your account rests on your consent
@@ -137,12 +144,14 @@ export function PrivacyPage() {
               </li>
             </ul>
             <p>
-              Both are encrypted. We use no cookies for statistics or advertising. You can block cookies in your
+              Both are encrypted. Only if you connect Zotero, we set up to two more, also encrypted: one for up to 10
+              minutes while you connect, and, unless you stay connected, one that holds the access key for up to 60
+              minutes. We use no cookies for statistics or advertising. You can block cookies in your
               browser, but then you cannot sign in.
               The sign-in page belongs to WorkOS, which sets its own cookies there to sign you in and to keep out
-              bots. If we cannot confirm that you were signed out, your browser also remembers that until the page has
-              loaded again. While you sign in, it keeps your search, the selected paper and a finished BibTeX import
-              until you return or close the tab.
+              bots. You connect Zotero on zotero.org, which sets its own cookies too. If we cannot confirm that you
+              were signed out, your browser also remembers that until the page has loaded again. While you sign in, it
+              keeps your search, the selected paper and a finished BibTeX import until you return or close the tab.
             </p>
             <p>
               Your search and the selected paper are in the page address after the “#”, so they appear in your browser
@@ -168,6 +177,12 @@ export function PrivacyPage() {
                 if you choose to sign in with them.
               </li>
               <li>
+                <strong className="text-ink">Zotero (Corporation for Digital Scholarship, USA)</strong> gets the
+                citations and notes you send there, and sees your IP address when you connect on zotero.org. Its own{" "}
+                <a href="https://www.zotero.org/support/privacy" className="text-ink underline">privacy policy</a>{" "}
+                applies to your Zotero account.
+              </li>
+              <li>
                 <strong className="text-ink">GitHub (USA)</strong> also hosts the preview at
                 openknowledgeorg.github.io and logs the IP addresses of its visitors. The preview sends no searches.
               </li>
@@ -179,6 +194,7 @@ export function PrivacyPage() {
               find them in the data processing terms of{" "}
               <a href="https://workos.com/legal/dpa" className="text-ink underline">WorkOS</a> and{" "}
               <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" className="text-ink underline">Cloudflare</a>.
+              Papers and notes go to Zotero in the USA only when you send them.
             </p>
           </Section>
 

@@ -15,6 +15,8 @@ type Session = {
   csrf_token: string | null;
   // Missing from servers before feedback.
   feedback?: boolean;
+  // Missing from servers before sending to Zotero.
+  zotero?: boolean;
 };
 
 /** Null means refused. Throws if the session could not be read. */
@@ -26,6 +28,7 @@ export async function readSession(signal: AbortSignal): Promise<Session | null> 
   if (!["disabled", "dev", "workos"].includes(session.mode)) throw new Error();
   if (typeof session.public_search !== "boolean") throw new Error();
   if (session.feedback !== undefined && typeof session.feedback !== "boolean") throw new Error();
+  if (session.zotero !== undefined && typeof session.zotero !== "boolean") throw new Error();
   if (session.authenticated === true) {
     if (session.mode === "disabled" || typeof session.csrf_token !== "string" || !session.csrf_token) {
       throw new Error();
@@ -78,7 +81,7 @@ let signOutGuard: (() => Promise<boolean>) | null = null;
 let unsaved: (() => boolean) | null = null;
 let over = false;
 
-/** True once the session ended while changes were unsaved: the page stays, but the library stops. */
+/** True once the session ended. The page reloads, or stays while changes are unsaved, but the library stops. */
 export function sessionEnded() {
   return over;
 }
@@ -117,6 +120,7 @@ const Account = createContext<{
   accountsAvailable: boolean;
   csrf: string | null;
   feedback: boolean | undefined;
+  zotero: boolean;
   busy: boolean;
   /** `reason`: why the sign-in window opens, shown in it. `paper`: selected after the sign-in. */
   activate: (reason?: string, paper?: string) => void;
@@ -139,10 +143,8 @@ export function SessionProvider({ children, notify }: {
     const next = checked ?? null;
     // A new document discards the current query, inspectors and in-flight private requests.
     if (session?.authenticated && next?.csrf_token !== session.csrf_token) {
-      if (unsaved?.() || unsent()) {
-        over = true;
-        setEnded(true);
-      }
+      over = true;
+      if (unsaved?.() || unsent()) setEnded(true);
       else location.replace("/");
       return;
     }
@@ -230,6 +232,7 @@ export function SessionProvider({ children, notify }: {
     accountsAvailable: session !== undefined && session?.mode !== "disabled",
     csrf: session?.csrf_token ?? null,
     feedback: import.meta.env.MODE === "preview" ? false : session === undefined ? undefined : session?.feedback === true,
+    zotero: session?.zotero === true,
     busy: signingOut,
     activate,
   };
@@ -327,10 +330,10 @@ export function useAccountsAvailable() {
   return useContext(Account)!.accountsAvailable;
 }
 
-/** The signed-in session's CSRF token, whether accounts can be used here, and the sign-in window. */
+/** The signed-in session's CSRF token, whether accounts and Zotero can be used here, and the sign-in window. */
 export function useAccount() {
-  const { csrf, sessionReady, accountsAvailable, activate } = useContext(Account)!;
-  return { csrf, sessionReady, accountsAvailable, signIn: activate };
+  const { csrf, sessionReady, accountsAvailable, zotero, activate } = useContext(Account)!;
+  return { csrf, sessionReady, accountsAvailable, zotero, signIn: activate };
 }
 
 /**

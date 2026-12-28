@@ -678,6 +678,12 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
     }
   }
 
+  /** Waits for changes on their way. False if some are not saved. */
+  async function saved() {
+    await writer.settled();
+    return !unsaved();
+  }
+
   let shown: LibraryStatus = status;
   if (!sessionReady) shown = "loading";
   else if (!accountsAvailable) shown = "unavailable";
@@ -692,7 +698,7 @@ function useLibraryState(csrf: string | null, notify: (message: string) => void)
       writer.resume();
       if (stale.current) void latest.current();
     },
-    check, save, remove, editNote, setNote, resendNote, discardNote, file, createFolder, changeFolder, deleteFolder, saveSearch, deleteSearch, download,
+    check, save, remove, editNote, setNote, resendNote, discardNote, file, createFolder, changeFolder, deleteFolder, saveSearch, deleteSearch, download, saved, notify,
   };
 }
 

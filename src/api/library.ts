@@ -210,6 +210,9 @@ export const library = {
         : call("GET", `/papers?limit=${PAGE}&offset=${offset}${folder ? `&folder=${id(folder)}` : ""}`, o),
       (page) => list(page) && typeof page.meta?.total === "number",
     ),
+  /** A longer stretch of the list, to name papers that are known by ID only. */
+  titles: (o: Options, folder: string | null, offset: number) =>
+    json<SavedPapers>(call("GET", `/papers?limit=100&offset=${offset}${folder ? `&folder=${id(folder)}` : ""}`, o), list),
   /** Which of up to 100 papers are saved. */
   saved: (o: Options, ids: string[]) =>
     json<{ ids: string[] }>(call("POST", "/saved", { ...o, body: { ids }, read: true }), (value) => Array.isArray(value.ids)),
