@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { BrandMark } from "./components/BrandMark";
 import { ContactMain } from "./components/ContactPage";
 import { FeaturePreview, type FeaturePreviewId } from "./components/FeaturePreviews";
 import {
@@ -39,6 +40,9 @@ import { useSearch } from "./search/useSearch";
 import { COMMUNITIES_ENABLED, GRAPH_ENABLED, LIBRARY_URL } from "./features";
 import { useShownError } from "./search/useShownError";
 import { AccountButton, REQUEST_ACCOUNT_URL, useAccount } from "./user/Session";
+import { useMedia } from "./useMedia";
+
+export { BrandMark };
 
 export type HomeView = "home" | "features" | "contact" | "library" | "clusters" | "graph" | "list" | "bib";
 export type SearchFlow = "paper" | "topic";
@@ -76,7 +80,7 @@ const NAV_INACTIVE = "px-3.5 py-1.5 rounded-full text-sm font-medium text-sec ho
 const MODE_ACTIVE =
   "px-4 py-2 rounded-full text-sm font-semibold transition-colors";
 const MODE_INACTIVE =
-  "px-4 py-2 rounded-full text-sm font-semibold bg-[#e4e1d8] dark:bg-[#262a38] text-ink hover:bg-[#dad6cb] dark:hover:bg-[#2e3344] transition-colors";
+  "px-4 py-2 rounded-full text-sm font-semibold bg-[var(--bg-pill)] text-ink hover:bg-[var(--bg-pill-hover)] transition-colors";
 
 export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: HomeProps) {
   return (
@@ -94,15 +98,6 @@ export function Home({ page, dark, toggleTheme, onNavigate, onSearch, notify }: 
   );
 }
 
-export function BrandMark({ workspace: _workspace = false }: { workspace?: boolean }) {
-  return (
-    <svg className="w-8 h-8 shrink-0" viewBox="2 2 28 28" fill="none" aria-hidden="true">
-      <path d="M22.8 8.8A10 10 0 1 0 22.8 23.2" stroke="#757baf" strokeWidth="3.2" strokeLinecap="round" />
-      <circle cx="19.5" cy="16" r="4.2" fill="#aea96e" />
-    </svg>
-  );
-}
-
 function HomeHeader({
   page,
   dark,
@@ -113,8 +108,13 @@ function HomeHeader({
   const { csrf } = useAccount();
   const isHome = page === "home";
   const isPlatform = page === "features";
+  const isDesktop = useMedia("(min-width: 48rem)");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (isDesktop && menuOpen) setMenuOpen(false);
+  }, [isDesktop, menuOpen]);
 
   useEffect(() => {
     const element = menuDialog.current;
@@ -245,6 +245,17 @@ function HomeHeader({
           <nav className="flex flex-col gap-1.5" aria-label="Mobile">
             <button
               type="button"
+              onClick={() => go("home")}
+              className={`w-full text-left px-4 py-3 rounded-2xl text-base transition-colors ${
+                isHome ? "font-semibold" : "font-medium text-ink hover:bg-[var(--bg-hover)]"
+              }`}
+              style={isHome ? ACTIVE_PILL : undefined}
+              aria-current={isHome ? "page" : undefined}
+            >
+              Home
+            </button>
+            <button
+              type="button"
               onClick={() => go("features")}
               className={`w-full text-left px-4 py-3 rounded-2xl text-base transition-colors ${
                 isPlatform ? "font-semibold" : "font-medium text-ink hover:bg-[var(--bg-hover)]"
@@ -274,31 +285,45 @@ function HomeHeader({
   );
 }
 
+interface SelectedSeed {
+  id: string;
+  title: string;
+}
+
 function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate" | "onSearch" | "notify">) {
   const [mode, setMode] = useState<ComposerMode>("question");
   const [value, setValue] = useState("");
-  const [seed, setSeed] = useState("");
+  const [seed, setSeed] = useState<SelectedSeed | null>(null);
   const [focused, setFocused] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [cycleIndex, setCycleIndex] = useState(2);
   const inputRef = useRef<HTMLInputElement>(null);
-  const composerRef = useRef<HTMLDivElement>(null);
+  const seedAreaRef = useRef<HTMLDivElement>(null);
+  const suppressOpenOnFocusRef = useRef(false);
 
-  // Close the seed paper dropdown on outside click or Escape from anywhere (including checkboxes).
+  // Close the seed paper dropdown on outside press or Escape from anywhere (including checkboxes).
   useEffect(() => {
     if (!dropdownOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (composerRef.current && !composerRef.current.contains(event.target as Node)) {
+    const onPointerDown = (event: PointerEvent) => {
+      if (seedAreaRef.current && !seedAreaRef.current.contains(event.target as Node)) {
         setDropdownOpen(false);
       }
     };
     const onDocKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setDropdownOpen(false);
+      if (event.key !== "Escape") return;
+      const active = document.activeElement;
+      const insideSeedArea = Boolean(active && seedAreaRef.current?.contains(active));
+      setDropdownOpen(false);
+      if (insideSeedArea && active !== inputRef.current) {
+        event.preventDefault();
+        suppressOpenOnFocusRef.current = true;
+        inputRef.current?.focus();
+      }
     };
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onDocKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onDocKeyDown);
     };
   }, [dropdownOpen]);
@@ -309,7 +334,6 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
     if (!cycling || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
       setCycleIndex((index) => (index + 1) % HOME_COMPOSER_PLACEHOLDERS.length);
-
     }, PLACEHOLDER_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [cycling]);
@@ -319,14 +343,14 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
 
   const selectMode = (next: ComposerMode) => {
     setMode(next);
-    setSeed("");
+    setSeed(null);
     setDropdownOpen(next === "seed" && value.trim().length > 0);
     if (next === "question") setCycleIndex(0);
     inputRef.current?.focus();
   };
 
   const launch = () => {
-    const q = seed ? `corpusid:${seed}` : value.trim().replace(/[\n\r\t]+/g, " ");
+    const q = seed ? `corpusid:${seed.id}` : value.trim().replace(/[\n\r\t]+/g, " ");
     if (!q) {
       notify(mode === "seed" ? "Enter a paper title or ID to search." : "Enter a research question to search.");
       return;
@@ -346,7 +370,8 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
     }
   };
 
-  const showSeedDropdown = mode === "seed" && dropdownOpen && value.trim().length > 0;
+  const hasSeedQuery = mode === "seed" && value.trim().length > 0;
+  const showSeedDropdown = hasSeedQuery && dropdownOpen;
 
   return (
     <main id="view-home" className="flex-1">
@@ -359,8 +384,17 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
             Start from a research question, select seed papers, or upload a .bib bibliography.
           </p>
 
-          <div ref={composerRef} className="w-full max-w-3xl mt-7">
-            <div className="relative">
+          <div className="w-full max-w-3xl mt-7">
+            <div
+              ref={seedAreaRef}
+              className="relative"
+              onBlur={(event) => {
+                const next = event.relatedTarget as Node | null;
+                if (dropdownOpen && next && !event.currentTarget.contains(next)) {
+                  setDropdownOpen(false);
+                }
+              }}
+            >
               <div className="ok-composer rounded-full w-full px-2.5 py-2 flex items-center gap-2.5 text-left">
                 <button
                   type="button"
@@ -380,11 +414,18 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
                   onChange={(event) => {
                     const nextVal = event.target.value;
                     setValue(nextVal);
-                    setSeed("");
+                    setSeed(null);
                     if (mode === "seed") setDropdownOpen(nextVal.trim().length > 0);
+                  }}
+                  onClick={() => {
+                    if (mode === "seed" && value.trim().length > 0) setDropdownOpen(true);
                   }}
                   onFocus={() => {
                     setFocused(true);
+                    if (suppressOpenOnFocusRef.current) {
+                      suppressOpenOnFocusRef.current = false;
+                      return;
+                    }
                     if (mode === "seed" && value.trim().length > 0) setDropdownOpen(true);
                   }}
                   onBlur={() => setFocused(false)}
@@ -405,10 +446,39 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
                 </button>
               </div>
 
-              {showSeedDropdown && (
-                <SeedPicker query={value.trim()} selected={seed} onSelect={setSeed} />
+              {hasSeedQuery && (
+                <SeedPicker
+                  query={value.trim()}
+                  selected={seed?.id ?? ""}
+                  open={showSeedDropdown}
+                  onSelect={setSeed}
+                  onSubmit={launch}
+                />
               )}
             </div>
+
+            {mode === "seed" && seed && (
+              <div className="mt-3 flex justify-center">
+                <span
+                  className="inline-flex items-center gap-2 max-w-full px-3 py-1 rounded-full text-xs font-medium"
+                  style={ACTIVE_PILL}
+                >
+                  <span className="truncate">Seed: {seed.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSeed(null);
+                      suppressOpenOnFocusRef.current = true;
+                      inputRef.current?.focus();
+                    }}
+                    aria-label="Clear selected seed paper"
+                    className="rounded-full p-0.5 hover:opacity-75 transition-opacity shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+            )}
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
               <button
@@ -472,10 +542,12 @@ function HomeMain({ onNavigate, onSearch, notify }: Pick<HomeProps, "onNavigate"
   );
 }
 
-function SeedPicker({ query, selected, onSelect }: {
+function SeedPicker({ query, selected, open, onSelect, onSubmit }: {
   query: string;
   selected: string;
-  onSelect: (id: string) => void;
+  open: boolean;
+  onSelect: (seed: SelectedSeed | null) => void;
+  onSubmit: () => void;
 }) {
   const [lookup, setLookup] = useState(EMPTY_STATE);
   useEffect(() => {
@@ -489,6 +561,7 @@ function SeedPicker({ query, selected, onSelect }: {
   return (
     <div
       id="home-composer-seed-panel"
+      hidden={!open}
       className="absolute left-0 right-0 top-full mt-2 z-30 ok-float rounded-2xl p-3 text-left space-y-2"
       aria-busy={pending}
     >
@@ -504,6 +577,7 @@ function SeedPicker({ query, selected, onSelect }: {
         <div className="flex flex-col gap-1 max-h-60 overflow-y-auto pr-0.5">
           {papers.map((paper) => {
             const checked = selected === paper.id;
+            const title = paper.title || "Untitled paper";
             return (
               <label
                 key={paper.id}
@@ -517,10 +591,16 @@ function SeedPicker({ query, selected, onSelect }: {
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={(e) => onSelect(e.target.checked ? paper.id : "")}
+                    onChange={(e) => onSelect(e.target.checked ? { id: paper.id, title } : null)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        onSubmit();
+                      }
+                    }}
                     className="mt-0.5 accent-[#757baf] shrink-0"
                   />
-                  <span className="line-clamp-2 leading-snug">{paper.title || "Untitled paper"}</span>
+                  <span className="line-clamp-2 leading-snug">{title}</span>
                 </span>
                 <span className="font-mono-metric text-[11px] text-mut shrink-0">
                   {paper.year ?? "—"}

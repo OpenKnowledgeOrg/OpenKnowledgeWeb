@@ -40,6 +40,8 @@
   --bg-recessed: #f0eee8;
   --bg-recessed-soft: #f5f4ef;
   --bg-hover: #f4f3ee;
+  --bg-pill: #e4e1d8;
+  --bg-pill-hover: #dad6cb;
 
   --text-primary: #181b24;
   --text-secondary: #3F3B3C;
@@ -99,6 +101,8 @@ html.dark {
   --bg-recessed: #222633;
   --bg-recessed-soft: #1e222e;
   --bg-hover: #252a38;
+  --bg-pill: #262a38;
+  --bg-pill-hover: #2e3344;
 
   --text-primary: #f1f3f7;
   --text-secondary: #a2a9b8;
@@ -327,7 +331,6 @@ html.dark .home-frosted-nav {
   background-color: var(--bg-card);
   box-shadow: 0 12px 36px rgba(24, 27, 36, 0.07), 0 2px 8px rgba(24, 27, 36, 0.035);
   border: none !important;
-  outline: none !important;
   transition: box-shadow 0.22s ease, transform 0.2s ease;
 }
 html.dark .ok-composer {
@@ -462,7 +465,8 @@ html {
 /* Reserve the sticky header and the focus outline with its offset. */
 html:has(#home-header, #workspace-header) { scroll-padding-top: calc(4rem + 4px); }
 
-:focus-visible {
+:focus-visible,
+.ok-composer:has(#home-composer-input:focus-visible) {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
@@ -487,7 +491,7 @@ h1:focus-visible { outline: none; }
   }
 }
 
-@media (max-width: 767px) {
+@media (width < 48rem) {
   #home-header { display: flex; justify-content: space-between; }
 }
 @media (max-width: 480px) {

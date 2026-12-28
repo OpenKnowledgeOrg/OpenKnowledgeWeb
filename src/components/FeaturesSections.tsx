@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { BrandMark } from "./BrandMark";
 import { useDismiss } from "./overlay";
 import { PRIVACY_URL } from "../features";
 import aslLogo from "../assets/supporters/agentic-systems-lab.svg?inline";
@@ -426,9 +427,13 @@ export function SupportedByStrip() {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center shrink-0 rounded-sm hover:opacity-70 transition-opacity"
+            className="group flex items-center justify-center shrink-0 rounded-sm"
           >
-            <img src={logo} alt={name} className={`${look} w-auto max-w-full object-contain`} />
+            <img
+              src={logo}
+              alt={name}
+              className={`${look} w-auto max-w-full object-contain group-hover:opacity-70 group-focus-visible:opacity-70 transition-opacity`}
+            />
           </a>
         ))}
       </div>
@@ -465,24 +470,21 @@ export function FeaturesFooter({ onNavigate }: { onNavigate: (view: "home" | "co
   return (
     <>
       <footer className="mt-10 border-t ok-divider">
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 text-xs sm:text-sm text-sec">
-          <div className="flex items-center justify-center sm:justify-start gap-2 text-ink whitespace-nowrap">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-3 flex flex-col md:flex-row items-center justify-between gap-2 md:gap-4 text-xs sm:text-sm text-sec">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-1 text-ink">
             <button
               type="button"
               onClick={() => onNavigate("home")}
               aria-label="OpenKnowledge Home"
               className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity shrink-0"
             >
-              <svg className="w-6 h-6 shrink-0" viewBox="2 2 28 28" fill="none" aria-hidden="true">
-                <path d="M22.8 8.8A10 10 0 1 0 22.8 23.2" stroke="#757baf" strokeWidth="3.2" strokeLinecap="round" />
-                <circle cx="19.5" cy="16" r="4.2" fill="#aea96e" />
-              </svg>
+              <BrandMark className="w-6 h-6" />
               <span className="font-display font-bold text-xs sm:text-sm text-ink tracking-tight">OpenKnowledge</span>
             </button>
             <span aria-hidden="true" className="text-mut">·</span>
             <span className="text-ink">Open science, mapped</span>
           </div>
-          <nav aria-label="Footer" className="flex items-center justify-center gap-5 sm:gap-6 whitespace-nowrap">
+          <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 sm:gap-x-6">
             <a href={PRIVACY_URL} className="hover:text-ink hover:underline transition-colors">
               Privacy
             </a>

@@ -84,7 +84,7 @@ function WorkspaceHeader({ view, dark, toggleTheme, search, onNavigate }: {
     <header id="workspace-header" className="ok-nav sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <button aria-label="OpenKnowledge, home" onClick={() => onNavigate("home")} className="flex items-center gap-2 shrink-0">
-          <BrandMark workspace />
+          <BrandMark />
           <span className="font-display font-bold text-base text-ink hidden sm:inline">OpenKnowledge</span>
         </button>
         <span id="header-breadcrumb" className="hidden lg:inline text-xs font-medium text-mut truncate" />
