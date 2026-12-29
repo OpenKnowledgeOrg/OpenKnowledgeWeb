@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authorFromUrl, authorUrl, type AuthorState } from "../author/url";
 import { GRAPH_ENABLED, LIBRARY_URL } from "../features";
-import { EMPTY_STATE, fragmentFromState, graphFragment, graphFromUrl, paperFromUrl, stateFromUrl, withPaper, type GraphScope, type SearchState } from "./params";
+import { EMPTY_STATE, fragmentFromState, graphFragment, graphFromUrl, paperFromUrl, searchFromUrl, stateFromUrl, withPaper, type GraphScope, type SearchState } from "./params";
 
 /** Pages with a fixed text, by their fragment. */
 const PAGES = { "#platform": "features", "#contact": "contact" } as const;
 type PageName = typeof PAGES[keyof typeof PAGES];
 
-/** What an address shows. `search` is null where there is none: in the library, on an author's page and on PAGES. */
+/** What an address shows. `search` is null where there is none: in the library, on an author's page, on PAGES and in some graphs. */
 function read({ pathname, hash }: Pick<Location, "pathname" | "hash">) {
   const library = pathname === LIBRARY_URL;
   const author = authorFromUrl({ pathname, hash });
   const page = library || author ? undefined : (PAGES as Record<string, PageName | undefined>)[hash];
-  const search = library || author || page ? null : stateFromUrl(hash);
-  return { library, author, page, paper: paperFromUrl(hash), search, graph: GRAPH_ENABLED && search ? graphFromUrl(hash) : undefined };
+  const other = library || author || page;
+  const graph = GRAPH_ENABLED && !other ? graphFromUrl(hash) : undefined;
+  return { library, author, page, paper: paperFromUrl(hash), search: other ? null : graph ? searchFromUrl(hash) : stateFromUrl(hash), graph };
 }
 
 /**
@@ -61,7 +62,7 @@ export function useUrlState() {
     go(import.meta.env.BASE_URL + Object.entries(PAGES).find(([, name]) => name === page)![0]);
   }, []);
 
-  const openGraph = useCallback((scope: GraphScope) => go(import.meta.env.BASE_URL + graphFragment(state, scope)), [state]);
+  const openGraph = useCallback((scope: GraphScope) => go(import.meta.env.BASE_URL + graphFragment(state, scope, !!place.search)), [place, state]);
 
   /** Goes on with the search that was open before the library, an author page or a graph. */
   const backToSearch = useCallback(() => {

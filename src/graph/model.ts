@@ -9,18 +9,34 @@ export interface PaperGraph {
   citations: ReadonlyMap<string, GraphEdge>;
   /** The server left out papers or citations. */
   cut: boolean;
+  /** How many papers the last answer around a paper had, for those that the server cut there. */
+  reached: ReadonlyMap<CorpusId, number>;
 }
 
 /** More papers than this are neither readable nor quick to lay out. */
 export const MAX_PAPERS = 1000;
+const MORE = 100;
 
 export function graphFrom({ nodes, edges, provenance }: GraphExploreResponse): PaperGraph {
+  const seeds = nodes.filter((node) => node.hop === 0).map((node) => node.id);
   return {
-    seeds: new Set(nodes.filter((node) => node.hop === 0).map((node) => node.id)),
+    seeds: new Set(seeds),
     papers: new Map(nodes.map((node) => [node.id, node])),
     citations: new Map(edges.map((edge) => [`${edge.citing}>${edge.cited}`, edge])),
     cut: provenance.nodes_truncated || provenance.edges_truncated,
+    // With several seeds, nobody knows whose papers are missing.
+    reached: new Map(provenance.nodes_truncated && seeds.length === 1 ? [[seeds[0]!, nodes.filter(({ hop }) => hop < 2).length]] : []),
   };
+}
+
+/**
+ * How many papers to ask for around one. A cut answer always has the same papers, so those that are there already must
+ * not use up the room for new ones. MAX_PAPERS keeps this far below what the server allows.
+ */
+export function roomFor(graph: PaperGraph, id: CorpusId): number {
+  const shown = [...graph.citations.values()].filter(({ citing, cited }) => citing === id || cited === id).length;
+  // Citations can be cut too, so they alone can be too few.
+  return MORE + Math.max(shown, graph.reached.get(id) ?? 0);
 }
 
 /**
@@ -34,17 +50,32 @@ export function extend(graph: PaperGraph, response: GraphExploreResponse, from: 
   let full = false;
   // The paper itself comes first, so that it is there even if the others don't fit.
   for (const paper of [...more.papers.values()].sort((a, b) => a.hop - b.hop)) {
-    if (papers.has(paper.id)) continue;
-    if (papers.size < MAX_PAPERS) papers.set(paper.id, { ...paper, hop: (base ?? 0) + paper.hop });
+    const known = papers.get(paper.id);
+    const hop = (base ?? 0) + paper.hop;
+    if (known || papers.size < MAX_PAPERS) papers.set(paper.id, { ...paper, ...known, hop: Math.min(hop, known?.hop ?? hop) });
     else full = true;
   }
   const citations = new Map(graph.citations);
   for (const [key, edge] of more.citations) {
     if (papers.has(edge.citing) && papers.has(edge.cited)) citations.set(key, edge);
   }
+  // New citations can also bring other papers closer. Where they are missing, the server's distance stays.
+  for (let closer = true; closer;) {
+    closer = false;
+    for (const { citing, cited } of citations.values()) {
+      for (const [from, to] of [[citing, cited], [cited, citing]] as const) {
+        const hop = papers.get(from)!.hop + 1;
+        const paper = papers.get(to)!;
+        if (hop < paper.hop) {
+          papers.set(to, { ...paper, hop });
+          closer = true;
+        }
+      }
+    }
+  }
   const seeds = base === undefined ? new Set([...graph.seeds, ...more.seeds]) : graph.seeds;
   return {
-    graph: { seeds, papers, citations, cut: graph.cut || more.cut || full },
+    graph: { seeds, papers, citations, cut: graph.cut || more.cut || full, reached: new Map([...graph.reached, ...more.reached]) },
     added: papers.size - graph.papers.size,
   };
 }
@@ -83,5 +114,5 @@ export function relation(graph: PaperGraph, id: CorpusId): string {
   if (cited.length) return `Cited by ${to}`;
   if (citing.length) return `Cites ${to}`;
   const hop = graph.papers.get(id)?.hop ?? 0;
-  return `${hop} hops away`;
+  return `${hop} ${hop === 1 ? "hop" : "hops"} away`;
 }

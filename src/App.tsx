@@ -223,7 +223,7 @@ export function App() {
                 <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
                   {graph ? (
                     <Suspense fallback={<p role="status" className="m-auto text-xs text-sec">Loading the citation graph…</p>}>
-                      <GraphPage key={graph} scope={graph} onScope={openGraph} result={result} filters={graphFilters} notify={notify} />
+                      <GraphPage key={graph} scope={graph} onScope={openGraph} paper={paper} result={result} filters={graphFilters} notify={notify} />
                     </Suspense>
                   ) : view === "clusters" ? <Exploration onNavigate={open} notify={notify} /> :
                     <Results state={state} result={result} selected={paper} onSelect={selectPaper} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message}

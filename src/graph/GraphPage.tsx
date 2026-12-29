@@ -81,17 +81,19 @@ const NONE: ReadonlySet<CorpusId> = new Set();
 interface Props {
   scope: GraphScope;
   onScope: (scope: GraphScope) => void;
+  /** The paper in the address, such as after a sign-in to save it. */
+  paper: CorpusId | undefined;
   /** The search behind the graph. */
   result: SearchResult;
   filters: SearchState;
   notify: (message: string) => void;
 }
 
-export default function GraphPage({ scope, onScope, result, filters, notify }: Props) {
+export default function GraphPage({ scope, onScope, paper, result, filters, notify }: Props) {
   const papers = result.status === "success" ? result.response.data : [];
   const [hops, setHops] = useState(2);
   const [timeline, setTimeline] = useState(false);
-  // Until someone picks a paper or none, the one that the graph starts from is selected.
+  // Until someone picks a paper or none, the one in the address or the one that the graph starts from is selected.
   const [picked, setPicked] = useState<{ key: string; id: CorpusId | undefined }>();
   const [listed, setListed] = useState(false);
   const [undrawable, setUndrawable] = useState(false);
@@ -109,7 +111,7 @@ export default function GraphPage({ scope, onScope, result, filters, notify }: P
   // On a phone the inspector covers most of the drawing, so it waits for a tap.
   const first = graph && window.matchMedia("(min-width: 768px)").matches
     ? seeds.find((id) => graph.seeds.has(id)) ?? [...graph.seeds][0] : undefined;
-  const selected = ready && picked?.key === ready.key ? picked.id : first;
+  const selected = ready && picked?.key === ready.key ? picked.id : paper && graph?.papers.has(paper) ? paper : first;
   const node = selected !== undefined && !hidden.has(selected) ? graph?.papers.get(selected) : undefined;
 
   const key = ready?.key;
@@ -156,7 +158,7 @@ export default function GraphPage({ scope, onScope, result, filters, notify }: P
           <GraphCanvas ref={canvas} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
             hidden={hidden} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
             frame={`${ready.key}/${timeline}`}
-            label={`Citation graph with ${ready.graph.papers.size} papers and ${ready.graph.citations.size} citations. The list of papers has the same content.`}
+            label={`Citation graph with ${ready.graph.papers.size} papers and ${ready.graph.citations.size} citations. The list of papers says how each one relates to the starting ${ready.graph.seeds.size > 1 ? "papers" : "paper"}, but not which others it cites.`}
             margins={() => {
               const wide = window.matchMedia("(min-width: 768px)").matches;
               const side = wide ? 64 : 24;

@@ -3,8 +3,8 @@ import test from "node:test";
 import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(path, { configFile: false })).module;
-const { graphFragment, graphFromUrl, stateFromUrl } = await load("./src/search/params.ts");
-const { extend, graphFrom, hiddenPapers, MAX_PAPERS, relation } = await load("./src/graph/model.ts");
+const { graphFragment, graphFromUrl, searchFromUrl, stateFromUrl } = await load("./src/search/params.ts");
+const { extend, graphFrom, hiddenPapers, MAX_PAPERS, relation, roomFor } = await load("./src/graph/model.ts");
 const { arrange, byYear } = await load("./src/graph/layout.ts");
 
 const paper = (id, hop, year = 2000 + Number(id)) =>
@@ -20,12 +20,22 @@ const start = graphFrom(answer([paper("1", 0), paper("2", 1), paper("3", 1)], [[
 test("a graph has an address that keeps the search behind it", () => {
   const search = "#q=citation%20intent&flow=topic";
   for (const scope of ["results", "42"]) {
-    const link = graphFragment(stateFromUrl(search), scope);
+    const link = graphFragment(stateFromUrl(search), scope, true);
     assert.equal(graphFromUrl(link), scope);
     assert.deepEqual(stateFromUrl(link), stateFromUrl(search));
   }
   assert.equal(graphFromUrl(search), undefined);
   assert.equal(graphFromUrl("#graph=../1"), undefined);
+});
+
+test("a paper's graph opened where no search was shown does not give the last search away", () => {
+  const last = stateFromUrl("#q=private&year_from=2020");
+  const link = graphFragment(last, "42", false);
+  assert.equal(link, "#graph=42");
+  // Null leaves the last search in memory, for the way back.
+  assert.equal(searchFromUrl(link), null);
+  // A graph of the results needs their search.
+  assert.deepEqual(searchFromUrl(graphFragment(last, "results", false)), last);
 });
 
 test("exploring a paper adds what is around it, seen from the paper the graph starts from", () => {
@@ -38,6 +48,27 @@ test("exploring a paper adds what is around it, seen from the paper the graph st
   assert.equal(graph.citations.size, 3);
   // One that is not in the graph becomes a starting paper too.
   assert.deepEqual([...extend(start, answer([paper("9", 0)], []), "9").graph.seeds], ["1", "9"]);
+});
+
+test("exploring again asks for more than the last cut answer had, even if citations are missing", () => {
+  const around = (count) => answer([paper("2", 0), ...Array.from({ length: count - 1 }, (_, index) => paper(String(index + 10), 1))], [], true);
+  let graph = start;
+  const rooms = [];
+  for (let turn = 0; turn < 3; turn++) {
+    rooms.push(roomFor(graph, "2"));
+    const next = extend(graph, around(rooms.at(-1)), "2");
+    assert.ok(next.added >= 99);
+    graph = next.graph;
+  }
+  assert.deepEqual(rooms, [101, 201, 301]);
+});
+
+test("a new starting paper brings the papers around it closer, also those without a known citation", () => {
+  const far = graphFrom(answer([paper("1", 0), paper("2", 1), paper("3", 2), paper("4", 3), paper("5", 3)],
+    [["1", "2"], ["2", "3"], ["3", "4"]]));
+  const { graph } = extend(far, answer([paper("9", 0), paper("3", 1)], [["9", "3"]]), "9");
+  assert.deepEqual(["1", "2", "3", "4", "5", "9"].map((id) => graph.papers.get(id).hop), [0, 1, 1, 2, 3, 0]);
+  assert.equal(relation(graph, "4"), "2 hops away");
 });
 
 test("a paper added to an almost full graph is there, and the graph says that others are not", () => {

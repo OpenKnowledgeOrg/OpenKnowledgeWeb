@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { exploreGraph, GraphError } from "../api/graphClient";
 import type { CorpusId, GraphExploreResponse } from "../api/graphTypes";
 import { arrange, type Places } from "./layout";
-import { extend, graphFrom, MAX_PAPERS, type PaperGraph } from "./model";
+import { extend, graphFrom, MAX_PAPERS, roomFor, type PaperGraph } from "./model";
 
 /** Enough to see a neighbourhood, and still few enough to read. */
 const FIRST = 300;
-const MORE = 100;
 
 type Settled = { key: string } & (
   | { status: "error"; error: GraphError }
@@ -62,9 +61,8 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     }
     setExploring(id);
     try {
-      // An answer that is cut always has the same papers, so those shown already must not use up the room for new ones.
-      const shown = [...state.graph.citations.values()].filter(({ citing, cited }) => citing === id || cited === id).length;
-      const answer = await exploreGraph({ seeds: [id], k: 1, max_nodes: MORE + shown, layers: 1, include_labels: false }, controller.signal);
+      const answer = await exploreGraph(
+        { seeds: [id], k: 1, max_nodes: roomFor(state.graph, id), layers: 1, include_labels: false }, controller.signal);
       if (controller.signal.aborted) return;
       if (!answer.nodes.length) {
         notify("This paper isn’t in the citation data yet.");
@@ -74,7 +72,9 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
       const from = answer.provenance.seed_nodes[id] ?? id;
       const { graph, added } = extend(state.graph, answer, from);
       setSettled({ ...state, graph, places: arrange(graph, state.places) });
-      notify(added ? `${added} ${added === 1 ? "paper" : "papers"} added` : "All its papers are already in the graph");
+      notify(added ? `${added} ${added === 1 ? "paper" : "papers"} added`
+        : answer.provenance.nodes_truncated ? "The next papers are already in the graph. Expand again for more."
+        : "All its papers are already in the graph");
       return from;
     } catch (error) {
       if (!controller.signal.aborted) notify(asGraphError(error).message);

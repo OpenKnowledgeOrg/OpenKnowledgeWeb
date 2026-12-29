@@ -126,9 +126,18 @@ export function graphFromUrl(hash: string): GraphScope | undefined {
   return scope && /^(results|\d{1,20})$/.test(scope) ? scope : undefined;
 }
 
-/** The address of a graph over this search, which stays open behind it. */
-export function graphFragment(state: SearchState, scope: GraphScope): string {
-  const params = new URLSearchParams(fragmentFromState(state).slice(1));
+/** Null for the graph of a paper without a search. A graph of the results always has one, if only an empty one. */
+export function searchFromUrl(hash: string): SearchState | null {
+  const search = stateFromUrl(hash);
+  return search.q || (graphFromUrl(hash) ?? "results") === "results" ? search : null;
+}
+
+/**
+ * The address of a graph. It names the last search only if that is what the graph draws or if the page before it showed
+ * the search, so that nobody shares one without seeing it.
+ */
+export function graphFragment(last: SearchState, scope: GraphScope, shown: boolean): string {
+  const params = new URLSearchParams(shown || scope === "results" ? fragmentFromState(last).slice(1) : "");
   params.set("graph", scope);
   return `#${params.toString()}`;
 }
