@@ -118,6 +118,21 @@ export function withPaper(hash: string, id: string | undefined): string {
   return `#${params.toString()}`;
 }
 
+/** Where a graph starts: a paper's ID, or the results of the search that is in the same address. */
+export type GraphScope = "results" | (string & {});
+
+export function graphFromUrl(hash: string): GraphScope | undefined {
+  const scope = new URLSearchParams(hash.slice(1)).get("graph");
+  return scope && /^(results|\d{1,20})$/.test(scope) ? scope : undefined;
+}
+
+/** The address of a graph over this search, which stays open behind it. */
+export function graphFragment(state: SearchState, scope: GraphScope): string {
+  const params = new URLSearchParams(fragmentFromState(state).slice(1));
+  params.set("graph", scope);
+  return `#${params.toString()}`;
+}
+
 export function searchRequest(state: SearchState): SearchRequest {
   return { ...filters(state), limit: PAGE_SIZE, offset: state.offset };
 }

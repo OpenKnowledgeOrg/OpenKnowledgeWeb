@@ -3,7 +3,7 @@ import {
   ChevronDown, ChevronLeft, Database, FileText, FlaskConical, Map,
   MessageCircle, Package, Sigma, Wrench, X,
 } from "lucide-react";
-import { ARCHETYPE_FILTER, GRAPH_ENABLED, PEER_REVIEW_FILTER, RANKING_SLIDERS } from "../features";
+import { ARCHETYPE_FILTER, CITATION_INTENTS, PEER_REVIEW_FILTER, RANKING_SLIDERS } from "../features";
 import type { SearchState } from "../search/params";
 import { useMedia } from "../useMedia";
 import { useDismiss } from "./overlay";
@@ -212,7 +212,7 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
             {invalid?.[0] === id && <p id="filter-range-error" role="alert" className="text-xs text-sec">Enter a range from {min} to {max}, lowest first.</p>}
           </div>
         ))}
-        <div className="pt-3 border-t ok-divider space-y-2.5">
+        {!graph && <div className="pt-3 border-t ok-divider space-y-2.5">
           {(["pr", "oa"] as const).map(id => {
             const peer = id === "pr";
             if (peer && !PEER_REVIEW_FILTER) return null;
@@ -241,8 +241,8 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
               </div>
             );
           })}
-        </div>
-        {GRAPH_ENABLED && <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
+        </div>}
+        {CITATION_INTENTS && <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
           <div className="flex items-center justify-between">
             <span className="type-h6 text-mut">CITATION INTENT</span>
             {!graph && <span id="intent-lock-pill" className="text-[10px] font-mono-metric px-1.5 py-0.5 rounded ok-recessed text-mut">Graph only</span>}

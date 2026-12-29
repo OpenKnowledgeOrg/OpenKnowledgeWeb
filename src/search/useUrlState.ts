@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authorFromUrl, authorUrl, type AuthorState } from "../author/url";
-import { LIBRARY_URL } from "../features";
-import { EMPTY_STATE, fragmentFromState, paperFromUrl, stateFromUrl, withPaper, type SearchState } from "./params";
+import { GRAPH_ENABLED, LIBRARY_URL } from "../features";
+import { EMPTY_STATE, fragmentFromState, graphFragment, graphFromUrl, paperFromUrl, stateFromUrl, withPaper, type GraphScope, type SearchState } from "./params";
 
 /** Pages with a fixed text, by their fragment. */
 const PAGES = { "#platform": "features", "#contact": "contact" } as const;
@@ -12,7 +12,8 @@ function read({ pathname, hash }: Pick<Location, "pathname" | "hash">) {
   const library = pathname === LIBRARY_URL;
   const author = authorFromUrl({ pathname, hash });
   const page = library || author ? undefined : (PAGES as Record<string, PageName | undefined>)[hash];
-  return { library, author, page, paper: paperFromUrl(hash), search: library || author || page ? null : stateFromUrl(hash) };
+  const search = library || author || page ? null : stateFromUrl(hash);
+  return { library, author, page, paper: paperFromUrl(hash), search, graph: GRAPH_ENABLED && search ? graphFromUrl(hash) : undefined };
 }
 
 /**
@@ -60,9 +61,11 @@ export function useUrlState() {
     go(import.meta.env.BASE_URL + Object.entries(PAGES).find(([, name]) => name === page)![0]);
   }, []);
 
-  /** Goes on with the search that was open before the library or an author page. */
+  const openGraph = useCallback((scope: GraphScope) => go(import.meta.env.BASE_URL + graphFragment(state, scope)), [state]);
+
+  /** Goes on with the search that was open before the library, an author page or a graph. */
   const backToSearch = useCallback(() => {
-    if (!place.search) go(import.meta.env.BASE_URL + fragmentFromState(state));
+    if (!place.search || place.graph) go(import.meta.env.BASE_URL + fragmentFromState(state));
   }, [place, state]);
 
   /**
@@ -81,5 +84,5 @@ export function useUrlState() {
     go(url, () => step ? history.pushState({ covers }, "", url) : history.replaceState(history.state, "", url));
   }, []);
 
-  return { state, navigate, ...place, openLibrary, openAuthor, openPage, backToSearch, selectPaper };
+  return { state, navigate, ...place, openLibrary, openAuthor, openPage, openGraph, backToSearch, selectPaper };
 }

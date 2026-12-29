@@ -1,5 +1,5 @@
 import { FileUp, Moon, Search, Sun } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthorLinks } from "./author/AuthorNames";
 import { AuthorPage } from "./author/AuthorPage";
 import { BrandMark, Home, type HomeView } from "./Home";
@@ -19,6 +19,18 @@ import { LibraryProvider, useLibrary } from "./user/LibraryState";
 import { returnedImport } from "./user/place";
 import { useTheme } from "./theme";
 import { useMedia } from "./useMedia";
+
+// The libraries that draw a graph are large, so they load with the first one.
+const GraphPage = lazy(() => import("./graph/GraphPage").catch(() => ({ default: GraphMissing })));
+
+function GraphMissing() {
+  return (
+    <section id="view-graph" className="m-auto p-4 text-center text-xs text-sec">
+      <h1 className="type-h5 text-ink">Graph</h1>
+      <p role="alert">The graph view could not be loaded. Check your connection and reload the page.</p>
+    </section>
+  );
+}
 
 const TITLE = document.title;
 const titles = {
@@ -116,17 +128,18 @@ function WorkspaceHeader({ view, dark, toggleTheme, search, onNavigate }: {
 }
 
 export function App() {
-  const { state, navigate, library, openLibrary, author, openAuthor, page, openPage, backToSearch, paper, selectPaper } = useUrlState();
-  const [panel, setPanel] = useState<"home" | "list" | "clusters" | "graph" | null>(null);
+  const { state, navigate, library, openLibrary, author, openAuthor, page, openPage, graph, openGraph, backToSearch, paper, selectPaper } = useUrlState();
+  const [panel, setPanel] = useState<"home" | "list" | "clusters" | null>(null);
   const [bib, setBib] = useState(() => !!returnedImport());
   const theme = useTheme();
-  const [paperId, setPaperId] = useState<string>();
+  // The graph has filters of its own: they hide papers in it and leave the search as it is.
+  const [graphFilters, setGraphFilters] = useState(EMPTY_STATE);
   const [message, setMessage] = useState("");
   const timer = useRef<number>(undefined);
   const filters = useRef<HTMLDialogElement>(null);
   const linked = useRef(false);
   const { result, retry } = useSearch(state);
-  const view = author ? "author" : library ? "library" : page ?? panel ?? (state.q ? "list" : "home");
+  const view = author ? "author" : library ? "library" : page ?? (graph ? "graph" : panel) ?? (state.q ? "list" : "home");
   const canvas = view === "clusters" || view === "graph";
 
   useEffect(() => {
@@ -154,10 +167,10 @@ export function App() {
     if (next === "bib") return setBib(true);
     if (next === "library") openLibrary();
     else if (next === "features" || next === "contact") openPage(next);
+    else if (next === "graph") openGraph(id ?? "results");
     else {
       if (next === "home") navigate(EMPTY_STATE);
       else backToSearch();
-      setPaperId(id);
       setPanel(next);
     }
     window.scrollTo(0, 0);
@@ -205,12 +218,14 @@ export function App() {
               </main>
             ) : view === "library" ? <main className="flex-1 flex flex-col"><LibraryPage onSearch={submit} /></main> : (
               <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
-                <Filters state={state} onNavigate={navigate} notify={notify} graph={view === "graph"}
+                <Filters state={graph ? graphFilters : state} onNavigate={graph ? setGraphFilters : navigate} notify={notify} graph={!!graph}
                   dialog={filters} notice={message} />
                 <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
-                  {canvas ? <Exploration key={view} graph={view === "graph"} paperId={paperId}
-                    papers={result.status === "success" ? result.response.data : []}
-                    onNavigate={open} notify={notify} /> :
+                  {graph ? (
+                    <Suspense fallback={<p role="status" className="m-auto text-xs text-sec">Loading the citation graph…</p>}>
+                      <GraphPage key={graph} scope={graph} onScope={openGraph} result={result} filters={graphFilters} notify={notify} />
+                    </Suspense>
+                  ) : view === "clusters" ? <Exploration onNavigate={open} notify={notify} /> :
                     <Results state={state} result={result} selected={paper} onSelect={selectPaper} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message}
                       onFilters={() => filters.current?.showModal()} />}
                 </main>
