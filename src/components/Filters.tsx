@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import {
-  ChevronDown, ChevronLeft, Database, FileText, FlaskConical, Map,
+  ChevronDown, ChevronLeft, Database, FileText, FlaskConical, ListFilter, Map,
   MessageCircle, Package, Sigma, Wrench, X,
 } from "lucide-react";
-import { ARCHETYPE_FILTER, GRAPH_ENABLED, PEER_REVIEW_FILTER, RANKING_SLIDERS } from "../features";
+import { ARCHETYPE_FILTER, CITATION_INTENTS, PEER_REVIEW_FILTER, RANKING_SLIDERS } from "../features";
 import type { SearchState } from "../search/params";
 import { useMedia } from "../useMedia";
 import { useDismiss } from "./overlay";
@@ -48,14 +48,34 @@ export function activeFilters({ yearFrom, yearTo, citationMin, citationMax, open
     + Number(citationMin !== null || citationMax !== null) + Number(openAccess !== "any");
 }
 
+/** Opens the dialog, below 1024 px only. */
+export function FilterButton({ state, onOpen, className }: { state: SearchState; onOpen: () => void; className: string }) {
+  const count = activeFilters(state);
+  return (
+    <button
+      aria-haspopup="dialog"
+      onClick={onOpen}
+      className={`lg:hidden py-1.5 text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0 ${className}`}
+    >
+      <ListFilter className="w-3.5 h-3.5 text-[#757baf]" />
+      <span>Filters</span>
+      {count > 0 && (
+        <span className="font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10">
+          {count}<span className="sr-only"> active</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
 function Frame({ dialog, notice, collapsed, children }: Pick<Props, "dialog" | "notice"> & { collapsed: boolean; children: ReactNode }) {
   const dismiss = useDismiss(() => dialog.current?.close());
   // As Tailwind's lg.
   if (useMedia("(min-width: 64rem)")) {
     return (
       <aside id="left-sidebar" aria-label="Filters" style={{ display: collapsed ? "none" : undefined }}
-        className="w-72 shrink-0 p-4 overflow-y-auto max-h-[calc(100vh-4rem)] sticky top-16 space-y-4">
-        <div className="ok-panel rounded-2xl p-4 space-y-4">{children}</div>
+        className="w-72 shrink-0 p-4 overflow-y-auto max-h-[calc(100vh-4rem)] sticky top-16 z-10 space-y-4 pointer-events-none">
+        <div className="pointer-events-auto ok-panel rounded-2xl p-4 space-y-4">{children}</div>
       </aside>
     );
   }
@@ -212,7 +232,7 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
             {invalid?.[0] === id && <p id="filter-range-error" role="alert" className="text-xs text-sec">Enter a range from {min} to {max}, lowest first.</p>}
           </div>
         ))}
-        <div className="pt-3 border-t ok-divider space-y-2.5">
+        {!graph && <div className="pt-3 border-t ok-divider space-y-2.5">
           {(["pr", "oa"] as const).map(id => {
             const peer = id === "pr";
             if (peer && !PEER_REVIEW_FILTER) return null;
@@ -241,8 +261,8 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
               </div>
             );
           })}
-        </div>
-        {GRAPH_ENABLED && <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
+        </div>}
+        {CITATION_INTENTS && <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
           <div className="flex items-center justify-between">
             <span className="type-h6 text-mut">CITATION INTENT</span>
             {!graph && <span id="intent-lock-pill" className="text-[10px] font-mono-metric px-1.5 py-0.5 rounded ok-recessed text-mut">Graph only</span>}
@@ -259,10 +279,10 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
           </div>
         </div>}
       </Frame>
-      <div className="hidden lg:block shrink-0 relative z-30">
+      <div className="hidden lg:block shrink-0 relative z-30 pointer-events-none">
         <button onClick={() => setCollapsed(!collapsed)} title="Toggle filters sidebar"
           aria-controls="left-sidebar" aria-expanded={!collapsed}
-          className="edge-handle flex items-center justify-center w-6 h-12 rounded-r-xl sticky top-[50vh] -translate-y-1/2 -ml-1">
+          className="pointer-events-auto edge-handle flex items-center justify-center w-6 h-12 rounded-r-xl sticky top-[50vh] -translate-y-1/2 -ml-1">
           <span id="left-edge-chevron" className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "rotate-180" : ""}`}>
             <ChevronLeft className="w-4 h-4" />
           </span>

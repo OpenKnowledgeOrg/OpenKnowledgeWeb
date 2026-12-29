@@ -1,5 +1,5 @@
-/** The backend serves no citation graph yet. While this is false, nothing leads to it. */
-export const GRAPH_ENABLED: boolean = false;
+/** The Graph tab and the links to it. Off until the backend serves citation graphs. A build with `VITE_GRAPH=true` shows it. */
+export const GRAPH_ENABLED: boolean = import.meta.env.VITE_GRAPH === "true";
 
 /** The Communities tab. The backend serves no communities yet. While this is false, nothing leads to it. */
 export const COMMUNITIES_ENABLED: boolean = false;
@@ -7,6 +7,10 @@ export const COMMUNITIES_ENABLED: boolean = false;
 // Controls the server has no data for yet. True shows one again. Connecting it to the search comes on top.
 /** The sliders Min Score, Semantic Sim and Citation Weight. */
 export const RANKING_SLIDERS: boolean = false;
+/** The colours, legend and filter for why a paper cites another. */
+export const CITATION_INTENTS: boolean = false;
+/** The outlines around the communities in a graph. */
+export const GRAPH_HULLS: boolean = false;
 export const ARCHETYPE_FILTER: boolean = false;
 export const PEER_REVIEW_FILTER: boolean = false;
 /** "Semantic Similarity" in the sort menu. */

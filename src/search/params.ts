@@ -118,6 +118,30 @@ export function withPaper(hash: string, id: string | undefined): string {
   return `#${params.toString()}`;
 }
 
+/** Where a graph starts: a paper's ID, or the results of the search that is in the same address. */
+export type GraphScope = "results" | (string & {});
+
+export function graphFromUrl(hash: string): GraphScope | undefined {
+  const scope = new URLSearchParams(hash.slice(1)).get("graph");
+  return scope && /^(results|\d{1,20})$/.test(scope) ? scope : undefined;
+}
+
+/** Null for the graph of a paper without a search. A graph of the results always has one, if only an empty one. */
+export function searchFromUrl(hash: string): SearchState | null {
+  const search = stateFromUrl(hash);
+  return search.q || (graphFromUrl(hash) ?? "results") === "results" ? search : null;
+}
+
+/**
+ * The address of a graph. It names the last search only if that is what the graph draws or if the page before it showed
+ * the search, so that nobody shares one without seeing it.
+ */
+export function graphFragment(last: SearchState, scope: GraphScope, shown: boolean): string {
+  const params = new URLSearchParams(shown || scope === "results" ? fragmentFromState(last).slice(1) : "");
+  params.set("graph", scope);
+  return `#${params.toString()}`;
+}
+
 export function searchRequest(state: SearchState): SearchRequest {
   return { ...filters(state), limit: PAGE_SIZE, offset: state.offset };
 }

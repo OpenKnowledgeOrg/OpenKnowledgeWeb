@@ -38,7 +38,10 @@ export async function exploreGraph(request: GraphExploreRequest, signal: AbortSi
   if (response.status === 504) {
     throw new GraphError("unavailable", "This graph took too long. Try again with fewer papers or hops.");
   }
-  if (!response.ok) throw new GraphError("unavailable", "The citation graph is temporarily unavailable. Try again in a moment.");
+  // The server also refuses papers with millions of citations around them, with the same answer.
+  if (!response.ok) {
+    throw new GraphError("unavailable", "The citation graph is unavailable right now, or there are too many citations here. Try again in a moment, or with fewer hops.");
+  }
   // The app validates the full response against the shared v1 schema.
   const graph: GraphExploreResponse | null = await response.json().catch(error => {
     if (signal.aborted) throw error;

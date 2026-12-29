@@ -21,12 +21,15 @@ any of them. Every other view is at `/`.
 
 ## Hidden features
 
-These have no data from the backend yet, so nobody sees them. Set the switch in `src/features.ts` to `true` to
-show one again. It then still has to be connected to its data.
+Nobody sees these yet. Most have no data from the backend: set the switch in `src/features.ts` to `true` to
+show one again. It then still has to be connected to its data. The graph is finished and connected. A build with
+`VITE_GRAPH=true` shows it.
 
 | Hidden | Switch | Needed first |
 | --- | --- | --- |
-| Graph tab, its links and the filter Citation Intent | `GRAPH_ENABLED` | The citation graph API, with an intent for each citation |
+| Graph tab and its links | `VITE_GRAPH=true` in the build | The graph service on the server |
+| Colours, legend and filter for Citation Intent in the graph | `CITATION_INTENTS` | An intent for each citation |
+| Hulls in the graph | `GRAPH_HULLS` | Groups of papers in the graph response |
 | Communities tab and the links to it | `COMMUNITIES_ENABLED` | Groups of papers for a search, with names and claims |
 | Sliders Min Score, Semantic Sim and Citation Weight | `RANKING_SLIDERS` | Scores in the search results, and a search that takes the weights |
 | Filter Archetypes | `ARCHETYPE_FILTER` | The archetype of each paper in the search index |

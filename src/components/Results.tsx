@@ -1,4 +1,4 @@
-import { BookmarkPlus, ChevronRight, ListFilter, SearchX, X } from "lucide-react";
+import { BookmarkPlus, ChevronRight, SearchX, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { paperDetails, SearchError } from "../api/client";
 import type { Paper, PaperDetail, SearchMeta } from "../api/types";
@@ -10,7 +10,7 @@ import type { SearchResult } from "../search/useSearch";
 import { useShownError } from "../search/useShownError";
 import { useMedia } from "../useMedia";
 import { LibraryNotice, useLibrary } from "../user/LibraryState";
-import { activeFilters } from "./Filters";
+import { activeFilters, FilterButton } from "./Filters";
 import { useDismiss } from "./overlay";
 import { PaperMetadata, ResultMetadata } from "./Zotero";
 import { PaperInspector, ResultCard } from "./ResultCard";
@@ -181,19 +181,7 @@ export function Results({ state, result, selected, onSelect, onRetry, onSearch, 
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <button
-              aria-haspopup="dialog"
-              onClick={onFilters}
-              className="lg:hidden px-3 py-1.5 rounded-xl ok-recessed text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0"
-            >
-              <ListFilter className="w-3.5 h-3.5 text-[#757baf]" />
-              <span>Filters</span>
-              {filters > 0 && (
-                <span className="font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10">
-                  {filters}<span className="sr-only"> active</span>
-                </span>
-              )}
-            </button>
+            <FilterButton state={state} onOpen={onFilters} className="px-3 rounded-xl ok-recessed" />
             <select
               id="list-sort-select"
               aria-label="Sort results"

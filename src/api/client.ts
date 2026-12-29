@@ -34,7 +34,8 @@ export async function read(path: string, signal: AbortSignal, body?: SearchReque
   }
 }
 
-export async function paperDetails(paper: Paper, snapshot: string | null, signal: AbortSignal): Promise<PaperDetail> {
+/** Without a release or snapshot, any version of the index will do. */
+export async function paperDetails(paper: Pick<Paper, "id"> & Partial<Pick<Paper, "release">>, snapshot: string | null, signal: AbortSignal): Promise<PaperDetail> {
   const response = await read(`/api/v1/papers/${encodeURIComponent(paper.id)}`, signal);
   if (response.status === 404 && (await response.json().catch(() => null))?.code === "paper_not_found") {
     throw new SearchError("stale", "This paper is no longer in the search index.");
@@ -45,7 +46,7 @@ export async function paperDetails(paper: Paper, snapshot: string | null, signal
   if (detail?.id !== paper.id || !detail.ids || !detail.snapshot) {
     throw new SearchError("unexpected", "Could not verify the selected paper.", referenceOf(response));
   }
-  if ((snapshot && snapshot !== detail.snapshot) || paper.release !== detail.release) {
+  if ((snapshot && snapshot !== detail.snapshot) || (paper.release !== undefined && paper.release !== detail.release)) {
     throw new SearchError("stale", "The search index has changed.");
   }
   return detail;
