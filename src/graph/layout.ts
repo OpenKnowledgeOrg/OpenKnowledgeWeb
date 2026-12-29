@@ -19,8 +19,11 @@ export function radiusOf(graph: PaperGraph): (id: CorpusId) => number {
   };
 }
 
-/** Papers that cite each other end up close together. The same graph always looks the same, and `old` papers keep their place. */
-export function arrange(graph: PaperGraph, old: Places = new Map()): Places {
+/**
+ * Papers that cite each other end up close together. The same graph always looks the same, and `old` papers keep their
+ * place. This takes long for many papers, so the page runs it in layout.worker.ts, where STAGE cannot know the screen.
+ */
+export function arrange(graph: PaperGraph, old: Places = new Map(), stage = STAGE): Places {
   const radius = radiusOf(graph);
   const net = new Graph<{ x: number; y: number; size: number; fixed: boolean }>({ type: "directed" });
   const near = new Map<CorpusId, CorpusId>();
@@ -47,13 +50,20 @@ export function arrange(graph: PaperGraph, old: Places = new Map()): Places {
       linLogMode: false, gravity: 1, scalingRatio: 12, slowDown: 4,
     },
   });
-  if (!old.size) fill(net);
-  noverlap.assign(net, { maxIterations: 150, settings: { margin: 5, ratio: 1, expansion: 1.1, gridSize: 20, speed: 3 } });
+  if (!old.size) fill(net, stage);
+  for (let step = 0; step < 150; step++) {
+    noverlap.assign(net, {
+      maxIterations: 1,
+      settings: { margin: 5, ratio: 1, expansion: 1.1, gridSize: 20, speed: 3 },
+      // It moves `fixed` papers too. Putting them back after each step makes the new ones give way.
+      outputReducer: (id, place) => old.get(id) ?? place,
+    });
+  }
   return new Map(net.mapNodes((id, { x, y }) => [id, { x, y }]));
 }
 
 /** Stretches the drawing to the stage. */
-function fill(net: Graph<{ x: number; y: number }>) {
+function fill(net: Graph<{ x: number; y: number }>, stage: typeof STAGE) {
   const reach = { x: 1, y: 1 };
   const middle = { x: 0, y: 0 };
   net.forEachNode((_, { x, y }) => { middle.x += x / net.order; middle.y += y / net.order; });
@@ -63,8 +73,8 @@ function fill(net: Graph<{ x: number; y: number }>) {
   });
   net.updateEachNodeAttributes((_, node) => ({
     ...node,
-    x: (node.x - middle.x) / reach.x * STAGE.width / 2,
-    y: (node.y - middle.y) / reach.y * STAGE.height / 2,
+    x: (node.x - middle.x) / reach.x * stage.width / 2,
+    y: (node.y - middle.y) / reach.y * stage.height / 2,
   }));
 }
 
