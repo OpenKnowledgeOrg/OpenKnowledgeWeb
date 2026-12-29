@@ -1,7 +1,8 @@
 import { ChevronDown, Minus, Plus } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CorpusId } from "../api/graphTypes";
 import type { Paper } from "../api/types";
+import { FilterButton } from "../components/Filters";
 import { PANEL, usePopover } from "../components/overlay";
 import { CITATION_INTENTS, GRAPH_HULLS } from "../features";
 import type { GraphScope, SearchState } from "../search/params";
@@ -86,10 +87,11 @@ interface Props {
   /** The search behind the graph. */
   result: SearchResult;
   filters: SearchState;
+  onFilters: () => void;
   notify: (message: string) => void;
 }
 
-export default function GraphPage({ scope, onScope, paper, result, filters, notify }: Props) {
+export default function GraphPage({ scope, onScope, paper, result, filters, onFilters, notify }: Props) {
   const papers = result.status === "success" ? result.response.data : [];
   const [hops, setHops] = useState(2);
   const [timeline, setTimeline] = useState(false);
@@ -99,7 +101,15 @@ export default function GraphPage({ scope, onScope, paper, result, filters, noti
   const [undrawable, setUndrawable] = useState(false);
   const { csrf, accountsAvailable, signIn } = useAccount();
   const canvas = useRef<CanvasHandle>(null);
+  const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
+  // In a narrow window the toolbar wraps, and the inspector starts below it.
+  useEffect(() => {
+    const bar = toolbar.current!;
+    const observer = new ResizeObserver(() => area.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   const seeds = scope === "results" ? papers.map((paper) => paper.id) : [scope];
   const { state, explore, exploring, retry } = useGraph(seeds, hops, notify);
@@ -153,7 +163,8 @@ export default function GraphPage({ scope, onScope, paper, result, filters, noti
 
   return (
     <section id="view-graph" className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
-      <div id="graph-container" className="flex-1 min-w-0 h-full overflow-hidden relative graph-dot-grid">
+      {/* Fills the whole workspace, also behind the filters, so nothing in between may be positioned or transformed. */}
+      <div className="absolute inset-0 graph-dot-grid">
         {ready && ready.graph.papers.size > 0 && !undrawable && (
           <GraphCanvas ref={canvas} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
             hidden={hidden} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
@@ -163,11 +174,13 @@ export default function GraphPage({ scope, onScope, paper, result, filters, noti
               const wide = window.matchMedia("(min-width: 768px)").matches;
               const side = wide ? 64 : 24;
               return {
-                top: (toolbar.current?.offsetHeight ?? 0) + (timeline ? 56 : 34), bottom: wide ? 48 : 116, left: side,
+                top: (toolbar.current?.offsetHeight ?? 0) + (timeline ? 56 : 34), bottom: wide ? 48 : 116, left: (area.current?.offsetLeft ?? 0) + side,
                 right: window.matchMedia("(min-width: 1024px)").matches && node ? 390 : side,
               };
             }} />
         )}
+      </div>
+      <div ref={area} id="graph-container" className="flex-1 min-w-0 h-full overflow-hidden relative pointer-events-none">
         <div ref={toolbar} className="absolute top-3.5 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-30 pointer-events-none">
           <div className="ok-float rounded-full px-3.5 py-1.5 flex items-center gap-2 pointer-events-auto">
             <span className="shrink-0 w-2 h-2 rounded-full bg-[#757baf]" />
@@ -193,17 +206,18 @@ export default function GraphPage({ scope, onScope, paper, result, filters, noti
             </button>
             {GRAPH_HULLS && <button className={pill} aria-disabled onClick={() => notify("Communities aren't available yet.")}>Hulls: <span className="font-mono-metric">OFF</span></button>}
             <AddPaper papers={papers} graph={graph} exploring={exploring} onAdd={add} />
+            <FilterButton state={filters} onOpen={onFilters} className="px-3.5 rounded-full ok-float" />
           </div>
         </div>
         <div role="status" className={`absolute left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-2rem)] text-center text-xs text-sec ${problem && "low" in problem ? "top-[62%]" : "top-1/2"}`}>
           {problem?.text}
-          {problem?.action && <button onClick={problem.action.run} className={`${pill} block mx-auto mt-3`}>{problem.action.label}</button>}
+          {problem?.action && <button onClick={problem.action.run} className={`${pill} block mx-auto mt-3 pointer-events-auto`}>{problem.action.label}</button>}
         </div>
-        <div className="absolute bottom-4 left-4 z-20 w-60 max-md:w-52 max-[365px]:w-44 space-y-2">
+        <div className="pointer-events-auto absolute bottom-4 left-4 z-20 w-60 max-w-[calc(100%-10rem)] space-y-2">
           {CITATION_INTENTS && <Legend />}
           {graph && graph.papers.size > 0 && <PaperList graph={graph} hidden={hidden} selected={node?.id} note={note} onSelect={pick} open={listed} onOpen={setListed} />}
         </div>
-        <div className="ok-float rounded-xl p-1 flex items-center gap-0.5 absolute bottom-4 right-4 z-20">
+        <div className="ok-float rounded-xl p-1 flex items-center gap-0.5 pointer-events-auto absolute bottom-4 right-4 z-20">
           {[1.18, 0.85, 0].map((factor) => (
             <button key={factor} title={factor === 0 ? "Reset Zoom & Pan" : factor > 1 ? "Zoom In" : "Zoom Out"}
               onClick={() => factor ? canvas.current?.zoom(factor) : canvas.current?.fit()}

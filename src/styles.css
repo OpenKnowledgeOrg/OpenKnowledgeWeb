@@ -278,6 +278,16 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
   transition: transform 0.12s ease;
 }
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #757baf;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+}
+/* Firefox shows the arrows all the time, not only on hover. */
+input[type="number"] { -moz-appearance: textfield; }
 input[type="range"][aria-disabled="true"]::-webkit-slider-thumb { cursor: default; }
 input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
 
@@ -450,7 +460,7 @@ html {
 }
 
 #view-home, #view-features, #view-contact, #view-library, #bib-modal, #workspace-shell,
-#home-composer-seed-panel, #graph-inspector, #view-list, #view-clusters, #view-graph, #toast-wrap > div {
+#home-composer-seed-panel, #graph-inspector, #view-list, #view-clusters, #graph-container, #toast-wrap > div {
   animation: reveal 220ms ease-out;
 }
 
