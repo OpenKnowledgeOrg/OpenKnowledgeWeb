@@ -86,13 +86,21 @@ test("filters hide papers without a year, but never a starting paper", () => {
   assert.deepEqual([...hiddenPapers(graph, { ...none, yearFrom: 2015 })], ["2", "4"]);
 });
 
-test("the same graph always looks the same, and new papers do not move the others much", () => {
-  const places = arrange(start);
-  assert.deepEqual(arrange(start), places);
-  const { graph } = extend(start, answer([paper("2", 0), paper("4", 1)], [["2", "4"]]), "2");
-  const more = arrange(graph, places);
-  assert.equal(more.size, 4);
-  for (const [id, { x, y }] of places) assert.ok(Math.hypot(more.get(id).x - x, more.get(id).y - y) < 60);
+test("the same graph always looks the same, and new papers do not move the others, even where it is crowded", () => {
+  const around = (from, first) => {
+    const ids = Array.from({ length: 150 }, (_, index) => String(first + index));
+    return answer([paper(from, 0), ...ids.map((id) => paper(id, 1))], ids.map((id) => [id, from]));
+  };
+  let graph = graphFrom(around("1", 1000));
+  let places = arrange(graph);
+  assert.deepEqual(arrange(graph), places);
+  for (const [from, first] of [["1000", 2000], ["2000", 3000]]) {
+    ({ graph } = extend(graph, around(from, first), from));
+    const more = arrange(graph, places);
+    assert.equal(more.size, places.size + 150);
+    for (const [id, place] of places) assert.deepEqual(more.get(id), place);
+    places = more;
+  }
 });
 
 test("the timeline goes from left to right, with papers without a year at the end", () => {

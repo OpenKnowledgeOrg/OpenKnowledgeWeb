@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { exploreGraph, GraphError } from "../api/graphClient";
 import type { CorpusId, GraphExploreResponse } from "../api/graphTypes";
-import { arrange, type Places } from "./layout";
+import { STAGE, type arrange, type Places } from "./layout";
 import { extend, graphFrom, MAX_PAPERS, roomFor, type PaperGraph } from "./model";
 
 /** Enough to see a neighbourhood, and still few enough to read. */
@@ -15,6 +15,18 @@ export type GraphState = { status: "loading" } | Settled;
 
 const asGraphError = (error: unknown) =>
   error instanceof GraphError ? error : new GraphError("unexpected", "The citation graph could not be shown.");
+
+/** Runs `arrange` in a worker, because it would freeze the page on a phone for seconds. */
+function place(signal: AbortSignal, graph: PaperGraph, old?: Places): Promise<Places> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
+    const end = (settle: () => void) => { worker.terminate(); settle(); };
+    signal.addEventListener("abort", () => end(() => reject(signal.reason)));
+    worker.onmessage = ({ data }: MessageEvent<Places>) => end(() => resolve(data));
+    worker.onerror = (event) => end(() => reject(event));
+    worker.postMessage([graph, old, STAGE] satisfies Parameters<typeof arrange>);
+  });
+}
 
 /** Loads the graph around the seeds, none while there are no seeds, and adds to it. */
 export function useGraph(seeds: CorpusId[], hops: number, notify: (message: string) => void) {
@@ -37,7 +49,7 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
         if (controller.signal.aborted) return;
         answers.current.set(key, answer);
         const graph = graphFrom(answer);
-        setSettled({ status: "ready", key, graph, places: arrange(graph) });
+        setSettled({ status: "ready", key, graph, places: await place(controller.signal, graph) });
       } catch (error) {
         if (!controller.signal.aborted) setSettled({ status: "error", key, error: asGraphError(error) });
       }
@@ -71,7 +83,7 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
       // The server can answer with another listing of the same paper.
       const from = answer.provenance.seed_nodes[id] ?? id;
       const { graph, added } = extend(state.graph, answer, from);
-      setSettled({ ...state, graph, places: arrange(graph, state.places) });
+      setSettled({ ...state, graph, places: await place(controller.signal, graph, state.places) });
       notify(added ? `${added} ${added === 1 ? "paper" : "papers"} added`
         : answer.provenance.nodes_truncated ? "The next papers are already in the graph. Expand again for more."
         : "All its papers are already in the graph");
