@@ -135,13 +135,13 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const key = ready?.key;
   const select = useCallback((id: CorpusId | undefined) => { if (key !== undefined) setPicked({ key, id }); }, [key]);
   const pick = useCallback((id: CorpusId) => { select(id); canvas.current?.show(id); }, [select]);
-  const now = useRef(selected);
-  now.current = selected;
+  const now = useRef({ selected, hidden });
+  now.current = { selected, hidden };
   async function expand(id: CorpusId) {
-    const before = now.current;
+    const before = now.current.selected;
     const found = await explore(id);
-    // Whoever has picked another paper in the meantime stays there.
-    if (found && now.current === before) pick(found);
+    // Whoever has picked another paper in the meantime stays there, and a filter can hide this one by now.
+    if (found && now.current.selected === before && !now.current.hidden.has(found)) pick(found);
   }
   function add(id: CorpusId) {
     if (hidden.has(id)) notify("Paper already in graph, but your filters hide it");

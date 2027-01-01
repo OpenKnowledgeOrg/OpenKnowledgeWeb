@@ -5,7 +5,7 @@ import type { CorpusId, GraphEdge, GraphExploreResponse, GraphNode } from "../ap
 export interface PaperGraph {
   /** The papers it was opened with and those added by hand. */
   seeds: ReadonlySet<CorpusId>;
-  /** The papers of the first answer. Only their scores can be compared. */
+  /** The papers of the first answer that had any. Only their scores can be compared. */
   first: ReadonlySet<CorpusId>;
   papers: ReadonlyMap<CorpusId, GraphNode>;
   citations: ReadonlyMap<string, GraphEdge>;
@@ -78,7 +78,7 @@ export function extend(graph: PaperGraph, response: GraphExploreResponse, from: 
   }
   const seeds = base === undefined ? new Set([...graph.seeds, ...more.seeds]) : graph.seeds;
   return {
-    graph: { seeds, first: graph.first, papers, citations, cut: graph.cut || more.cut || full, reached: new Map([...graph.reached, ...more.reached]) },
+    graph: { seeds, first: graph.papers.size ? graph.first : new Set(papers.keys()), papers, citations, cut: graph.cut || more.cut || full, reached: new Map([...graph.reached, ...more.reached]) },
     added: papers.size - graph.papers.size,
   };
 }

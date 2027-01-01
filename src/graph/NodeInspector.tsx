@@ -53,7 +53,7 @@ export function NodeInspector({ node, relation, later, exploring, onExplore, onC
   const action = "w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ok-recessed text-ink";
   const authors = paper?.authors?.filter(Boolean) ?? [];
   return (
-    <div id="graph-inspector" className="ok-float rounded-2xl p-4 w-80 max-w-[calc(100%-2rem)] max-h-[76%] max-lg:max-h-[calc(76%+2.625rem-var(--toolbar))] overflow-y-auto pointer-events-auto absolute top-16 max-lg:top-[calc(var(--toolbar)+1.375rem)] right-4 z-20 space-y-3 [overflow-wrap:anywhere]">
+    <div id="graph-inspector" className="ok-float rounded-2xl p-4 w-80 max-w-[calc(100%-2rem)] max-h-[76%] max-xl:max-h-[calc(76%+2.625rem-var(--toolbar))] overflow-y-auto pointer-events-auto absolute top-16 max-xl:top-[calc(var(--toolbar)+1.375rem)] right-4 z-20 space-y-3 [overflow-wrap:anywhere]">
       <div className="flex items-center justify-between">
         <span className="type-h6 text-mut">SELECTED NODE</span>
         <button onClick={onClose} aria-label="Close inspector" className="text-mut hover:text-ink"><X size={16} /></button>

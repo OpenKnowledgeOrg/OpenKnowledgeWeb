@@ -1,9 +1,9 @@
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { PANEL, usePopover } from "../components/overlay";
-import { SIGNAL_LABELS } from ".";
+import { signalLabel } from ".";
 import type { PaperGraph } from "./model";
-import { displayScore, liveSignals, PRESETS, topShare, type Preset } from "./score";
+import { liveSignals, PRESETS, topShare, type Preset } from "./score";
 
 interface Props {
   graph: PaperGraph | undefined;
@@ -14,21 +14,24 @@ interface Props {
   onPercent: (percent: number) => void;
 }
 
+/** The first answer's papers never leave the graph. */
+const hasLater = (graph: PaperGraph) => graph.papers.size > graph.first.size;
+
 function basis(graph: PaperGraph) {
   const live = liveSignals(graph);
   if (!live.length) return "None of the papers this graph opened with has a score.";
-  const names = live.map((signal) => SIGNAL_LABELS[signal].toLowerCase()).join(" and ");
-  return `Uses ${names}, compared within this graph.${live.includes("relevance") ? "" : " It doesn’t say how well a paper fits your topic."}`;
+  // A label can have an "and" of its own.
+  const names = live.map((signal) => signalLabel(signal).toLowerCase()).join(" plus ");
+  return `Based on ${names}, compared among the papers this graph opened with.${live.includes("relevance") ? "" : " It doesn’t say how well a paper fits your topic."}`;
 }
 
 function shareText(graph: PaperGraph | undefined, percent: number) {
   if (percent >= 100) return "Off";
   if (!graph) return `Top ${percent}%`;
-  const { kept, of, cutoff } = topShare(graph, percent);
-  const text = `Top ${percent}%: ${cutoff === null ? "no scored papers to rank"
-    : `${kept} of ${of} ${of === 1 ? "paper" : "papers"}, lowest score ${displayScore(cutoff).toFixed(1)}`}`;
-  if ([...graph.papers.keys()].every((id) => graph.first.has(id))) return text;
-  return `${text}. Min Score doesn’t hide papers added later.`;
+  const { kept, of, lowest } = topShare(graph, percent);
+  const text = `Top ${percent}%: ${lowest === null ? "no scored papers to rank"
+    : `${kept} of ${of} ranked ${of === 1 ? "paper" : "papers"}, lowest score ${lowest.toFixed(1)}`}`;
+  return hasLater(graph) ? `${text}. Min Score doesn’t hide papers added later.` : text;
 }
 
 function NerdView({ graph, percent, onPercent }: Pick<Props, "graph" | "percent" | "onPercent">) {
@@ -74,6 +77,7 @@ export function ScorePanel({ graph, preset, onPreset, percent, onPercent }: Prop
             ))}
           </fieldset>
           {graph && <p className="text-[11px] text-sec">{basis(graph)}</p>}
+          {graph && hasLater(graph) && <p className="text-[11px] text-sec">Papers added later are shown as rings and aren’t ranked.</p>}
           <button onClick={() => setNerdy(!nerdy)} aria-expanded={nerdy} className="w-full flex items-center justify-between text-xs font-semibold text-ink">
             Nerd view
             <ChevronDown className={`w-4 h-4 transition-transform ${nerdy ? "rotate-180" : ""}`} />
