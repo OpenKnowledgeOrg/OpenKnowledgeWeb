@@ -62,4 +62,6 @@ test("papers are ranked only against those they were scored with", () => {
 test("a minimum score keeps ties, starting papers and papers added later", () => {
   assert.deepEqual(topShare(grown, 50), { kept: 3, of: 4, cutoff: 0.5, hidden: new Set([d, e]) });
   assert.equal(topShare(grown, 100).hidden.size, 0);
+  // Without a ranked paper there is nothing to compare with.
+  assert.equal(topShare(graphFrom(answer([paper(s, 0, 0.2), paper(d, 1), paper(e, 1)])), 25).hidden.size, 0);
 });

@@ -67,15 +67,15 @@ export function sortPapers(graph: PaperGraph, sort: Sort): GraphNode[] {
     || (group(a) === 1 ? b.ok_score.total - a.ok_score.total || compareIds(a.id, b.id) : 0));
 }
 
-/** Papers below the best `percent` of the first answer. `cutoff` is the lowest total kept, null at 100 or if nothing is scored. */
+/** Papers below the best `percent` of the first answer. `cutoff` is the lowest total kept. At 100 or with nothing to rank it is null and nothing is hidden. */
 export function topShare(graph: PaperGraph, percent: number): { kept: number; of: number; cutoff: number | null; hidden: Set<CorpusId> } {
   const first = [...graph.papers.values()].filter(({ id }) => graph.first.has(id) && !graph.seeds.has(id));
   const totals = first.filter(({ ok_score }) => isScored(ok_score)).map(({ ok_score }) => ok_score.total).sort((a, b) => b - a);
   const of = totals.length;
-  if (percent >= 100) return { kept: of, of, cutoff: null, hidden: new Set() };
-  const cutoff = totals[Math.ceil(of * percent / 100) - 1] ?? null;
-  const hidden = first.filter(({ ok_score }) => !isScored(ok_score) || ok_score.total < (cutoff ?? Infinity));
-  return { kept: totals.filter((total) => total >= (cutoff ?? Infinity)).length, of, cutoff, hidden: new Set(hidden.map(({ id }) => id)) };
+  if (percent >= 100 || !of) return { kept: of, of, cutoff: null, hidden: new Set() };
+  const cutoff = totals[Math.ceil(of * percent / 100) - 1]!;
+  const hidden = first.filter(({ ok_score }) => !isScored(ok_score) || ok_score.total < cutoff);
+  return { kept: totals.filter((total) => total >= cutoff).length, of, cutoff, hidden: new Set(hidden.map(({ id }) => id)) };
 }
 
 /** Signals that were measured for at least one paper of the first answer. */
