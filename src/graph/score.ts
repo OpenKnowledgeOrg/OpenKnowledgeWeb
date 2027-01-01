@@ -75,9 +75,9 @@ export function topShare(graph: PaperGraph, percent: number): { kept: number; of
   return { kept: totals.filter((total) => total >= (cutoff ?? Infinity)).length, of, cutoff, hidden: new Set(hidden.map(({ id }) => id)) };
 }
 
-/** Signals that were measured for at least one paper. */
+/** Signals that were measured for at least one paper of the first answer. */
 export function liveSignals(graph: PaperGraph): SignalName[] {
-  const papers = [...graph.papers.values()];
+  const papers = [...graph.papers.values()].filter(({ id }) => graph.first.has(id));
   return (Object.keys(PRESETS.balanced.weights) as SignalName[])
     .filter((signal) => papers.some(({ ok_score }) => ok_score.active_signals.includes(signal)));
 }

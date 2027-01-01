@@ -1,7 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
-import type { CorpusId } from "../api/graphTypes";
+import type { CorpusId, GraphNode } from "../api/graphTypes";
 import { relation, titleOf, type PaperGraph } from "./model";
+import { isScored, sortPapers, type Sort } from "./score";
+
+const sorts = [["closest", "Closest first"], ["score", "OK-Score"]] as const;
 
 interface Props {
   graph: PaperGraph;
@@ -10,17 +13,21 @@ interface Props {
   /** What the drawing leaves out, if anything. */
   note: string | undefined;
   onSelect: (id: CorpusId) => void;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
   open: boolean;
   onOpen: (open: boolean) => void;
 }
 
+function scoreText(graph: PaperGraph, { id, ok_score }: GraphNode) {
+  if (!graph.first.has(id)) return "Added later";
+  return `Score ${isScored(ok_score) ? ok_score.display_score.toFixed(1) : "—"}`;
+}
+
 /** The papers of the drawing as a list, for keyboards, screen readers and anyone who prefers to read. */
-export function PaperList({ graph, hidden, selected, note, onSelect, open, onOpen }: Props) {
+export function PaperList({ graph, hidden, selected, note, onSelect, sort, onSort, open, onOpen }: Props) {
   const box = useRef<HTMLUListElement>(null);
-  const papers = useMemo(() => [...graph.papers.values()]
-    .filter(({ id }) => !hidden.has(id))
-    .sort((a, b) => Number(graph.seeds.has(b.id)) - Number(graph.seeds.has(a.id))
-      || a.hop - b.hop || (b.citation_count ?? 0) - (a.citation_count ?? 0)), [graph, hidden]);
+  const papers = useMemo(() => sortPapers(graph, sort).filter(({ id }) => !hidden.has(id)), [graph, sort, hidden]);
   const at = papers.findIndex(({ id }) => id === selected);
 
   useEffect(() => {
@@ -30,7 +37,7 @@ export function PaperList({ graph, hidden, selected, note, onSelect, open, onOpe
     const { offsetTop: top, offsetHeight: height } = row;
     if (top < box.current.scrollTop) box.current.scrollTop = top;
     else if (top + height > box.current.scrollTop + box.current.clientHeight) box.current.scrollTop = top + height - box.current.clientHeight;
-  }, [at, open]);
+  }, [at, open, papers]);
 
   function move(event: KeyboardEvent) {
     const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: papers.length - 1 }[event.key];
@@ -52,6 +59,12 @@ export function PaperList({ graph, hidden, selected, note, onSelect, open, onOpe
       </button>
       {open && <>
         {note && <p className="mt-2 text-[11px] text-sec">{note}</p>}
+        <div role="group" aria-label="Sort papers" className="mt-2 grid grid-cols-2 gap-1 ok-recessed rounded-xl p-1">
+          {sorts.map(([value, label]) => (
+            <button key={value} aria-pressed={value === sort} onClick={() => onSort(value)}
+              className={`py-1 rounded-lg text-[11px] font-semibold ${value === sort ? "bg-[#757baf] text-white" : "text-sec"}`}>{label}</button>
+          ))}
+        </div>
         <ul ref={box} role="listbox" aria-labelledby="graph-papers" tabIndex={0} onKeyDown={move}
           aria-activedescendant={at < 0 ? undefined : `graph-paper-${selected}`}
           className="mt-2 relative max-h-44 overflow-y-auto space-y-0.5 text-[11px] text-sec rounded-lg">
@@ -60,7 +73,7 @@ export function PaperList({ graph, hidden, selected, note, onSelect, open, onOpe
               onClick={() => onSelect(paper.id)}
               className={`px-1.5 py-1 rounded-lg cursor-pointer ${paper.id === selected ? "ok-recessed" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>
               <span className="line-clamp-2 text-ink">{titleOf(paper)}</span>
-              <span className="text-mut">{paper.year ?? "Year unknown"} · {relation(graph, paper.id)}</span>
+              <span className="text-mut">{paper.year ?? "Year unknown"} · {relation(graph, paper.id)} · {scoreText(graph, paper)}</span>
             </li>
           ))}
         </ul>

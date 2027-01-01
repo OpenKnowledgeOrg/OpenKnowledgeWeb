@@ -205,7 +205,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
           stagePadding: 0,
           labelGridCellSize: 210,
           nodeLabelEvents: "extend",
-          labelRenderedSizeThreshold: 5,
+          labelRenderedSizeThreshold: 4,
           minCameraRatio: 0.05,
           maxCameraRatio: 30,
           ...(!duration() && { zoomDuration: 1, doubleClickZoomingDuration: 1, inertiaDuration: 1, inertiaRatio: 0 }),
