@@ -297,7 +297,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
 
   return (
     <>
-      <div ref={axis} aria-hidden="true" className="absolute inset-x-0 bottom-4 overflow-hidden pointer-events-none" style={{ top: margins().top - 34 }}>
+      <div ref={axis} aria-hidden="true" className="absolute inset-x-0 top-[calc(var(--toolbar)+1.375rem)] bottom-4 overflow-hidden pointer-events-none">
         {years?.map(({ label }) => (
           <div key={label} className="absolute inset-y-0 left-0 w-0 invisible">
             <div className="absolute top-6 bottom-0 border-l-[1.5px] border-dashed ok-divider" />

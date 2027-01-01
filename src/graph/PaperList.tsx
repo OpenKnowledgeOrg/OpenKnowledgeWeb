@@ -30,6 +30,8 @@ export function PaperList({ graph, hidden, selected, note, onSelect, sort, onSor
   const papers = useMemo(() => sortPapers(graph, sort).filter(({ id }) => !hidden.has(id)), [graph, sort, hidden]);
   const at = papers.findIndex(({ id }) => id === selected);
 
+  useEffect(() => { if (box.current) box.current.scrollTop = 0; }, [sort]);
+  // Only for another selection or on opening, so that whoever has scrolled away stays there when the papers change.
   useEffect(() => {
     // Scrolls only the list. scrollIntoView could also move the page around it.
     const row = box.current?.children[at] as HTMLElement | undefined;
@@ -37,7 +39,7 @@ export function PaperList({ graph, hidden, selected, note, onSelect, sort, onSor
     const { offsetTop: top, offsetHeight: height } = row;
     if (top < box.current.scrollTop) box.current.scrollTop = top;
     else if (top + height > box.current.scrollTop + box.current.clientHeight) box.current.scrollTop = top + height - box.current.clientHeight;
-  }, [at, open, papers]);
+  }, [selected, open]);
 
   function move(event: KeyboardEvent) {
     const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: papers.length - 1 }[event.key];

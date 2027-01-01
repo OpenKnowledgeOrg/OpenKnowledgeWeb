@@ -16,7 +16,7 @@ export const PRESETS: Record<Preset, { label: string; about: string; weights: Re
   },
   recent_rising: {
     label: "Recent & rising",
-    about: "Newer papers and those with more citations per year count more.",
+    about: "Papers with more citations per year count more, with a small bonus for newer ones.",
     weights: { relevance: 0.3, recency_velocity: 0.5, graph_authority: 0.1, archetype_boost: 0.1 },
   },
 };

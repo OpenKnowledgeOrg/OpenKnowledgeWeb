@@ -106,12 +106,13 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const [undrawable, setUndrawable] = useState(false);
   const { csrf, accountsAvailable, signIn } = useAccount();
   const canvas = useRef<CanvasHandle>(null);
+  const page = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
-  // In a narrow window the toolbar wraps, and the inspector starts below it.
+  // In a narrow window the toolbar wraps, and the inspector and the years start below it.
   useEffect(() => {
     const bar = toolbar.current!;
-    const observer = new ResizeObserver(() => area.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
+    const observer = new ResizeObserver(() => page.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
     observer.observe(bar);
     return () => observer.disconnect();
   }, []);
@@ -144,7 +145,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
     if (found && now.current.selected === before && !now.current.hidden.has(found)) pick(found);
   }
   function add(id: CorpusId) {
-    if (hidden.has(id)) notify("Paper already in graph, but your filters hide it");
+    if (hidden.has(id)) notify("Paper already in graph, but Min Score or a filter hides it");
     else if (graph?.papers.has(id)) {
       notify("Paper already in graph — highlighted");
       pick(id);
@@ -171,7 +172,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
     : undefined;
 
   return (
-    <section id="view-graph" className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
+    <section ref={page} id="view-graph" className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
       {/* Fills the whole workspace, also behind the filters, so nothing in between may be positioned or transformed. */}
       <div className="absolute inset-0 graph-dot-grid">
         {ready && ready.graph.papers.size > 0 && !undrawable && (

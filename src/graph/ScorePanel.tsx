@@ -31,7 +31,7 @@ function shareText(graph: PaperGraph | undefined, percent: number) {
   const { kept, of, lowest } = topShare(graph, percent);
   const text = `Top ${percent}%: ${lowest === null ? "no scored papers to rank"
     : `${kept} of ${of} ranked ${of === 1 ? "paper" : "papers"}, lowest score ${lowest.toFixed(1)}`}`;
-  return hasLater(graph) ? `${text}. Min Score doesn’t hide papers added later.` : text;
+  return `${text}. ${hasLater(graph) ? "Min Score never hides starting papers or those added later." : "Starting papers always stay."}`;
 }
 
 function NerdView({ graph, percent, onPercent }: Pick<Props, "graph" | "percent" | "onPercent">) {
