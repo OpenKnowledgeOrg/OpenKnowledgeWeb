@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runnerImport } from "vite";
 
-const { isScored, PRESETS, reweight } = (await runnerImport("./src/graph/score.ts", { configFile: false })).module;
+const load = async (path) => (await runnerImport(path, { configFile: false })).module;
+const { isScored, PRESETS, reweight, sortPapers, topShare } = await load("./src/graph/score.ts");
+const { extend, graphFrom } = await load("./src/graph/model.ts");
 /** Invented papers run through the released Hub scorer. */
 const cases = JSON.parse(readFileSync(new URL("./fixtures/ok-score-presets.json", import.meta.url), "utf8"));
 
@@ -30,7 +32,30 @@ test("an unknown signal keeps the weight the server gave it, and a paper without
     active_signals, missing_signals: [], breakdown });
   const made = reweight(score(["graph_authority", "novelty"], [part("graph_authority", 1, 0.25), part("novelty", 0, 0.5)]), "foundational");
   assert.equal(made.total, 0.5);
+  assert.equal(made.breakdown[1].requested_weight, 0.5);
   const none = reweight(score([], [part("relevance", null, 0.4)]), "foundational");
   assert.equal(none.total, 0);
   assert.equal(isScored(none), false);
+});
+
+// b and c are the same as a Number.
+const [s, a, b, c, d, e, later] = ["1", "2", "9007199254740992", "9007199254740993", "5", "6", "7"];
+const paper = (id, hop, total) => ({ id, hop, citation_count: 0,
+  ok_score: { total: total ?? 0, active_signals: total === undefined ? [] : ["relevance"] } });
+const answer = (nodes) => ({ nodes, edges: [], provenance: { nodes_truncated: false, edges_truncated: false } });
+const grown = extend(
+  graphFrom(answer([paper(s, 0, 0.2), paper(e, 1), paper(d, 1, 0.1), paper(c, 1, 0.5), paper(b, 1, 0.5), paper(a, 1, 0.9)])),
+  answer([paper(a, 0, 0.9), paper(later, 1, 0.99)]),
+  a,
+).graph;
+
+test("papers are ranked only against those they were scored with", () => {
+  const ids = (sort) => sortPapers(grown, sort).map(({ id }) => id);
+  assert.deepEqual(ids("score"), [s, a, b, c, d, e, later]);
+  assert.equal(ids("closest")[0], s);
+});
+
+test("a minimum score keeps ties, starting papers and papers added later", () => {
+  assert.deepEqual(topShare(grown, 50), { kept: 3, of: 4, cutoff: 0.5, hidden: new Set([d, e]) });
+  assert.equal(topShare(grown, 100).hidden.size, 0);
 });

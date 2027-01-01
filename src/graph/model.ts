@@ -5,6 +5,8 @@ import type { CorpusId, GraphEdge, GraphExploreResponse, GraphNode } from "../ap
 export interface PaperGraph {
   /** The papers it was opened with and those added by hand. */
   seeds: ReadonlySet<CorpusId>;
+  /** The papers of the first answer. Only their scores can be compared. */
+  first: ReadonlySet<CorpusId>;
   papers: ReadonlyMap<CorpusId, GraphNode>;
   citations: ReadonlyMap<string, GraphEdge>;
   /** The server left out papers or citations. */
@@ -21,6 +23,7 @@ export function graphFrom({ nodes, edges, provenance }: GraphExploreResponse): P
   const seeds = nodes.filter((node) => node.hop === 0).map((node) => node.id);
   return {
     seeds: new Set(seeds),
+    first: new Set(nodes.map((node) => node.id)),
     papers: new Map(nodes.map((node) => [node.id, node])),
     citations: new Map(edges.map((edge) => [`${edge.citing}>${edge.cited}`, edge])),
     cut: provenance.nodes_truncated || provenance.edges_truncated,
@@ -75,7 +78,7 @@ export function extend(graph: PaperGraph, response: GraphExploreResponse, from: 
   }
   const seeds = base === undefined ? new Set([...graph.seeds, ...more.seeds]) : graph.seeds;
   return {
-    graph: { seeds, papers, citations, cut: graph.cut || more.cut || full, reached: new Map([...graph.reached, ...more.reached]) },
+    graph: { seeds, first: graph.first, papers, citations, cut: graph.cut || more.cut || full, reached: new Map([...graph.reached, ...more.reached]) },
     added: papers.size - graph.papers.size,
   };
 }
