@@ -9,8 +9,20 @@ import type { GraphScope, SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
 import { useAccount } from "../user/Session";
 import { GraphCanvas, type CanvasHandle } from "./GraphCanvas";
+import { ClusterInspector } from "./ClusterInspector";
+import { ClusterPanel } from "./ClusterPanel";
 import { byYear, radiusOf } from "./layout";
-import { hiddenPapers, relation, shorten, titleOf, type PaperGraph } from "./model";
+import {
+  clusterAt,
+  clusterBreadcrumb,
+  clusterForPaper,
+  hiddenPapers,
+  relation,
+  shorten,
+  titleOf,
+  type ClusterRef,
+  type PaperGraph,
+} from "./model";
 import { NodeInspector } from "./NodeInspector";
 import { PaperList } from "./PaperList";
 import { topShare, withPreset, type Preset, type Sort } from "./score";
@@ -81,6 +93,19 @@ function AddPaper({ papers, graph, exploring, onAdd }: {
 
 const NONE: ReadonlySet<CorpusId> = new Set();
 
+type Selection =
+  | { kind: "none" }
+  | { kind: "paper"; id: CorpusId }
+  | { kind: "cluster"; ref: ClusterRef };
+
+const sameSelection = (a: Selection, b: Selection) =>
+  a.kind === b.kind &&
+  (a.kind === "none" ||
+    (a.kind === "paper" && b.kind === "paper" && a.id === b.id) ||
+    (a.kind === "cluster" && b.kind === "cluster" && a.ref.depth === b.ref.depth && a.ref.clusterId === b.ref.clusterId));
+
+const isWide = () => window.matchMedia("(min-width: 768px)").matches;
+
 interface Props {
   scope: GraphScope;
   onScope: (scope: GraphScope) => void;
@@ -100,8 +125,9 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const [preset, setPreset] = useState<Preset>("balanced");
   const [percent, setPercent] = useState(100);
   const [sort, setSort] = useState<Sort>("closest");
-  // Until someone picks a paper or none, the one in the address or the one that the graph starts from is selected.
-  const [picked, setPicked] = useState<{ key: string; id: CorpusId | undefined }>();
+  // Until someone picks a paper, cluster or none, the one in the address or the one that the graph starts from is selected.
+  const [picked, setPicked] = useState<{ key: string; selection: Selection }>();
+  const [clustersOpen, setClustersOpen] = useState(isWide);
   const [listed, setListed] = useState(false);
   const [undrawable, setUndrawable] = useState(false);
   const { csrf, accountsAvailable, signIn } = useAccount();
@@ -109,12 +135,22 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const page = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
+  const focusInspector = useRef(false);
   // In a narrow window the toolbar wraps, and the inspector and the years start below it.
   useEffect(() => {
     const bar = toolbar.current!;
     const observer = new ResizeObserver(() => page.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
     observer.observe(bar);
     return () => observer.disconnect();
+  }, []);
+  // Keep at most one bottom list open on narrow screens when resizing down.
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setListed(false);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   const seeds = scope === "results" ? papers.map((paper) => paper.id) : [scope];
@@ -128,21 +164,87 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const radius = useMemo(() => scored ? radiusOf(scored) : () => 0, [scored]);
   const years = useMemo(() => timeline && ready ? byYear(ready.graph, ready.places) : undefined, [timeline, ready]);
   // On a phone the inspector covers most of the drawing, so it waits for a tap.
-  const first = graph && window.matchMedia("(min-width: 768px)").matches
+  const first = graph && isWide()
     ? seeds.find((id) => graph.seeds.has(id)) ?? [...graph.seeds][0] : undefined;
-  const selected = ready && picked?.key === ready.key ? picked.id : paper && graph?.papers.has(paper) ? paper : first;
+  const selection: Selection = ready && picked?.key === ready.key
+    ? picked.selection
+    : paper && graph?.papers.has(paper)
+      ? { kind: "paper", id: paper }
+      : first !== undefined
+        ? { kind: "paper", id: first }
+        : { kind: "none" };
+  const selected = selection.kind === "paper" ? selection.id : undefined;
   const node = selected !== undefined && !hidden.has(selected) ? scored?.papers.get(selected) : undefined;
+  const activeClusterRef = selection.kind === "cluster" ? selection.ref : undefined;
+  const activeCluster = graph && activeClusterRef ? clusterAt(graph.hierarchy, activeClusterRef) : undefined;
+  const highlightedClusterIds = useMemo(
+    () => (activeCluster ? new Set(activeCluster.member_ids.filter((id) => !hidden.has(id))) : undefined),
+    [activeCluster, hidden],
+  );
+  const nodeClusterRef = graph && node ? clusterForPaper(graph, node.id) : undefined;
+  const nodeClusterText = graph && nodeClusterRef ? clusterBreadcrumb(graph.hierarchy, nodeClusterRef) : undefined;
 
   const key = ready?.key;
-  const select = useCallback((id: CorpusId | undefined) => { if (key !== undefined) setPicked({ key, id }); }, [key]);
+  const setSelection = useCallback((next: Selection) => {
+    if (key === undefined) return;
+    setPicked({ key, selection: next });
+  }, [key]);
+  const select = useCallback((id: CorpusId | undefined) => {
+    setSelection(id === undefined ? { kind: "none" } : { kind: "paper", id });
+  }, [setSelection]);
+  const selectCluster = useCallback((ref: ClusterRef | undefined) => {
+    setSelection(ref === undefined ? { kind: "none" } : { kind: "cluster", ref });
+  }, [setSelection]);
+  const takeInspectorFocus = useCallback(() => {
+    if (!focusInspector.current) return false;
+    focusInspector.current = false;
+    return true;
+  }, []);
   const pick = useCallback((id: CorpusId) => { select(id); canvas.current?.show(id); }, [select]);
-  const now = useRef({ selected, hidden });
-  now.current = { selected, hidden };
+  const focusCluster = useCallback((ref: ClusterRef) => {
+    if (!graph) return;
+    const cluster = clusterAt(graph.hierarchy, ref);
+    if (!cluster) return;
+    const visibleIds = cluster.member_ids.filter((id) => !hidden.has(id));
+    if (visibleIds.length) canvas.current?.focus(visibleIds);
+  }, [graph, hidden]);
+  const pickCluster = useCallback((ref: ClusterRef) => {
+    selectCluster(ref);
+    focusCluster(ref);
+  }, [selectCluster, focusCluster]);
+  const openClusterFromInspector = useCallback((ref: ClusterRef) => {
+    focusInspector.current = true;
+    pickCluster(ref);
+  }, [pickCluster]);
+  const openPaperFromInspector = useCallback((id: CorpusId) => {
+    focusInspector.current = true;
+    pick(id);
+  }, [pick]);
+  const toggleClusters = useCallback((open: boolean) => {
+    setClustersOpen(open);
+    if (open && !isWide()) setListed(false);
+  }, []);
+  const toggleListed = useCallback((open: boolean) => {
+    setListed(open);
+    if (open && !isWide()) setClustersOpen(false);
+  }, []);
+
+  const currentSelection = useRef<{ key: string | undefined; selection: Selection }>({ key, selection });
+  currentSelection.current = { key, selection };
+  const currentHidden = useRef(hidden);
+  currentHidden.current = hidden;
   async function expand(id: CorpusId) {
-    const before = now.current.selected;
+    const before = currentSelection.current;
     const found = await explore(id);
-    // Whoever has picked another paper in the meantime stays there, and a filter can hide this one by now.
-    if (found && now.current.selected === before && !now.current.hidden.has(found)) pick(found);
+    // Whoever has picked another paper or cluster in the meantime stays there, and a filter can hide this one by now.
+    if (
+      found &&
+      currentSelection.current.key === before.key &&
+      sameSelection(currentSelection.current.selection, before.selection) &&
+      !currentHidden.current.has(found)
+    ) {
+      pick(found);
+    }
   }
   function add(id: CorpusId) {
     if (hidden.has(id)) notify("Paper already in graph, but Min Score or a filter hides it");
@@ -177,7 +279,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
       <div className="absolute inset-0 graph-dot-grid">
         {ready && ready.graph.papers.size > 0 && !undrawable && (
           <GraphCanvas ref={canvas} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
-            hidden={hidden} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
+            hidden={hidden} highlighted={highlightedClusterIds} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
             frame={`${ready.key}/${timeline}`}
             label={`Citation graph with ${ready.graph.papers.size} papers and ${ready.graph.citations.size} citations. The list of papers says how each one relates to the starting ${ready.graph.seeds.size > 1 ? "papers" : "paper"}, but not which others it cites.`}
             margins={() => {
@@ -185,7 +287,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
               const side = wide ? 64 : 24;
               return {
                 top: (toolbar.current?.offsetHeight ?? 0) + (timeline ? 56 : 34), bottom: wide ? 48 : 116, left: (area.current?.offsetLeft ?? 0) + side,
-                right: window.matchMedia("(min-width: 1024px)").matches && node ? 390 : side,
+                right: window.matchMedia("(min-width: 1024px)").matches && (node || activeCluster) ? 390 : side,
               };
             }} />
         )}
@@ -224,10 +326,15 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
           {problem?.text}
           {problem?.action && <button onClick={problem.action.run} className={`${pill} block mx-auto mt-3 pointer-events-auto`}>{problem.action.label}</button>}
         </div>
-        <div className="pointer-events-auto absolute bottom-4 left-4 z-20 w-60 max-w-[calc(100%-10rem)] space-y-2">
+        {/* Scrolls in a low window. The padding keeps the shadows, which scrolling would cut off. */}
+        <div className="graph-lists pointer-events-auto absolute bottom-0 left-0 z-20 p-4 pt-2.5 w-68 md:w-80 max-w-[calc(100%-8rem)] max-h-[calc(100%-var(--toolbar,8rem)-0.875rem)] overflow-y-auto space-y-2">
           {CITATION_INTENTS && <Legend />}
+          {scored && scored.hierarchy.length > 0 && (
+            <ClusterPanel graph={scored} hidden={hidden} selected={activeClusterRef}
+              onSelect={pickCluster} open={clustersOpen} onOpen={toggleClusters} />
+          )}
           {scored && scored.papers.size > 0 && <PaperList graph={scored} hidden={hidden} selected={node?.id} note={note} onSelect={pick}
-            sort={sort} onSort={setSort} open={listed} onOpen={setListed} />}
+            sort={sort} onSort={setSort} open={listed} onOpen={toggleListed} />}
         </div>
         <div className="ok-float rounded-xl p-1 flex items-center gap-0.5 pointer-events-auto absolute bottom-4 right-4 z-20">
           {[1.18, 0.85, 0].map((factor) => (
@@ -238,9 +345,23 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
             </button>
           ))}
         </div>
-        {graph && node && <NodeInspector node={node} relation={relation(graph, node.id)} later={!graph.first.has(node.id)} exploring={exploring}
-          onExplore={() => void expand(node.id)} notify={notify}
+        {graph && node && <NodeInspector node={node} relation={relation(graph, node.id)} later={!graph.first.has(node.id)}
+          clusterLabel={nodeClusterText}
+          onOpenCluster={nodeClusterRef ? () => openClusterFromInspector(nodeClusterRef) : undefined}
+          takeFocus={takeInspectorFocus}
+          exploring={exploring} onExplore={() => void expand(node.id)} notify={notify}
           onClose={() => { select(undefined); document.getElementById("graph-papers")?.focus(); }} />}
+        {scored && !node && activeClusterRef && activeCluster && (
+          <ClusterInspector
+            graph={scored}
+            clusterRef={activeClusterRef}
+            hidden={hidden}
+            takeFocus={takeInspectorFocus}
+            onSelectCluster={openClusterFromInspector}
+            onSelectPaper={openPaperFromInspector}
+            onClose={() => { selectCluster(undefined); document.getElementById("graph-clusters")?.focus(); }}
+          />
+        )}
       </div>
     </section>
   );

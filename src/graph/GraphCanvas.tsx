@@ -11,7 +11,7 @@ import { nodeLabel, type PaperGraph } from "./model";
 
 interface Dot { x: number; y: number; size: number; label: string; seed: boolean; later: boolean }
 type Line = Record<string, never>;
-interface Chosen { isSelected: boolean }
+interface Chosen { isSelected: boolean; isDimmed: boolean }
 interface Look { ink: string; card: string; line: string; crowded: boolean }
 
 export interface CanvasHandle {
@@ -19,6 +19,8 @@ export interface CanvasHandle {
   fit: () => void;
   /** Brings a paper to the middle, one that is about to be added as soon as it is there. */
   show: (id: CorpusId) => void;
+  /** Frames the given visible papers on the canvas, such as the members of a selected cluster. */
+  focus: (ids: Iterable<CorpusId>) => void;
 }
 
 const ACCENT = "#757baf";
@@ -81,6 +83,14 @@ const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring
       // With labels at two depths, Sigma 4.0.3 loses those of the lower one in a frame where nothing changed.
       labelDepth: "topNodes",
     },
+    {
+      whenState: "isDimmed",
+      then: {
+        color: (_dot, _state, { line }) => line,
+        opacity: 0.35,
+        labelVisibility: (_dot, { isHovered, isSelected }) => isHovered || isSelected ? "visible" : "hidden",
+      },
+    },
     { whenState: "isSelected", then: { ring: RING, size: ({ size }) => size + RING } },
   ],
   edges: [
@@ -115,11 +125,12 @@ const duration = () => window.matchMedia("(prefers-reduced-motion: reduce)").mat
 /** Room for the controls that lie over the drawing. */
 interface Margins { top: number; right: number; bottom: number; left: number }
 
-function fit(view: View, margins: Margins, animated: boolean) {
+function fit(view: View, margins: Margins, animated: boolean, subset?: ReadonlySet<CorpusId>) {
   const { width, height } = view.getDimensions();
   const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
   view.getGraph().forEachNode((id, { x, y, size }) => {
     if (view.getNodeState(id).isHidden) return;
+    if (subset && !subset.has(id)) return;
     const at = view.graphToViewport({ x, y });
     box.left = Math.min(box.left, at.x - size);
     box.right = Math.max(box.right, at.x + size);
@@ -152,6 +163,7 @@ interface Props {
   radius: (id: CorpusId) => number;
   years: Timeline["years"] | undefined;
   hidden: ReadonlySet<CorpusId>;
+  highlighted?: ReadonlySet<CorpusId> | undefined;
   selected: CorpusId | undefined;
   onSelect: (id: CorpusId | undefined) => void;
   /** This browser cannot draw it. */
@@ -163,7 +175,7 @@ interface Props {
   ref: Ref<CanvasHandle>;
 }
 
-export function GraphCanvas({ graph, places, radius, years, hidden, selected, onSelect, onFail, margins, frame, label, ref }: Props) {
+export function GraphCanvas({ graph, places, radius, years, hidden, highlighted, selected, onSelect, onFail, margins, frame, label, ref }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const axis = useRef<HTMLDivElement>(null);
   const view = useRef<View>(undefined);
@@ -187,6 +199,11 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
     },
     fit: () => { if (view.current) fit(view.current, latest.current.margins(), true); },
     show,
+    focus: (ids) => {
+      if (!view.current) return;
+      const subset = new Set(ids);
+      if (subset.size) fit(view.current, latest.current.margins(), true, subset);
+    },
   }), []);
 
   useEffect(() => {
@@ -196,7 +213,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
       sigma = new Sigma<Dot, Line, {}, Chosen, {}, Look, typeof primitives>(new Graph<Dot, Line>({ type: "directed" }), container, {
         primitives,
         styles,
-        customNodeState: { isSelected: false },
+        customNodeState: { isSelected: false, isDimmed: false },
         customGraphState: { ...colors(), crowded: false },
         settings: {
           itemSizesReference: "screen",
@@ -286,14 +303,27 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
     const sigma = view.current;
     if (!sigma) return;
     const net = sigma.getGraph();
-    for (const id of net.nodes()) sigma.setNodeState(id, { isHidden: hidden.has(id), isSelected: id === selected });
-    net.forEachEdge((edge, _attributes, citing, cited) => sigma.setEdgeState(edge, {
-      isHidden: hidden.has(citing) || hidden.has(cited),
-      isHighlighted: citing === selected || cited === selected,
-    }));
+    const dimming = highlighted !== undefined && highlighted.size > 0;
+    for (const id of net.nodes()) {
+      sigma.setNodeState(id, {
+        isHidden: hidden.has(id),
+        isSelected: id === selected,
+        isDimmed: dimming && !highlighted.has(id),
+      });
+    }
+    let highlightedEdges = 0;
+    net.forEachEdge((edge, _attributes, citing, cited) => {
+      const isHidden = hidden.has(citing) || hidden.has(cited);
+      const isHighlighted =
+        citing === selected ||
+        cited === selected ||
+        (dimming && highlighted.has(citing) && highlighted.has(cited));
+      if (isHighlighted && !isHidden) highlightedEdges += 1;
+      sigma.setEdgeState(edge, { isHidden, isHighlighted });
+    });
     // Many bold lines would cover the papers.
-    sigma.setGraphState({ crowded: selected !== undefined && net.hasNode(selected) && net.degree(selected) > 80 });
-  }, [graph, hidden, selected]);
+    sigma.setGraphState({ crowded: highlightedEdges > 80 });
+  }, [graph, hidden, highlighted, selected]);
 
   return (
     <>

@@ -4,15 +4,33 @@ import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(path, { configFile: false })).module;
 const { graphFragment, graphFromUrl, searchFromUrl, stateFromUrl } = await load("./src/search/params.ts");
-const { extend, graphFrom, hiddenPapers, MAX_PAPERS, relation, roomFor } = await load("./src/graph/model.ts");
+const {
+  clusterAncestors,
+  clusterBreadcrumb,
+  clusterDisplayLabel,
+  clusterForPaper,
+  clusterRepresentatives,
+  clusterStats,
+  displayedCluster,
+  extend,
+  graphFrom,
+  hiddenPapers,
+  MAX_PAPERS,
+  parentCluster,
+  relation,
+  roomFor,
+  subClusters,
+  unclusteredCount,
+} = await load("./src/graph/model.ts");
 const { arrange, byYear } = await load("./src/graph/layout.ts");
 
-const paper = (id, hop, year = 2000 + Number(id)) =>
-  ({ id, hop, year, title: `Paper ${id}`, citation_count: Number(id), ok_score: { total: 0.5 } });
-const answer = (nodes, edges, cut = false) => ({
+const paper = (id, hop, year = 2000 + Number(id), cluster_path = []) =>
+  ({ id, hop, year, title: `Paper ${id}`, citation_count: Number(id), cluster_path, ok_score: { total: 0.5, display_score: 2.5, active_signals: ["graph_authority"] } });
+const answer = (nodes, edges, cut = false, hierarchy = []) => ({
   nodes,
   edges: edges.map(([citing, cited]) => ({ citing, cited })),
-  provenance: { nodes_truncated: cut, edges_truncated: false },
+  hierarchy,
+  provenance: { nodes_truncated: cut, edges_truncated: false, naming_model: null },
 });
 /** 1 cites 2, and 3 cites 1. */
 const start = graphFrom(answer([paper("1", 0), paper("2", 1), paper("3", 1)], [["1", "2"], ["3", "1"]]));
@@ -112,4 +130,117 @@ test("the timeline goes from left to right, with papers without a year at the en
   const old = graphFrom(answer([paper("1", 0, 1900), paper("2", 1, 2025)], []));
   const wide = byYear(old, arrange(old)).places;
   assert.ok(wide.get("2").x - wide.get("1").x < 1100);
+});
+
+const cluster = (cluster_id, parent_id, member_ids, overrides = {}) => ({
+  cluster_id,
+  parent_id,
+  size: member_ids.length,
+  member_ids,
+  representative_ids: member_ids.slice(0, 1),
+  keyphrases: [],
+  label: `Topic ${cluster_id + 1}`,
+  summary: null,
+  label_source: "ctfidf",
+  role_counts: null,
+  bridges: [],
+  ...overrides,
+});
+
+test("cluster hierarchy collapses middle wrappers, computes hydrated stats, and stays coherent across expansion", () => {
+  const hierarchy = [
+    { depth: 0, clusters: [cluster(0, null, ["1", "2", "3", "4"], { label: "Graph Neural Networks", representative_ids: ["1", "3"] })] },
+    { depth: 1, clusters: [cluster(0, 0, ["1", "2", "3", "4"], { label: "Graph Neural Networks" })] },
+    {
+      depth: 2,
+      clusters: [
+        cluster(0, 0, ["1", "2"], { label: "Link Prediction", bridges: [{ target_cluster_id: 1, edge_count: 1, weight: 1 }] }),
+        cluster(1, 0, ["3", "4"], { label: "", bridges: [{ target_cluster_id: 0, edge_count: 1, weight: 1 }] }),
+      ],
+    },
+  ];
+  const initial = graphFrom(
+    answer(
+      [paper("1", 0, 2020, [0, 0, 0]), paper("2", 1, 2022, [0, 0, 0]), paper("3", 1, 2021, [0, 0, 1]), paper("4", 1, 2024, [0, 0, 1])],
+      [["1", "2"], ["2", "3"], ["3", "4"]],
+      false,
+      hierarchy,
+    ),
+  );
+
+  const subs = subClusters(initial.hierarchy, { depth: 0, clusterId: 0 });
+  assert.deepEqual(subs.map(({ ref }) => ref), [{ depth: 2, clusterId: 0 }, { depth: 2, clusterId: 1 }]);
+  assert.equal(clusterDisplayLabel(subs[0].cluster), "Link Prediction");
+  assert.equal(clusterDisplayLabel(subs[1].cluster), "Cluster 2");
+  assert.deepEqual(parentCluster(initial.hierarchy, { depth: 2, clusterId: 0 }), { depth: 0, clusterId: 0 });
+
+  const hidden = new Set(["2"]);
+  assert.deepEqual(clusterStats(initial, initial.hierarchy[0].clusters[0], hidden),
+    { total: 4, visible: 3, yearMin: 2020, yearMax: 2024, citationsMin: 1, citationsMax: 4 });
+  assert.deepEqual(clusterRepresentatives(initial, { depth: 2, clusterId: 0 }, hidden).map((p) => p.id), ["1"]);
+  // Another preset can rank papers differently from the server's `representative_ids`.
+  const rescored = { ...initial, papers: new Map(initial.papers).set("2", { ...initial.papers.get("2"), ok_score: { total: 0.9, active_signals: ["graph_authority"] } }) };
+  assert.deepEqual(clusterRepresentatives(rescored, { depth: 2, clusterId: 0 }).map((p) => p.id), ["2", "1"]);
+  // A measured 0 comes before a paper without a score.
+  const zeros = { ...initial, papers: new Map(["1", "2"].map((id) => [id, { ...initial.papers.get(id), ok_score: { total: 0, active_signals: id === "2" ? ["graph_authority"] : [] } }])) };
+  assert.deepEqual(clusterRepresentatives(zeros, { depth: 2, clusterId: 0 }).map((p) => p.id), ["2", "1"]);
+  assert.deepEqual(clusterForPaper(initial, "3"), { depth: 2, clusterId: 1 });
+  assert.equal(clusterBreadcrumb(initial.hierarchy, { depth: 2, clusterId: 1 }), "Graph Neural Networks › Cluster 2");
+  assert.equal(unclusteredCount(initial), 0);
+
+  // Incremental expansion carries incompatible local cluster_path ([0]) which must not leak.
+  const expansion = answer(
+    [paper("2", 0, 2022, [0]), paper("9", 1, 2025, [0])],
+    [["2", "9"]],
+    false,
+    [{ depth: 0, clusters: [cluster(0, null, ["2", "9"], { label: "Local Expansion Cluster" })] }],
+  );
+  const { graph: expanded, added } = extend(initial, expansion, "2");
+  assert.equal(added, 1);
+  assert.deepEqual(expanded.hierarchy, initial.hierarchy);
+  assert.deepEqual(expanded.papers.get("2").cluster_path, [0, 0, 0]);
+  assert.deepEqual(expanded.papers.get("9").cluster_path, []);
+  assert.equal(clusterForPaper(expanded, "9"), undefined);
+  assert.equal(unclusteredCount(expanded), 1);
+});
+
+test("paper links, breadcrumbs, and bridges resolve to the deepest displayed cluster when the final layer is unchanged", () => {
+  // Layer 1 splits root 0 into 1:0 and 1:1; final layer 2 leaves 1:0 and 1:1 unsplit (single-child wrappers).
+  const hierarchy = [
+    { depth: 0, clusters: [cluster(0, null, ["1", "2", "3", "4"], { label: "Root Topic" })] },
+    {
+      depth: 1,
+      clusters: [
+        cluster(0, 0, ["1", "2"], { label: "Subtopic A", bridges: [{ target_cluster_id: 1, edge_count: 3, weight: 3 }] }),
+        cluster(1, 0, ["3", "4"], { label: "Subtopic B", bridges: [{ target_cluster_id: 0, edge_count: 3, weight: 3 }] }),
+      ],
+    },
+    {
+      depth: 2,
+      clusters: [
+        cluster(0, 0, ["1", "2"], { label: "Subtopic A", bridges: [] }),
+        cluster(1, 1, ["3", "4"], { label: "Subtopic B", bridges: [] }),
+      ],
+    },
+  ];
+  const graph = graphFrom(
+    answer(
+      [paper("1", 0, 2021, [0, 0, 0]), paper("2", 1, 2022, [0, 0, 0]), paper("3", 1, 2023, [0, 1, 1]), paper("4", 1, 2024, [0, 1, 1])],
+      [["1", "3"]],
+      false,
+      hierarchy,
+    ),
+  );
+
+  // Panel stops at layer 1 because layer 2 adds no splits.
+  assert.deepEqual(subClusters(graph.hierarchy, { depth: 0, clusterId: 0 }).map(({ ref }) => ref),
+    [{ depth: 1, clusterId: 0 }, { depth: 1, clusterId: 1 }]);
+  assert.deepEqual(subClusters(graph.hierarchy, { depth: 1, clusterId: 0 }), []);
+
+  // Paper link resolves to displayed layer 1 (which retains its bridges), not hidden layer 2.
+  const ref = clusterForPaper(graph, "1");
+  assert.deepEqual(ref, { depth: 1, clusterId: 0 });
+  assert.deepEqual(clusterAncestors(graph.hierarchy, ref), [{ depth: 0, clusterId: 0 }, { depth: 1, clusterId: 0 }]);
+  assert.equal(clusterBreadcrumb(graph.hierarchy, ref), "Root Topic › Subtopic A");
+  assert.deepEqual(displayedCluster(graph.hierarchy, { depth: 2, clusterId: 1 }), { depth: 1, clusterId: 1 });
 });

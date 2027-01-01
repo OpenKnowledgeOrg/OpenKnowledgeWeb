@@ -517,9 +517,17 @@ h1:focus-visible { outline: none; }
 }
 
 @media (max-width: 767px) {
+  #graph-container {
+    /* Share short screens equally once the normal inspector and list no longer fit. */
+    --graph-room: calc(100% - var(--toolbar, 8rem) - 1.375rem);
+    --inspector-height: max(min(9rem, var(--graph-room) / 2), var(--graph-room) - 14.5rem);
+  }
+  #graph-container:has(#graph-inspector) .graph-lists {
+    max-height: calc(var(--graph-room) - var(--inspector-height));
+  }
   #graph-inspector {
     top: calc(var(--toolbar) + 1.375rem);
-    max-height: max(9rem, calc(100% - 15.875rem - var(--toolbar)));
+    max-height: var(--inspector-height);
     z-index: 25;
   }
 }

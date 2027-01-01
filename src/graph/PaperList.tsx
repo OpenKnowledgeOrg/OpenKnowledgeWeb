@@ -69,7 +69,7 @@ export function PaperList({ graph, hidden, selected, note, onSelect, sort, onSor
         </div>
         <ul ref={box} role="listbox" aria-labelledby="graph-papers" tabIndex={0} onKeyDown={move}
           aria-activedescendant={at < 0 ? undefined : `graph-paper-${selected}`}
-          className="mt-2 relative max-h-44 overflow-y-auto space-y-0.5 text-[11px] text-sec rounded-lg">
+          className="mt-2 relative max-h-24 md:max-h-[clamp(6rem,calc(50vh-12.5rem),11rem)] overflow-y-auto space-y-0.5 text-[11px] text-sec rounded-lg">
           {papers.map((paper) => (
             <li key={paper.id} id={`graph-paper-${paper.id}`} role="option" aria-selected={paper.id === selected}
               onClick={() => onSelect(paper.id)}

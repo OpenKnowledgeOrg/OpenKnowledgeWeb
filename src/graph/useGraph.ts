@@ -45,7 +45,7 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     async function load() {
       try {
         const answer = answers.current.get(key) ?? await exploreGraph(
-          { seeds, k: hops, max_nodes: FIRST, layers: 1, include_labels: false }, controller.signal);
+          { seeds, k: hops, max_nodes: FIRST, layers: 3, include_labels: true }, controller.signal);
         if (controller.signal.aborted) return;
         answers.current.set(key, answer);
         const graph = graphFrom(answer);
@@ -73,6 +73,8 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     }
     setExploring(id);
     try {
+      // Incremental expansion preserves the existing cluster hierarchy rather than merging local IDs,
+      // so skip multi-layer clustering and LLM naming for this hop.
       const answer = await exploreGraph(
         { seeds: [id], k: 1, max_nodes: roomFor(state.graph, id), layers: 1, include_labels: false }, controller.signal);
       if (controller.signal.aborted) return;
