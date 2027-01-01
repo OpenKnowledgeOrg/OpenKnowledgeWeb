@@ -3,9 +3,7 @@ import { useId, useState } from "react";
 import { PANEL, usePopover } from "../components/overlay";
 import { SIGNAL_LABELS } from ".";
 import type { PaperGraph } from "./model";
-import { liveSignals, PRESETS, topShare, type Preset } from "./score";
-
-const UNSCORED = "No paper here has a score.";
+import { displayScore, liveSignals, PRESETS, topShare, type Preset } from "./score";
 
 interface Props {
   graph: PaperGraph | undefined;
@@ -18,7 +16,7 @@ interface Props {
 
 function basis(graph: PaperGraph) {
   const live = liveSignals(graph);
-  if (!live.length) return UNSCORED;
+  if (!live.length) return "None of the papers this graph opened with has a score.";
   const names = live.map((signal) => SIGNAL_LABELS[signal].toLowerCase()).join(" and ");
   return `Uses ${names}, compared within this graph.${live.includes("relevance") ? "" : " It doesn’t say how well a paper fits your topic."}`;
 }
@@ -27,9 +25,10 @@ function shareText(graph: PaperGraph | undefined, percent: number) {
   if (percent >= 100) return "Off";
   if (!graph) return `Top ${percent}%`;
   const { kept, of, cutoff } = topShare(graph, percent);
-  const text = cutoff === null ? UNSCORED : `Top ${percent}%: ${kept} of ${of} papers, score ${(5 * cutoff).toFixed(1)} or higher`;
+  const text = `Top ${percent}%: ${cutoff === null ? "no scored papers to rank"
+    : `${kept} of ${of} ${of === 1 ? "paper" : "papers"}, lowest score ${displayScore(cutoff).toFixed(1)}`}`;
   if ([...graph.papers.keys()].every((id) => graph.first.has(id))) return text;
-  return `${text}${cutoff === null ? "" : "."} Papers added later always stay.`;
+  return `${text}. Min Score doesn’t hide papers added later.`;
 }
 
 function NerdView({ graph, percent, onPercent }: Pick<Props, "graph" | "percent" | "onPercent">) {

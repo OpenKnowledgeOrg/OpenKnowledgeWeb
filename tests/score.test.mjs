@@ -4,12 +4,13 @@ import test from "node:test";
 import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(path, { configFile: false })).module;
-const { isScored, PRESETS, reweight, sortPapers, topShare } = await load("./src/graph/score.ts");
+const { displayScore, isScored, PRESETS, reweight, sortPapers, topShare } = await load("./src/graph/score.ts");
 const { extend, graphFrom } = await load("./src/graph/model.ts");
 /** Invented papers run through the released Hub scorer. */
 const cases = JSON.parse(readFileSync(new URL("./fixtures/ok-score-presets.json", import.meta.url), "utf8"));
 
 test("a preset gives the same scores as the server", () => {
+  assert.equal(displayScore(0.2302), 1.15);
   for (const { papers } of cases) for (const { score, expected } of papers) for (const preset of Object.keys(PRESETS)) {
     const before = structuredClone(score);
     const made = reweight(score, preset);
@@ -53,6 +54,9 @@ test("papers are ranked only against those they were scored with", () => {
   const ids = (sort) => sortPapers(grown, sort).map(({ id }) => id);
   assert.deepEqual(ids("score"), [s, a, b, c, d, e, later]);
   assert.equal(ids("closest")[0], s);
+  // A starting paper that was added later is not ranked either.
+  const added = extend(grown, answer([paper("8", 0, 0.95)]), "8").graph;
+  assert.deepEqual(sortPapers(added, "score").map(({ id }) => id), [s, a, b, c, d, e, "8", later]);
 });
 
 test("a minimum score keeps ties, starting papers and papers added later", () => {

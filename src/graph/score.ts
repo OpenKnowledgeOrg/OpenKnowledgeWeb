@@ -23,6 +23,9 @@ export const PRESETS: Record<Preset, { label: string; about: string; weights: Re
 
 export const isScored = (score: NodeOKScore) => score.active_signals.length > 0;
 
+/** A total as people see it, from 0 to 5 with two decimals. */
+export const displayScore = (total: number) => Math.round(total * 500) / 100;
+
 /** The score that the server would give with another preset, from the signals it sent. */
 export function reweight(score: NodeOKScore, preset: Preset): NodeOKScore {
   if (score.preset === preset) return score;
@@ -41,7 +44,7 @@ export function reweight(score: NodeOKScore, preset: Preset): NodeOKScore {
   const raw = Math.min(1, breakdown.reduce((all, { contribution }) => all + contribution, 0)) * (score.retraction_factor ?? 1);
   // Rounded as on the server, so that equal papers tie.
   const total = Math.round(raw * 1e12) / 1e12;
-  return { ...score, preset, total, display_score: Math.round(total * 500) / 100, breakdown };
+  return { ...score, preset, total, display_score: displayScore(total), breakdown };
 }
 
 export function withPreset(graph: PaperGraph, preset: Preset): PaperGraph {
@@ -58,8 +61,8 @@ export function sortPapers(graph: PaperGraph, sort: Sort): GraphNode[] {
   const closest = [...graph.papers.values()].sort((a, b) => Number(graph.seeds.has(b.id)) - Number(graph.seeds.has(a.id))
     || a.hop - b.hop || (b.citation_count ?? 0) - (a.citation_count ?? 0));
   if (sort === "closest") return closest;
-  // Starting papers, ranked ones, unscored ones, those added later.
-  const group = ({ id, ok_score }: GraphNode) => graph.seeds.has(id) ? 0 : !graph.first.has(id) ? 3 : isScored(ok_score) ? 1 : 2;
+  // Starting papers, ranked ones, unscored ones, those added later, also if they are starting papers.
+  const group = ({ id, ok_score }: GraphNode) => !graph.first.has(id) ? 3 : graph.seeds.has(id) ? 0 : isScored(ok_score) ? 1 : 2;
   return closest.sort((a, b) => group(a) - group(b)
     || (group(a) === 1 ? b.ok_score.total - a.ok_score.total || compareIds(a.id, b.id) : 0));
 }
