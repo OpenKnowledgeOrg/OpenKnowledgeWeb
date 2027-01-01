@@ -28,8 +28,9 @@ export function reweight(score: NodeOKScore, preset: Preset): NodeOKScore {
   const weights: Partial<Record<string, number>> = PRESETS[preset].weights;
   const parts = score.breakdown.map((part) => {
     const value = part.normalized ?? part.assumed;
-    const weight = value === null || !isScored(score) ? 0 : weights[part.signal] ?? part.requested_weight;
-    return { part, value: value ?? 0, weight };
+    const requested_weight = weights[part.signal] ?? part.requested_weight;
+    const weight = value === null || !isScored(score) ? 0 : requested_weight;
+    return { part: { ...part, requested_weight }, value: value ?? 0, weight };
   });
   const sum = parts.reduce((all, { weight }) => all + weight, 0);
   const breakdown = parts.map(({ part, value, weight }) => {

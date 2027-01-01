@@ -14,7 +14,8 @@ test("a preset gives the same scores as the server", () => {
     assert.ok(Math.abs(made.total - expected[preset].total) < 1e-9);
     assert.ok(Math.abs(made.display_score - expected[preset].display_score) < 0.011);
     assert.equal(made.preset, preset);
-    for (const { signal, weight_effective, contribution } of made.breakdown) {
+    for (const { signal, requested_weight, weight_effective, contribution } of made.breakdown) {
+      assert.equal(requested_weight, PRESETS[preset].weights[signal]);
       assert.ok(Math.abs(weight_effective - expected[preset].weight_effective[signal]) < 1e-9);
       assert.ok(Math.abs(contribution - expected[preset].contribution[signal]) < 1e-9);
     }
