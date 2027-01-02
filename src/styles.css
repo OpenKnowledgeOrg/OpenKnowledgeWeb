@@ -552,6 +552,8 @@ h1:focus-visible { outline: none; }
 @media (min-width: 80rem) {
   #graph-inspector { --top: 1rem; }
 }
+/* Only details over the drawing can be folded. */
+#graph-inspector .ok-fold { display: none; }
 /* As `isBeside` in GraphPage.tsx. */
 @media (width < 48rem) and ((width < 36rem) or (height > 30rem)) {
   /* A fixed height, so that the drawing knows what stays free below it, and in a low window not less than it needs. */
@@ -559,9 +561,11 @@ h1:focus-visible { outline: none; }
     left: 1rem;
     width: auto;
     max-width: none;
-    height: max(3.25rem, min(max(10rem, var(--room) / 2), var(--room) - 7rem));
+    --height: max(3.25rem, min(max(10rem, var(--room) / 2), var(--room) - 7rem));
+    height: var(--height);
   }
-  #graph-inspector[data-folded] { height: auto; }
+  #graph-inspector .ok-fold { display: block; }
+  #graph-inspector[data-folded] { height: auto; max-height: var(--height); }
   #graph-inspector[data-folded] > :not(:first-child) { margin-block-end: 0; }
   #graph-inspector[data-folded] > :not(:first-child, h2, :has(h2, [role="status"])) { display: none; }
 }

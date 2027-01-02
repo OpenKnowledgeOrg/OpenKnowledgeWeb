@@ -21,6 +21,8 @@ export function usePopover(bar?: RefObject<HTMLElement | null>) {
     function place() {
       const { style, offsetWidth, offsetHeight } = panel.current!;
       const at = button.current!.getBoundingClientRect();
+      // A wider window may have no use for the button.
+      if (!at.width) return panel.current!.hidePopover();
       const width = document.documentElement.clientWidth;
       const { top, bottom } = bar?.current?.getBoundingClientRect() ?? at;
       const above = top - 2 * GAP;

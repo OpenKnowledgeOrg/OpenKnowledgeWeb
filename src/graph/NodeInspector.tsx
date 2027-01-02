@@ -52,7 +52,7 @@ export function InspectorHead({ children, closeLabel, folded, onFolded, onClose 
   return (
     <div className="flex items-center gap-1 text-sec">
       <span className="type-h6 flex items-center gap-1.5 mr-auto">{children}</span>
-      <button type="button" onClick={() => onFolded(!folded)} aria-expanded={!folded} aria-label="Details" className="md:hidden p-2 -my-2 hover:text-ink">
+      <button type="button" onClick={() => onFolded(!folded)} aria-expanded={!folded} aria-label="Details" className="ok-fold p-2 -my-2 hover:text-ink">
         <ChevronDown size={16} className={folded ? "" : "rotate-180"} />
       </button>
       <button type="button" onClick={onClose} aria-label={closeLabel} className="p-2 -m-2 hover:text-ink"><X size={16} /></button>

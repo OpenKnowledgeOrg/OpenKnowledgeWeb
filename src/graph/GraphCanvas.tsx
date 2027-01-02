@@ -145,7 +145,9 @@ function colors(): Omit<Look, "crowded" | "quiet" | "focused"> {
 const duration = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450;
 
 const matches = (query: string) => window.matchMedia(query).matches;
-const layout = () => ["(min-width: 48rem)", "(min-width: 64rem)", "(min-width: 80rem)"].filter(matches).length;
+/** A phone on its side, or a window as low, where the details are beside the drawing. */
+export const LOW_AND_WIDE = "(min-width: 36rem) and (max-height: 30rem)";
+const layout = () => [LOW_AND_WIDE, "(min-width: 48rem)", "(min-width: 64rem)", "(min-width: 80rem)"].map(matches).join();
 /** On a phone the other labels would cover the chosen paper. */
 const isQuiet = (selected: CorpusId | undefined) => selected !== undefined && !matches("(min-width: 48rem)");
 
@@ -196,7 +198,7 @@ interface Props {
   /** This browser cannot draw it. */
   onFail: () => void;
   margins: () => Margins;
-  /** The window has become so much wider or narrower that the controls are elsewhere. */
+  /** The window has changed so much that the controls are elsewhere. */
   onLayout: () => void;
   /** The whole graph comes into view whenever this changes. */
   frame: string;

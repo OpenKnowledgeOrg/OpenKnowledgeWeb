@@ -10,7 +10,7 @@ import { EMPTY_STATE, type GraphScope, type SearchState } from "../search/params
 import type { SearchResult } from "../search/useSearch";
 import { useMedia } from "../useMedia";
 import { useAccount } from "../user/Session";
-import { GraphCanvas, type CanvasHandle } from "./GraphCanvas";
+import { GraphCanvas, LOW_AND_WIDE, type CanvasHandle } from "./GraphCanvas";
 import { ClusterInspector } from "./ClusterInspector";
 import { ClusterPanel, TopicDot } from "./ClusterPanel";
 import { byYear, radiusOf } from "./layout";
@@ -125,7 +125,7 @@ const sameSelection = (a: Selection, b: Selection) =>
 
 const isWide = () => window.matchMedia("(min-width: 48rem)").matches;
 /** Whether the details are beside the drawing. On a phone they are above it, unless it lies on its side. See styles.css. */
-const isBeside = () => window.matchMedia("(min-width: 48rem), (min-width: 36rem) and (max-height: 30rem)").matches;
+const isBeside = () => window.matchMedia(`(min-width: 48rem), ${LOW_AND_WIDE}`).matches;
 
 function CutNote({ note, bar }: { note: string; bar: RefObject<HTMLElement | null> }) {
   const { button, panel } = usePopover(bar);
@@ -176,6 +176,8 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const fullTitle = useRef<HTMLSpanElement>(null);
+  const [titleClosed, setTitleClosed] = useState(false);
   const focusInspector = useRef(false);
   /** What opened the details, which gets the focus back. */
   const opener = useRef<HTMLElement>(undefined);
@@ -271,9 +273,10 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
     function leave({ key, target, defaultPrevented }: KeyboardEvent) {
       // A dialog or panel that is open closes first.
       if (key !== "Escape" || defaultPrevented || document.querySelector("dialog:modal, :popover-open")) return;
+      if (fullTitle.current?.getClientRects().length) return setTitleClosed(true);
+      if (!node && !activeCluster) return;
       if (target === document.body || page.current?.contains(target as Node)) closeDetails();
     }
-    if (!node && !activeCluster) return;
     document.addEventListener("keydown", leave);
     return () => document.removeEventListener("keydown", leave);
   });
@@ -380,12 +383,12 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
       <div ref={area} id="graph-container" className="flex-1 min-w-0 h-full overflow-hidden relative pointer-events-none">
         {/* Beside the details in a wide window. */}
         <div ref={toolbar} className="ok-float rounded-2xl p-1 absolute top-4 left-4 max-w-[calc(100%-2rem)] xl:max-w-[calc(100%-22rem)] max-md:right-4 flex flex-wrap md:flex-nowrap items-center gap-x-1 z-30 pointer-events-auto">
-          <div className="relative min-w-0 max-md:w-full flex items-center gap-1 pl-2.5">
+          <div onBlur={() => setTitleClosed(false)} onMouseLeave={() => setTitleClosed(false)} className="min-w-0 max-md:w-full flex items-center gap-1 pl-2.5">
             <h1 className="text-xs font-semibold text-ink truncate max-w-56">{title}</h1>
             {scope !== "results" && <>
               <button onClick={() => onScope("results")} aria-label="Return to all results" title="Return to all results"
                 className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-sec hover:text-ink hover:bg-black/5 dark:hover:bg-white/5"><X size={14} /></button>
-              <span aria-hidden="true" className="hidden [h1:hover~&]:block [:focus-visible+&]:block absolute top-full left-0 mt-2 w-max max-w-80 ok-float rounded-xl px-3 py-2 text-xs text-ink">{title}</span>
+              <span ref={fullTitle} aria-hidden="true" className={`hidden ${titleClosed ? "" : "[h1:hover~&]:block [:focus-visible+&]:block"} absolute top-full left-0 mt-2 w-max max-w-80 ok-float rounded-xl px-3 py-2 text-xs text-ink`}>{title}</span>
             </>}
             {note && <CutNote note={note} bar={toolbar} />}
             <FilterButton id="graph-view-panel" label={<>Filters &amp; papers<span className="sr-only">, with topics</span></>} count={activeFilters(filters) + Number(percent < 100)}
