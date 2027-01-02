@@ -13,6 +13,8 @@ import { byYear, radiusOf } from "./layout";
 import { hiddenPapers, relation, shorten, titleOf, type PaperGraph } from "./model";
 import { NodeInspector } from "./NodeInspector";
 import { PaperList } from "./PaperList";
+import { topShare, withPreset, type Preset, type Sort } from "./score";
+import { ScorePanel } from "./ScorePanel";
 import { useGraph } from "./useGraph";
 
 const accent = "bg-[#757baf] text-white";
@@ -95,18 +97,22 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const papers = result.status === "success" ? result.response.data : [];
   const [hops, setHops] = useState(2);
   const [timeline, setTimeline] = useState(false);
+  const [preset, setPreset] = useState<Preset>("balanced");
+  const [percent, setPercent] = useState(100);
+  const [sort, setSort] = useState<Sort>("closest");
   // Until someone picks a paper or none, the one in the address or the one that the graph starts from is selected.
   const [picked, setPicked] = useState<{ key: string; id: CorpusId | undefined }>();
   const [listed, setListed] = useState(false);
   const [undrawable, setUndrawable] = useState(false);
   const { csrf, accountsAvailable, signIn } = useAccount();
   const canvas = useRef<CanvasHandle>(null);
+  const page = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
-  // In a narrow window the toolbar wraps, and the inspector starts below it.
+  // In a narrow window the toolbar wraps, and the inspector and the years start below it.
   useEffect(() => {
     const bar = toolbar.current!;
-    const observer = new ResizeObserver(() => area.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
+    const observer = new ResizeObserver(() => page.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
     observer.observe(bar);
     return () => observer.disconnect();
   }, []);
@@ -115,28 +121,32 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const { state, explore, exploring, retry } = useGraph(seeds, hops, notify);
   const ready = state.status === "ready" ? state : undefined;
   const graph = ready?.graph;
-  const hidden = useMemo(() => graph ? hiddenPapers(graph, filters) : NONE, [graph, filters]);
-  const radius = useMemo(() => graph ? radiusOf(graph) : () => 0, [graph]);
+  // Only for sizes and texts. The drawing and its layout keep `graph`, so another preset moves nothing.
+  const scored = useMemo(() => graph && withPreset(graph, preset), [graph, preset]);
+  const hidden = useMemo(() => scored
+    ? new Set([...hiddenPapers(scored, filters), ...topShare(scored, percent).hidden]) : NONE, [scored, filters, percent]);
+  const radius = useMemo(() => scored ? radiusOf(scored) : () => 0, [scored]);
   const years = useMemo(() => timeline && ready ? byYear(ready.graph, ready.places) : undefined, [timeline, ready]);
   // On a phone the inspector covers most of the drawing, so it waits for a tap.
   const first = graph && window.matchMedia("(min-width: 768px)").matches
     ? seeds.find((id) => graph.seeds.has(id)) ?? [...graph.seeds][0] : undefined;
   const selected = ready && picked?.key === ready.key ? picked.id : paper && graph?.papers.has(paper) ? paper : first;
-  const node = selected !== undefined && !hidden.has(selected) ? graph?.papers.get(selected) : undefined;
+  const node = selected !== undefined && !hidden.has(selected) ? scored?.papers.get(selected) : undefined;
 
   const key = ready?.key;
   const select = useCallback((id: CorpusId | undefined) => { if (key !== undefined) setPicked({ key, id }); }, [key]);
   const pick = useCallback((id: CorpusId) => { select(id); canvas.current?.show(id); }, [select]);
-  const now = useRef(selected);
-  now.current = selected;
+  const now = useRef({ selected, hidden });
+  now.current = { selected, hidden };
   async function expand(id: CorpusId) {
-    const before = now.current;
+    const before = now.current.selected;
     const found = await explore(id);
-    // Whoever has picked another paper in the meantime stays there.
-    if (found && now.current === before) pick(found);
+    // Whoever has picked another paper in the meantime stays there, and a filter can hide this one by now.
+    if (found && now.current.selected === before && !now.current.hidden.has(found)) pick(found);
   }
   function add(id: CorpusId) {
-    if (graph?.papers.has(id)) {
+    if (hidden.has(id)) notify("Paper already in graph, but Min Score or a filter hides it");
+    else if (graph?.papers.has(id)) {
       notify("Paper already in graph — highlighted");
       pick(id);
     } else void expand(id);
@@ -162,7 +172,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
     : undefined;
 
   return (
-    <section id="view-graph" className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
+    <section ref={page} id="view-graph" className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
       {/* Fills the whole workspace, also behind the filters, so nothing in between may be positioned or transformed. */}
       <div className="absolute inset-0 graph-dot-grid">
         {ready && ready.graph.papers.size > 0 && !undrawable && (
@@ -205,6 +215,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
               Timeline: <span className="font-mono-metric">{timeline ? "ON" : "OFF"}</span>
             </button>
             {GRAPH_HULLS && <button className={pill} aria-disabled onClick={() => notify("Communities aren't available yet.")}>Hulls: <span className="font-mono-metric">OFF</span></button>}
+            <ScorePanel graph={scored} preset={preset} onPreset={setPreset} percent={percent} onPercent={setPercent} />
             <AddPaper papers={papers} graph={graph} exploring={exploring} onAdd={add} />
             <FilterButton state={filters} onOpen={onFilters} className="px-3.5 rounded-full ok-float" />
           </div>
@@ -215,7 +226,8 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
         </div>
         <div className="pointer-events-auto absolute bottom-4 left-4 z-20 w-60 max-w-[calc(100%-10rem)] space-y-2">
           {CITATION_INTENTS && <Legend />}
-          {graph && graph.papers.size > 0 && <PaperList graph={graph} hidden={hidden} selected={node?.id} note={note} onSelect={pick} open={listed} onOpen={setListed} />}
+          {scored && scored.papers.size > 0 && <PaperList graph={scored} hidden={hidden} selected={node?.id} note={note} onSelect={pick}
+            sort={sort} onSort={setSort} open={listed} onOpen={setListed} />}
         </div>
         <div className="ok-float rounded-xl p-1 flex items-center gap-0.5 pointer-events-auto absolute bottom-4 right-4 z-20">
           {[1.18, 0.85, 0].map((factor) => (
@@ -226,7 +238,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
             </button>
           ))}
         </div>
-        {graph && node && <NodeInspector node={node} relation={relation(graph, node.id)} exploring={exploring}
+        {graph && node && <NodeInspector node={node} relation={relation(graph, node.id)} later={!graph.first.has(node.id)} exploring={exploring}
           onExplore={() => void expand(node.id)} notify={notify}
           onClose={() => { select(undefined); document.getElementById("graph-papers")?.focus(); }} />}
       </div>

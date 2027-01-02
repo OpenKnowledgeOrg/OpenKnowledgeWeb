@@ -8,6 +8,7 @@ import { AbstractLink, IdentifierRow } from "../components/ResultCard";
 import { SaveButton } from "../user/SaveButton";
 import { formatScoreBreakdown } from ".";
 import { titleOf } from "./model";
+import { isScored } from "./score";
 
 /** The graph has no authors or abstracts, so they come from the search index. Null if it can't give them. */
 function useDetails(id: string) {
@@ -24,9 +25,20 @@ function useDetails(id: string) {
   return found?.id === id ? found.paper : undefined;
 }
 
+function ScoreRow({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-sec">{label}</dt>
+      <dd className="text-right font-mono-metric text-ink">{text}</dd>
+    </div>
+  );
+}
+
 interface Props {
   node: GraphNode;
   relation: string;
+  /** It came with a later answer than the first. */
+  later: boolean;
   /** The paper whose citations are being added. */
   exploring: string | undefined;
   onExplore: () => void;
@@ -34,12 +46,14 @@ interface Props {
   notify: (message: string) => void;
 }
 
-export function NodeInspector({ node, relation, exploring, onExplore, onClose, notify }: Props) {
+export function NodeInspector({ node, relation, later, exploring, onExplore, onClose, notify }: Props) {
   const paper = useDetails(node.id);
+  const { ok_score: score } = node;
+  const scored = isScored(score);
   const action = "w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ok-recessed text-ink";
   const authors = paper?.authors?.filter(Boolean) ?? [];
   return (
-    <div id="graph-inspector" className="ok-float rounded-2xl p-4 w-80 max-w-[calc(100%-2rem)] max-h-[76%] max-lg:max-h-[calc(76%+2.625rem-var(--toolbar))] overflow-y-auto pointer-events-auto absolute top-16 max-lg:top-[calc(var(--toolbar)+1.375rem)] right-4 z-20 space-y-3 [overflow-wrap:anywhere]">
+    <div id="graph-inspector" className="ok-float rounded-2xl p-4 w-80 max-w-[calc(100%-2rem)] max-h-[min(76%,calc(76%+2.625rem-var(--toolbar)))] overflow-y-auto pointer-events-auto absolute top-[max(4rem,calc(var(--toolbar)+1.375rem))] right-4 z-20 space-y-3 [overflow-wrap:anywhere]">
       <div className="flex items-center justify-between">
         <span className="type-h6 text-mut">SELECTED NODE</span>
         <button onClick={onClose} aria-label="Close inspector" className="text-mut hover:text-ink"><X size={16} /></button>
@@ -51,12 +65,14 @@ export function NodeInspector({ node, relation, exploring, onExplore, onClose, n
         {" · "}{node.venue || "Venue unknown"} ({node.year ?? "Year unknown"})
       </div>
       <div className="flex items-center gap-2 font-mono-metric text-xs">
-        <span className="px-2 py-0.5 rounded ok-recessed text-ink"
-          title={formatScoreBreakdown(node.ok_score).map(({ label, text }) => `${label}: ${text}`).join("\n")}>
-          Score {node.ok_score.display_score.toFixed(1)}
-        </span>
+        <span className="px-2 py-0.5 rounded ok-recessed text-ink">Score {scored ? score.display_score.toFixed(1) : "—"}</span>
         <span className="text-mut">{node.citation_count?.toLocaleString() ?? "—"} citations</span>
       </div>
+      <dl className="space-y-1 text-[11px]">
+        {formatScoreBreakdown(score).map(({ signal, label, text }) => <ScoreRow key={signal} label={label} text={text} />)}
+        {score.retraction_factor !== null && <ScoreRow label="Retracted" text={`total × ${Math.round(score.retraction_factor * 100)}%`} />}
+      </dl>
+      {later && scored && <p className="text-[11px] text-sec">Scored with the papers it was added with, so it can’t be compared with the others.</p>}
       <p className="text-xs text-sec">{relation}</p>
       {paper && <IdentifierRow {...(doiLink(paper.ids.doi) ?? { label: "DOI", value: null, href: null })} notify={notify} />}
       <p className="text-xs text-sec leading-relaxed">

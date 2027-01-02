@@ -9,7 +9,7 @@ import type { CorpusId } from "../api/graphTypes";
 import { STAGE, type Places, type Timeline } from "./layout";
 import { nodeLabel, type PaperGraph } from "./model";
 
-interface Dot { x: number; y: number; size: number; label: string; seed: boolean }
+interface Dot { x: number; y: number; size: number; label: string; seed: boolean; later: boolean }
 type Line = Record<string, never>;
 interface Chosen { isSelected: boolean }
 interface Look { ink: string; card: string; line: string; crowded: boolean }
@@ -25,7 +25,7 @@ const ACCENT = "#757baf";
 /** From the edge of a selected dot to the outside of its ring. */
 const RING = 7;
 
-/** A dot with a rim in the colour of cards. A selected one has a ring around it, with a gap. */
+/** A dot with a rim in the colour of cards, the other way round if it is hollow. A selected one has a ring around it, with a gap. */
 const dot: FragmentLayer = {
   name: "dot",
   uniforms: [],
@@ -34,22 +34,23 @@ const dot: FragmentLayer = {
     { name: "fill", size: 4, type: 5121, normalized: true, source: "color" },
     { name: "rim", size: 4, type: 5121, normalized: true, source: "rim" },
     { name: "ring", size: 1, type: 5126, source: "ring" },
+    { name: "hollow", size: 1, type: 5126, source: "hollow" },
   ],
   glsl: `
-vec4 layer_dot(vec4 fill, vec4 rim, float ring) {
+vec4 layer_dot(vec4 fill, vec4 rim, float ring, float hollow) {
   float inside = -context.sdf / context.pixelToUV - ring;
   if (ring > 0.0 && inside < -0.5) {
     return vec4(fill.rgb, fill.a * (1.0 - smoothstep(2.0, 3.0, inside + ring)));
   }
-  float edge = min(2.0, 0.25 / context.pixelToUV);
-  return mix(rim, fill, smoothstep(edge - 0.5, edge + 0.5, inside));
+  float edge = min(2.0, mix(0.25, 0.4, hollow) / context.pixelToUV);
+  return mix(mix(rim, fill, hollow), mix(fill, rim, hollow), smoothstep(edge - 0.5, edge + 0.5, inside));
 }`,
 };
 
 const primitives = {
   nodes: {
     shapes: [sdfCircle()],
-    variables: { rim: { type: "color", default: "#ffffff" }, ring: { type: "number", default: 0 } },
+    variables: { rim: { type: "color", default: "#ffffff" }, ring: { type: "number", default: 0 }, hollow: { type: "number", default: 0 } },
     layers: [dot],
     label: { margin: 4, font: { family: "Inter, sans-serif", weight: "500" } },
   },
@@ -58,7 +59,7 @@ const primitives = {
 
 type View = Sigma<Dot, Line, {}, Chosen, {}, Look, typeof primitives>;
 
-const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring: number }> = {
+const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring: number; hollow: number }> = {
   nodes: [
     {
       x: { attribute: "x" },
@@ -67,6 +68,7 @@ const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring
       color: ACCENT,
       rim: (_dot, _state, { card }) => card,
       ring: 0,
+      hollow: ({ later }) => Number(later),
       cursor: "pointer",
       label: { attribute: "label" },
       labelFont: "Inter, sans-serif",
@@ -205,7 +207,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
           stagePadding: 0,
           labelGridCellSize: 210,
           nodeLabelEvents: "extend",
-          labelRenderedSizeThreshold: 5,
+          labelRenderedSizeThreshold: 4,
           minCameraRatio: 0.05,
           maxCameraRatio: 30,
           ...(!duration() && { zoomDuration: 1, doubleClickZoomingDuration: 1, inertiaDuration: 1, inertiaRatio: 0 }),
@@ -256,7 +258,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
     const targets: Record<string, { x: number; y: number }> = {};
     for (const paper of graph.papers.values()) {
       const place = places.get(paper.id)!;
-      const looks = { size: radius(paper.id), label: nodeLabel(paper), seed: graph.seeds.has(paper.id) };
+      const looks = { size: radius(paper.id), label: nodeLabel(paper), seed: graph.seeds.has(paper.id), later: !graph.first.has(paper.id) };
       if (net.hasNode(paper.id)) {
         net.mergeNodeAttributes(paper.id, looks);
         targets[paper.id] = place;
@@ -295,7 +297,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, selected, on
 
   return (
     <>
-      <div ref={axis} aria-hidden="true" className="absolute inset-x-0 bottom-4 overflow-hidden pointer-events-none" style={{ top: margins().top - 34 }}>
+      <div ref={axis} aria-hidden="true" className="absolute inset-x-0 top-[calc(var(--toolbar)+1.375rem)] bottom-4 overflow-hidden pointer-events-none">
         {years?.map(({ label }) => (
           <div key={label} className="absolute inset-y-0 left-0 w-0 invisible">
             <div className="absolute top-6 bottom-0 border-l-[1.5px] border-dashed ok-divider" />

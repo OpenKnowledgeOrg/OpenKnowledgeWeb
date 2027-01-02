@@ -25,7 +25,7 @@ export const DISCOVERY_LABELS: Record<DiscoverySource, string> = {
 
 export const SIGNAL_LABELS: Record<SignalName, string> = {
   relevance: "Relevance",
-  recency_velocity: "Recent citations",
+  recency_velocity: "Citation rate and recency",
   graph_authority: "Graph authority",
   archetype_boost: "Paper type",
 };
@@ -45,11 +45,13 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 // A newer server can send a signal that this version does not know.
 const isNamed = (signal: ReportedSignal): signal is SignalName => Object.hasOwn(SIGNAL_LABELS, signal);
 
+export const signalLabel = (signal: ReportedSignal) => isNamed(signal) ? SIGNAL_LABELS[signal] : signal;
+
 /** Lists the signals of a score by their contribution, those without a value last. */
 export function formatScoreBreakdown(score: NodeOKScore): ScoreRow[] {
   return score.breakdown
     .map(({ signal, normalized, assumed, weight_effective, contribution, explanation }): ScoreRow => {
-      const label = isNamed(signal) ? SIGNAL_LABELS[signal] : signal;
+      const label = signalLabel(signal);
       const value = normalized ?? assumed;
       if (value === null) return { signal, label, text: "Not available", contribution: null, explanation };
       const text = `${percent(value)} × ${percent(weight_effective)} weight`;

@@ -10,11 +10,11 @@ export const STAGE = globalThis.matchMedia?.("(max-width: 767px)").matches ? { w
 export interface Place { x: number; y: number }
 export type Places = ReadonlyMap<CorpusId, Place>;
 
-/** Dots of 9 to 18 pixels by score, smaller where many papers share the stage. */
+/** Dots of 9 to 18 pixels by score, smaller where many papers share the stage. Those added later can't be compared, so they get 9. */
 export function radiusOf(graph: PaperGraph): (id: CorpusId) => number {
   const scale = Math.max(0.5, Math.min(1, Math.sqrt(45 / graph.papers.size)));
   return (id) => {
-    const score = graph.papers.get(id)?.ok_score.total ?? 0;
+    const score = graph.first.has(id) ? graph.papers.get(id)?.ok_score.total ?? 0 : 0;
     return (9 + 9 * Math.min(1, Math.max(0, score))) * (graph.seeds.has(id) ? Math.max(scale, 0.8) : scale);
   };
 }

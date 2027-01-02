@@ -31,7 +31,7 @@ show one again. It then still has to be connected to its data. The graph is fini
 | Colours, legend and filter for Citation Intent in the graph | `CITATION_INTENTS` | An intent for each citation |
 | Hulls in the graph | `GRAPH_HULLS` | Groups of papers in the graph response |
 | Communities tab and the links to it | `COMMUNITIES_ENABLED` | Groups of papers for a search, with names and claims |
-| Sliders Min Score, Semantic Sim and Citation Weight | `RANKING_SLIDERS` | Scores in the search results, and a search that takes the weights |
+| Sliders Min Score, Semantic Sim and Citation Weight in the filters | `RANKING_SLIDERS` | Scores in the search results, and a search that takes the weights |
 | Filter Archetypes | `ARCHETYPE_FILTER` | The archetype of each paper in the search index |
 | Filter Peer Reviewed | `PEER_REVIEW_FILTER` | The peer review status of each paper in the search index |
 | Sort by Semantic Similarity | `SEMANTIC_SORT` | A search that compares papers by meaning |
