@@ -8,6 +8,9 @@ import {
   clusterStats,
   subClusters,
   topicColor,
+  generatedName,
+  topicNames,
+  type TopicNames,
   unclusteredCount,
   type ClusterRef,
   type PaperGraph,
@@ -15,6 +18,8 @@ import {
 
 interface Props {
   graph: PaperGraph;
+  names: TopicNames;
+  onNames: (mode: TopicNames) => void;
   hidden: ReadonlySet<CorpusId>;
   selected: ClusterRef | undefined;
   onSelect: (ref: ClusterRef) => void;
@@ -33,8 +38,8 @@ const sameRef = (a: ClusterRef | undefined, b: ClusterRef) =>
 export const TopicDot = ({ color, later = false, className = "mt-1" }: { color: number; later?: boolean; className?: string }) =>
   <span aria-hidden="true" data-later={later || undefined} className={`topic-dot ${className}`} style={{ "--topic": `var(--c${color})` } as CSSProperties} />;
 
-/** Clickable nested cluster hierarchy with member counts and deterministic labels. */
-export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, open, onOpen }: Props) {
+/** Clickable nested cluster hierarchy with member counts and topic names. */
+export function ClusterPanel({ graph, names, onNames, hidden, selected, onSelect, onPreview, open, onOpen }: Props) {
   const box = useKeptScroll<HTMLUListElement>(open);
   const selectedAncestors = useMemo(
     () => (selected ? clusterAncestors(graph.hierarchy, selected).slice(0, -1).map(refKey) : []),
@@ -45,6 +50,9 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
     keys: selectedAncestors.length ? new Set(selectedAncestors) : EMPTY_KEYS,
   }));
   const expandedKeys = expanded.hierarchy === graph.hierarchy ? expanded.keys : EMPTY_KEYS;
+  const options = useMemo(() => (["short", "long"] as const).filter((mode) =>
+    graph.hierarchy.some((layer) => layer.clusters.some((c) => generatedName(c, mode))),
+  ), [graph.hierarchy]);
   const topClusters = graph.hierarchy[0]?.clusters ?? [];
   const added = useMemo(() => unclusteredCount(graph, hidden), [graph, hidden]);
 
@@ -75,7 +83,7 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
     const children = subClusters(graph.hierarchy, ref);
     const isExpanded = expandedKeys.has(key);
     const isSelected = sameRef(selected, ref);
-    const label = clusterDisplayLabel(cluster);
+    const label = clusterDisplayLabel(cluster, names);
     const stats = clusterStats(graph, cluster, hidden);
     const count = stats.visible !== stats.total ? `${stats.visible}/${stats.total}` : String(stats.total);
 
@@ -109,7 +117,7 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
             className="flex-1 min-w-0 py-1.5 max-lg:py-2.5 text-left flex items-start gap-2"
           >
             <TopicDot color={topicColor(graph.hierarchy, ref)} />
-            <span className={`flex-1 min-w-0 line-clamp-3 text-ink leading-snug ${isSelected ? "font-semibold" : ""}`}>{label}</span>
+            <span title={label} className={`flex-1 min-w-0 wrap-anywhere line-clamp-3 text-ink leading-snug ${isSelected ? "font-semibold" : ""}`}>{label}</span>
             <span className="shrink-0 font-mono-metric text-[10px] text-sec mt-0.5">{count}</span>
           </button>
         </div>
@@ -123,8 +131,22 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
   }
 
   return (
-    <Section id="graph-clusters" title="TOPICS" count={topClusters.length} note={open && "Grouped automatically from citations."} open={open} onOpen={onOpen} className="flex-initial min-h-24">
+    <Section id="graph-clusters" title="TOPICS" count={topClusters.length}
+      action={options.length > 0 && (
+        <select
+          aria-label="Topic names"
+          value={names !== "keywords" && options.includes(names) ? names : "keywords"}
+          onChange={(event) => onNames(topicNames(event.target.value))}
+          className="ok-recessed rounded-lg px-2 py-1 max-lg:py-2 text-[11px] text-ink"
+        >
+          <option value="keywords">Keywords</option>
+          {options.includes("short") && <option value="short">Short</option>}
+          {options.includes("long") && <option value="long">Long</option>}
+        </select>
+      )}
+      note={open && "Grouped automatically from citations."} open={open} onOpen={onOpen} className="flex-initial min-h-24">
       {open && <>
+      {options.length > 0 && <p className="text-[11px] text-sec shrink-0">AI writes names. Keywords come from titles.</p>}
       <ul {...box} aria-labelledby="graph-clusters" className="mt-1.5 min-h-0 overflow-y-auto space-y-0.5 text-[11px] text-sec rounded-lg">
         {topClusters.map((cluster) =>
           renderBranch({ depth: 0, clusterId: cluster.cluster_id }, cluster),

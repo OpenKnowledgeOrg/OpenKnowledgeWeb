@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(path, { configFile: false })).module;
@@ -22,6 +24,7 @@ const {
   roomFor,
   subClusters,
   topicColor,
+  topicNames,
   unclusteredCount,
 } = await load("./src/graph/model.ts");
 const { arrange, byYear } = await load("./src/graph/layout.ts");
@@ -147,6 +150,76 @@ const cluster = (cluster_id, parent_id, member_ids, overrides = {}) => ({
   role_counts: null,
   bridges: [],
   ...overrides,
+});
+
+test("topic names switch on the same hierarchy and keep keyword-only branches", async () => {
+  const { ClusterPanel } = await load("./src/graph/ClusterPanel.tsx");
+  const parent = cluster(0, null, ["1", "2"], { label: "Links · Citations" });
+  const children = [cluster(0, 0, ["1"]), cluster(1, 0, ["2"])];
+  const graph = (root) => graphFrom(answer([paper("1", 0), paper("2", 1)], [], false, [
+    { depth: 0, clusters: [root] }, { depth: 1, clusters: children },
+  ]));
+  const panel = (graph, names) => renderToStaticMarkup(createElement(ClusterPanel, {
+    graph, names, open: true, hidden: new Set(),
+  }));
+  assert.doesNotMatch(panel(graph(parent), "short"), /Topic names/);
+  const legacy = graph({ ...parent, label_source: "llm", label: "Citation Link Prediction", keyphrases: ["Links"] });
+  assert.match(panel(legacy, "short"), /Topic names.*Short.*Citation Link Prediction/);
+  assert.doesNotMatch(panel(legacy, "long"), /value="long"/);
+  assert.match(panel(legacy, "long"), /value="keywords" selected.*Links/);
+  const generated = graph({
+    ...parent, label_source: "llm", label: "Citation Link Prediction",
+    keyword_label: parent.label, long_label: "Graph Networks for Ranking and Predicting Citation Links",
+  });
+  assert.match(panel(generated, topicNames(null)), /Citation Link Prediction/);
+  assert.match(panel(generated, "long"), /Topic names.*Long.*AI.*Graph Networks/);
+  const ref = { depth: 1, clusterId: 0 };
+  assert.equal(clusterBreadcrumb(generated.hierarchy, ref, "keywords"), "Links · Citations › Topic 1");
+  assert.equal(clusterBreadcrumb(generated.hierarchy, ref, "long"),
+    "Graph Networks for Ranking and Predicting Citation Links (AI) › Topic 1");
+});
+
+test("the inspector marks generated names and links, omitting legacy summaries", async () => {
+  const { ClusterInspector } = await load("./src/graph/ClusterInspector.tsx");
+  const long = "Graph Networks for Ranking and Predicting Citation Links in Scientific Paper Collections";
+  const parent = cluster(0, null, ["1", "2"], {
+    label_source: "llm", label: "Citation Link Prediction", long_label: long,
+    keyword_label: "Citation Networks", summary: "Old generated summary",
+  });
+  const graph = graphFrom(answer([paper("1", 0), paper("2", 1)], [], false, [
+    { depth: 0, clusters: [parent] },
+    { depth: 1, clusters: [cluster(0, 0, ["1"]), cluster(1, 0, ["2"])] },
+  ]));
+  const inspect = (depth, names) => renderToStaticMarkup(createElement(ClusterInspector, {
+    graph, names, hidden: new Set(), clusterRef: { depth, clusterId: 0 },
+  }));
+  const html = inspect(0, "long");
+  assert.ok(html.includes(long));
+  assert.match(html, /AI-generated name/);
+  assert.doesNotMatch(html, /Old generated summary|Topic 1 \(AI\)/);
+  assert.ok(inspect(1, "long").includes(long + " (AI)"));
+  assert.doesNotMatch(inspect(0, "keywords"), /AI|Old generated summary/);
+});
+
+test("topic preference survives reload and tolerates blocked storage", async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  });
+  const data = new Map();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) },
+  });
+  const preference = () => load("./src/graph/topicPreference.ts");
+  const { saveTopicNames, savedTopicNames } = await preference();
+  assert.equal(savedTopicNames(), "short");
+  saveTopicNames("long");
+  assert.equal((await preference()).savedTopicNames(), "long");
+  Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("blocked"); } });
+  assert.doesNotThrow(() => saveTopicNames("keywords"));
+  assert.equal(savedTopicNames(), "short");
 });
 
 test("cluster hierarchy collapses middle wrappers, computes hydrated stats, and stays coherent across expansion", () => {

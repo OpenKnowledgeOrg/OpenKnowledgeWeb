@@ -115,10 +115,10 @@ export function NodeInspector({ node, relation, later, clusterLabel, topic, onOp
         <button
           type="button"
           onClick={onOpenCluster}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl ok-recessed-soft text-[11px] text-ink hover:opacity-90 text-left"
+          className="inline-flex max-w-full items-center gap-1.5 px-2.5 py-1 rounded-xl ok-recessed-soft text-[11px] text-ink hover:opacity-90 text-left"
         >
           <TopicDot color={topic} className="" />
-          <span>{clusterLabel}</span>
+          <span className="min-w-0 wrap-anywhere">{clusterLabel}</span>
         </button>
       )}
       {paper && <IdentifierRow {...(doiLink(paper.ids.doi) ?? { label: "DOI", value: null, href: null })} notify={notify} />}

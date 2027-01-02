@@ -22,6 +22,7 @@ import {
   relation,
   titleOf,
   topicColor,
+  type TopicNames,
   type ClusterRef,
   type PaperGraph,
 } from "./model";
@@ -29,6 +30,7 @@ import { NodeInspector } from "./NodeInspector";
 import { PaperList, Partial } from "./PaperList";
 import { topShare, withPreset, type Preset, type Sort } from "./score";
 import { ScorePanel } from "./ScorePanel";
+import { savedTopicNames, saveTopicNames } from "./topicPreference";
 import { useGraph } from "./useGraph";
 
 const accent = "bg-[var(--accent-fill)] text-white";
@@ -162,6 +164,11 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   // Until someone picks a paper, cluster or none, the one in the address or the one that the graph starts from is selected.
   // `bring` also moves the drawing there, always or only if the controls would cover it.
   const [picked, setPicked] = useState<{ key: string; selection: Selection; bring: Bring }>();
+  const [names, setNames] = useState(savedTopicNames);
+  function chooseNames(next: TopicNames) {
+    setNames(next);
+    saveTopicNames(next);
+  }
   const [preview, setPreview] = useState<ClusterRef>();
   const [topicsOpen, setTopicsOpen] = useState(true);
   const [papersOpen, setPapersOpen] = useState(false);
@@ -217,7 +224,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const [shownMembers, highlighted] = useMemo(() => [activeCluster, previewed ?? activeCluster].map((cluster) =>
     cluster && new Set(cluster.member_ids.filter((id) => !hidden.has(id)))), [activeCluster, previewed, hidden]);
   const nodeClusterRef = graph && node ? clusterForPaper(graph, node.id) : undefined;
-  const nodeClusterText = graph && nodeClusterRef ? clusterBreadcrumb(graph.hierarchy, nodeClusterRef) : undefined;
+  const nodeClusterText = graph && nodeClusterRef ? clusterBreadcrumb(graph.hierarchy, nodeClusterRef, names) : undefined;
 
   const key = ready?.key;
   const setSelection = useCallback((next: Selection, bring?: Bring) => {
@@ -344,11 +351,11 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const sections = scored && scored.papers.size > 0 && (
     <>
       {scored.hierarchy.length > 0 && (
-        <ClusterPanel graph={scored} hidden={hidden} selected={activeClusterRef} onSelect={pickCluster} onPreview={setPreview}
+        <ClusterPanel graph={scored} names={names} onNames={chooseNames} hidden={hidden} selected={activeClusterRef} onSelect={pickCluster} onPreview={setPreview}
           open={topicsShown}
           onOpen={(open) => { setTopicsOpen(open); if (open && !roomy) setPapersOpen(false); }} />
       )}
-      <PaperList graph={scored} hidden={hidden} selected={node?.id} note={note} percent={percent} preset={preset} onSelect={pick} onDone={closeDialog}
+      <PaperList graph={scored} names={names} hidden={hidden} selected={node?.id} note={note} percent={percent} preset={preset} onSelect={pick} onDone={closeDialog}
         sort={sort} onSort={setSort} open={papersOpen} onOpen={setPapersOpen} shown={dialogs} />
     </>
   );
@@ -358,7 +365,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
       {/* Fills the whole workspace, also behind the sidebar, so nothing in between may be positioned or transformed. */}
       <div className="absolute inset-0 graph-dot-grid">
         {ready && ready.graph.papers.size > 0 && !undrawable && (
-          <GraphCanvas ref={canvas} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
+          <GraphCanvas ref={canvas} names={names} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
             hidden={hidden} highlighted={highlighted} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
             frame={`${ready.key}/${timeline}`}
             onLayout={() => shownMembers ? canvas.current?.focus(shownMembers) : canvas.current?.fit()}
@@ -435,6 +442,7 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
         {scored && !node && activeClusterRef && activeCluster && (
           <ClusterInspector
             graph={scored}
+            names={names}
             clusterRef={activeClusterRef}
             hidden={hidden}
             hiddenBy={hiddenBy}

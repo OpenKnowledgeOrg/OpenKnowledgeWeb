@@ -212,9 +212,28 @@ export function clusterAt(hierarchy: readonly ClusterLayer[], ref: ClusterRef): 
   return indexHierarchy(hierarchy).byKey.get(clusterKey(ref.depth, ref.clusterId));
 }
 
-export function clusterDisplayLabel(cluster: Pick<ClusterSummary, "cluster_id" | "label">): string {
-  const clean = cluster.label.trim();
-  return clean || `Topic ${cluster.cluster_id + 1}`;
+export type TopicNames = "keywords" | "short" | "long";
+
+export function topicNames(value: string | null): TopicNames {
+  return value === "keywords" || value === "long" ? value : "short";
+}
+
+export function generatedName(cluster: ClusterSummary, mode: TopicNames): string | undefined {
+  if (cluster.label_source !== "llm" || mode === "keywords") return;
+  return (mode === "short" ? cluster.label : cluster.long_label)?.trim() || undefined;
+}
+
+export function clusterDisplayLabel(cluster: ClusterSummary, mode: TopicNames = "short"): string {
+  const keywords = cluster.label_source === "llm"
+    ? cluster.keyword_label ?? cluster.keyphrases.slice(0, 3).join(" · ")
+    : cluster.label;
+  return generatedName(cluster, mode) || keywords.trim() || `Topic ${cluster.cluster_id + 1}`;
+}
+
+/** A link can mix generated names with keywords, so mark each generated name individually. */
+export function clusterLinkLabel(cluster: ClusterSummary, mode: TopicNames): string {
+  const generated = generatedName(cluster, mode);
+  return generated ? `${generated} (AI)` : clusterDisplayLabel(cluster, mode);
 }
 
 /** Resolves any raw cluster ref (including skipped single-child wrappers) to its deepest displayed ref in the panel. */
@@ -268,11 +287,11 @@ export function relatedClusters(hierarchy: readonly ClusterLayer[], ref: Cluster
 }
 
 /** Formats the displayed cluster path breadcrumb from coarse to fine. */
-export function clusterBreadcrumb(hierarchy: readonly ClusterLayer[], ref: ClusterRef): string {
+export function clusterBreadcrumb(hierarchy: readonly ClusterLayer[], ref: ClusterRef, mode: TopicNames = "short"): string {
   const labels = clusterAncestors(hierarchy, ref)
     .map((item) => clusterAt(hierarchy, item))
     .filter((c): c is ClusterSummary => c !== undefined)
-    .map((c) => clusterDisplayLabel(c));
+    .map((c) => clusterLinkLabel(c, mode));
   return labels.filter((label, i) => label !== labels[i - 1]).join(" › ");
 }
 

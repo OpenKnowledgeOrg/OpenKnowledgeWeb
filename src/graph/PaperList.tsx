@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { CorpusId, GraphNode } from "../api/graphTypes";
 import { Section, useKeptScroll } from "../components/Filters";
 import { TopicDot } from "./ClusterPanel";
-import { clusterBreadcrumb, clusterForPaper, relation, titleOf, topicColor, type PaperGraph } from "./model";
+import { clusterBreadcrumb, clusterForPaper, relation, titleOf, topicColor, type PaperGraph, type TopicNames } from "./model";
 import { breakdown, isScored, sortPapers, type Preset, type Sort } from "./score";
 
 const sorts = [["closest", "Closest first"], ["score", "OK-Score"]] as const;
 
 interface Props {
   graph: PaperGraph;
+  names: TopicNames;
   hidden: ReadonlySet<CorpusId>;
   selected: CorpusId | undefined;
   /** What the drawing leaves out, if anything. */
@@ -38,7 +39,7 @@ export const Partial = () =>
   <><Info size={14} aria-hidden="true" className="max-sm:hidden" />Partial<span className="sr-only">: why some papers are missing</span></>;
 
 /** The papers of the drawing as a list, for keyboards, screen readers and anyone who prefers to read. */
-export function PaperList({ graph, hidden, selected, note, percent, preset, onSelect, onDone, sort, onSort, open, onOpen, shown }: Props) {
+export function PaperList({ graph, names, hidden, selected, note, percent, preset, onSelect, onDone, sort, onSort, open, onOpen, shown }: Props) {
   const [why, setWhy] = useState(false);
   const box = useKeptScroll<HTMLUListElement>(open);
   const papers = useMemo(() => sortPapers(graph, sort).filter(({ id }) => !hidden.has(id)), [graph, sort, hidden]);
@@ -94,7 +95,7 @@ export function PaperList({ graph, hidden, selected, note, percent, preset, onSe
         className="mt-2 relative flex-1 min-h-0 overflow-y-auto space-y-0.5 text-[11px] text-sec rounded-lg">
         {papers.map((paper) => {
           const topic = clusterForPaper(graph, paper.id);
-          const name = topic && clusterBreadcrumb(graph.hierarchy, topic);
+          const name = topic && clusterBreadcrumb(graph.hierarchy, topic, names);
           const chosen = paper.id === selected;
           return (
             <li key={paper.id} id={`graph-paper-${paper.id}`} role="option" aria-selected={chosen} title={name}
@@ -104,7 +105,7 @@ export function PaperList({ graph, hidden, selected, note, percent, preset, onSe
               <span className="min-w-0">
                 <span className={`line-clamp-2 text-ink ${chosen ? "font-semibold" : ""}`}>{titleOf(paper)}</span>
                 <span className="block">{paper.year ?? "Year unknown"} · {relation(graph, paper.id)} · {scoreText(graph, paper)}</span>
-                {chosen && name && <span className="block">{name}</span>}
+                {chosen && name && <span className="block wrap-anywhere">{name}</span>}
               </span>
             </li>
           );

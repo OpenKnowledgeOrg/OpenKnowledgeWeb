@@ -176,7 +176,10 @@ export interface ClusterSummary {
   keyphrases: string[];
   /** Empty if labels were not requested or no member has a usable title. */
   label: string;
-  /** Like the label, plain text that a model can have written. */
+  /** With generated names, label is the short form. Older servers omit the alternatives. */
+  keyword_label?: string | null;
+  long_label?: string | null;
+  /** Legacy field. New responses send null. */
   summary: string | null;
   label_source: LabelSource;
   /** Papers per tag, leaving out those the model was unsure about. Null without archetypes. */

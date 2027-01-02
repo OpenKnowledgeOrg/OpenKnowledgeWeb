@@ -7,7 +7,7 @@ import { animateNodes } from "sigma/utils";
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { CorpusId } from "../api/graphTypes";
 import { STAGE, type Places, type Timeline } from "./layout";
-import { clusterAt, clusterDisplayLabel, clusterForPaper, nodeLabel, shorten, topicColor, type PaperGraph } from "./model";
+import { clusterAt, clusterLinkLabel, clusterForPaper, nodeLabel, topicColor, type PaperGraph, type TopicNames } from "./model";
 
 interface Dot {
   x: number;
@@ -188,6 +188,7 @@ function fit(view: View, margins: Margins, animated: boolean, subset?: ReadonlyS
 
 interface Props {
   graph: PaperGraph;
+  names: TopicNames;
   places: Places;
   radius: (id: CorpusId) => number;
   years: Timeline["years"] | undefined;
@@ -206,7 +207,7 @@ interface Props {
   ref: Ref<CanvasHandle>;
 }
 
-export function GraphCanvas({ graph, places, radius, years, hidden, highlighted, selected, onSelect, onFail, margins, onLayout, frame, label, ref }: Props) {
+export function GraphCanvas({ graph, names, places, radius, years, hidden, highlighted, selected, onSelect, onFail, margins, onLayout, frame, label, ref }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const axis = useRef<HTMLDivElement>(null);
   const view = useRef<View>(undefined);
@@ -316,7 +317,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
       const topic = clusterForPaper(graph, paper.id);
       const looks = {
         size: radius(paper.id), label: nodeLabel(paper), seed: graph.seeds.has(paper.id), later: !graph.first.has(paper.id),
-        color: topicColor(graph.hierarchy, topic), topic: topic ? shorten(clusterDisplayLabel(clusterAt(graph.hierarchy, topic)!), 40) : "",
+        color: topicColor(graph.hierarchy, topic), topic: topic ? clusterLinkLabel(clusterAt(graph.hierarchy, topic)!, names) : "",
       };
       if (net.hasNode(paper.id)) {
         net.mergeNodeAttributes(paper.id, looks);
@@ -339,7 +340,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
     for (const [id, place] of Object.entries(targets)) net.mergeNodeAttributes(id, place);
     sigma.refresh();
     settle();
-  }, [graph, places, radius, frame]);
+  }, [graph, names, places, radius, frame]);
 
   useEffect(() => {
     const sigma = view.current;
