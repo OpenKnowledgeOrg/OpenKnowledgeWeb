@@ -7,27 +7,37 @@ import { animateNodes } from "sigma/utils";
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { CorpusId } from "../api/graphTypes";
 import { STAGE, type Places, type Timeline } from "./layout";
-import { nodeLabel, type PaperGraph } from "./model";
+import { clusterAt, clusterDisplayLabel, clusterForPaper, nodeLabel, shorten, topicColor, type PaperGraph } from "./model";
 
-interface Dot { x: number; y: number; size: number; label: string; seed: boolean; later: boolean }
+interface Dot {
+  x: number;
+  y: number;
+  size: number;
+  label: string;
+  seed: boolean;
+  later: boolean;
+  /** The number of its topic's colour. */
+  color: number;
+  topic: string;
+}
 type Line = Record<string, never>;
 interface Chosen { isSelected: boolean; isDimmed: boolean }
-interface Look { ink: string; card: string; line: string; crowded: boolean }
+interface Look { ink: string; card: string; line: string; page: string; fills: readonly string[]; edges: readonly string[]; crowded: boolean; quiet: boolean }
 
 export interface CanvasHandle {
   zoom: (factor: number) => void;
   fit: () => void;
-  /** Brings a paper to the middle, one that is about to be added as soon as it is there. */
+  /** Brings a paper to the middle of the free room, one that is about to be added as soon as it is there. */
   show: (id: CorpusId) => void;
-  /** Frames the given visible papers on the canvas, such as the members of a selected cluster. */
-  focus: (ids: Iterable<CorpusId>) => void;
+  /** Frames these papers, or all if none of them is visible. */
+  focus: (ids: ReadonlySet<CorpusId>) => void;
 }
 
 const ACCENT = "#757baf";
 /** From the edge of a selected dot to the outside of its ring. */
 const RING = 7;
 
-/** A dot with a rim in the colour of cards, the other way round if it is hollow. A selected one has a ring around it, with a gap. */
+/** A dot with a rim, the other way round if it is hollow. A selected one has a ring around it, with a gap. */
 const dot: FragmentLayer = {
   name: "dot",
   uniforms: [],
@@ -35,14 +45,15 @@ const dot: FragmentLayer = {
   attributes: [
     { name: "fill", size: 4, type: 5121, normalized: true, source: "color" },
     { name: "rim", size: 4, type: 5121, normalized: true, source: "rim" },
+    { name: "halo", size: 4, type: 5121, normalized: true, source: "halo" },
     { name: "ring", size: 1, type: 5126, source: "ring" },
     { name: "hollow", size: 1, type: 5126, source: "hollow" },
   ],
   glsl: `
-vec4 layer_dot(vec4 fill, vec4 rim, float ring, float hollow) {
+vec4 layer_dot(vec4 fill, vec4 rim, vec4 halo, float ring, float hollow) {
   float inside = -context.sdf / context.pixelToUV - ring;
   if (ring > 0.0 && inside < -0.5) {
-    return vec4(fill.rgb, fill.a * (1.0 - smoothstep(2.0, 3.0, inside + ring)));
+    return vec4(halo.rgb, halo.a * (1.0 - smoothstep(2.0, 3.0, inside + ring)));
   }
   float edge = min(2.0, mix(0.25, 0.4, hollow) / context.pixelToUV);
   return mix(mix(rim, fill, hollow), mix(fill, rim, hollow), smoothstep(edge - 0.5, edge + 0.5, inside));
@@ -52,7 +63,7 @@ vec4 layer_dot(vec4 fill, vec4 rim, float ring, float hollow) {
 const primitives = {
   nodes: {
     shapes: [sdfCircle()],
-    variables: { rim: { type: "color", default: "#ffffff" }, ring: { type: "number", default: 0 }, hollow: { type: "number", default: 0 } },
+    variables: { rim: { type: "color", default: "#ffffff" }, halo: { type: "color", default: "#000000" }, ring: { type: "number", default: 0 }, hollow: { type: "number", default: 0 } },
     layers: [dot],
     label: { margin: 4, font: { family: "Inter, sans-serif", weight: "500" } },
   },
@@ -61,23 +72,27 @@ const primitives = {
 
 type View = Sigma<Dot, Line, {}, Chosen, {}, Look, typeof primitives>;
 
-const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring: number; hollow: number }> = {
+const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; halo: string; ring: number; hollow: number }> = {
   nodes: [
     {
       x: { attribute: "x" },
       y: { attribute: "y" },
       size: { attribute: "size" },
-      color: ACCENT,
-      rim: (_dot, _state, { card }) => card,
+      color: ({ color }, _state, { fills }) => fills[color]!,
+      // Dark around the starting papers, and a darker shade of their own around the others.
+      rim: ({ seed, later, color }, _state, { ink, card, edges }) => later ? card : seed ? ink : edges[color]!,
+      halo: (_dot, _state, { ink }) => ink,
       ring: 0,
       hollow: ({ later }) => Number(later),
       cursor: "pointer",
-      label: { attribute: "label" },
+      label: ({ label, topic }, { isHovered }) => isHovered && topic ? `${label} · ${topic}` : label,
+      labelBackgroundColor: (_dot, _state, { page }) => page,
+      labelBackgroundPadding: 2,
       labelFont: "Inter, sans-serif",
       labelSize: 11,
       labelPosition: "below",
       labelColor: (_dot, _state, { ink }) => ink,
-      labelVisibility: ({ seed }, { isHovered, isSelected }) => seed || isHovered || isSelected ? "visible" : "auto",
+      labelVisibility: ({ seed }, { isHovered, isSelected }, { quiet }) => isHovered || isSelected ? "visible" : quiet ? "hidden" : seed ? "visible" : "auto",
       visibility: (_dot, { isHidden }) => isHidden ? "hidden" : "visible",
       depth: ({ seed }, { isHovered, isSelected }) => seed || isHovered || isSelected ? "topNodes" : "nodes",
       // With labels at two depths, Sigma 4.0.3 loses those of the lower one in a frame where nothing changed.
@@ -86,8 +101,7 @@ const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring
     {
       whenState: "isDimmed",
       then: {
-        color: (_dot, _state, { line }) => line,
-        opacity: 0.35,
+        opacity: 0.25,
         labelVisibility: (_dot, { isHovered, isSelected }) => isHovered || isSelected ? "visible" : "hidden",
       },
     },
@@ -114,10 +128,14 @@ const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; ring
   ],
 };
 
-function colors(): Omit<Look, "crowded"> {
+/** A hex colour, a third darker. */
+const darker = (hex: string) => `#${[1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.65).toString(16).padStart(2, "0")).join("")}`;
+
+function colors(): Omit<Look, "crowded" | "quiet"> {
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
-  return { ink: color("--text-primary"), card: color("--bg-card"), line: color("--graph-edge-bg") };
+  const fills = Array.from({ length: 9 }, (_, index) => color(`--c${index}`));
+  return { ink: color("--text-primary"), card: color("--bg-card"), line: color("--graph-edge-bg"), page: `${color("--bg-canvas")}cc`, fills, edges: fills.map(darker) };
 }
 
 const duration = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450;
@@ -188,7 +206,9 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
     const sigma = view.current;
     awaited.current = sigma?.getGraph().hasNode(id) ? undefined : id;
     if (!sigma || awaited.current) return;
-    const { x, y } = sigma.viewportToFramedGraph(sigma.graphToViewport(sigma.getGraph().getNodeAttributes(id)));
+    const at = sigma.graphToViewport(sigma.getGraph().getNodeAttributes(id));
+    const { top, right, bottom, left } = latest.current.margins();
+    const { x, y } = sigma.viewportToFramedGraph({ x: at.x - (left - right) / 2, y: at.y - (top - bottom) / 2 });
     void sigma.getCamera().animate({ x, y }, { duration: duration() || 1 });
   }, []);
 
@@ -199,11 +219,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
     },
     fit: () => { if (view.current) fit(view.current, latest.current.margins(), true); },
     show,
-    focus: (ids) => {
-      if (!view.current) return;
-      const subset = new Set(ids);
-      if (subset.size) fit(view.current, latest.current.margins(), true, subset);
-    },
+    focus: (ids) => { if (view.current) fit(view.current, latest.current.margins(), true, ids.size ? ids : undefined); },
   }), []);
 
   useEffect(() => {
@@ -214,7 +230,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
         primitives,
         styles,
         customNodeState: { isSelected: false, isDimmed: false },
-        customGraphState: { ...colors(), crowded: false },
+        customGraphState: { ...colors(), crowded: false, quiet: false },
         settings: {
           itemSizesReference: "screen",
           // Dots shrink a little on the way out, but can still be seen and tapped.
@@ -275,7 +291,11 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
     const targets: Record<string, { x: number; y: number }> = {};
     for (const paper of graph.papers.values()) {
       const place = places.get(paper.id)!;
-      const looks = { size: radius(paper.id), label: nodeLabel(paper), seed: graph.seeds.has(paper.id), later: !graph.first.has(paper.id) };
+      const topic = clusterForPaper(graph, paper.id);
+      const looks = {
+        size: radius(paper.id), label: nodeLabel(paper), seed: graph.seeds.has(paper.id), later: !graph.first.has(paper.id),
+        color: topicColor(graph.hierarchy, topic), topic: topic ? shorten(clusterDisplayLabel(clusterAt(graph.hierarchy, topic)!), 40) : "",
+      };
       if (net.hasNode(paper.id)) {
         net.mergeNodeAttributes(paper.id, looks);
         targets[paper.id] = place;
@@ -308,7 +328,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
       sigma.setNodeState(id, {
         isHidden: hidden.has(id),
         isSelected: id === selected,
-        isDimmed: dimming && !highlighted.has(id),
+        isDimmed: dimming && !highlighted.has(id) && id !== selected,
       });
     }
     let highlightedEdges = 0;
@@ -322,12 +342,13 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
       sigma.setEdgeState(edge, { isHidden, isHighlighted });
     });
     // Many bold lines would cover the papers.
-    sigma.setGraphState({ crowded: highlightedEdges > 80 });
+    // On a phone the other labels would cover the chosen paper.
+    sigma.setGraphState({ crowded: highlightedEdges > 80, quiet: selected !== undefined && sigma.getDimensions().width < 768 });
   }, [graph, hidden, highlighted, selected]);
 
   return (
     <>
-      <div ref={axis} aria-hidden="true" className="absolute inset-x-0 top-[calc(var(--toolbar)+1.375rem)] bottom-4 overflow-hidden pointer-events-none">
+      <div ref={axis} aria-hidden="true" className="absolute inset-x-0 top-[calc(var(--toolbar)+1.75rem)] bottom-4 overflow-hidden pointer-events-none">
         {years?.map(({ label }) => (
           <div key={label} className="absolute inset-y-0 left-0 w-0 invisible">
             <div className="absolute top-6 bottom-0 border-l-[1.5px] border-dashed ok-divider" />

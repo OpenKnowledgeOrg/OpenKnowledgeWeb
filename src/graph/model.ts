@@ -136,6 +136,8 @@ interface ClusterIndex {
   parent: ReadonlyMap<string, ClusterRef>;
   /** Maps any raw cluster ref (including skipped single-child wrappers) to its deepest displayed ref. */
   displayed: ReadonlyMap<string, ClusterRef>;
+  /** 1 to 8 for the largest top-level clusters, by `cluster_id`. */
+  colors: ReadonlyMap<number, number>;
 }
 
 const clusterKey = (depth: number, clusterId: number) => `${depth}:${clusterId}`;
@@ -199,7 +201,9 @@ function indexHierarchy(hierarchy: readonly ClusterLayer[]): ClusterIndex {
     walk({ depth: 0, clusterId: root.cluster_id });
   }
 
-  const index: ClusterIndex = { byKey, children, parent, displayed };
+  const colors = new Map([...hierarchy[0]?.clusters ?? []].sort((a, b) => b.size - a.size || a.cluster_id - b.cluster_id)
+    .slice(0, 8).map(({ cluster_id }, index) => [cluster_id, index + 1]));
+  const index: ClusterIndex = { byKey, children, parent, displayed, colors };
   indexCache.set(hierarchy, index);
   return index;
 }
@@ -210,7 +214,7 @@ export function clusterAt(hierarchy: readonly ClusterLayer[], ref: ClusterRef): 
 
 export function clusterDisplayLabel(cluster: Pick<ClusterSummary, "cluster_id" | "label">): string {
   const clean = cluster.label.trim();
-  return clean || `Cluster ${cluster.cluster_id + 1}`;
+  return clean || `Topic ${cluster.cluster_id + 1}`;
 }
 
 /** Resolves any raw cluster ref (including skipped single-child wrappers) to its deepest displayed ref in the panel. */
@@ -246,6 +250,21 @@ export function clusterAncestors(hierarchy: readonly ClusterLayer[], ref: Cluste
   }
   chain.reverse();
   return chain;
+}
+
+/** The number of a cluster's `--c` colour, which is its top-level one's. 0 is the grey for papers and clusters without a colour. */
+export function topicColor(hierarchy: readonly ClusterLayer[], ref: ClusterRef | undefined): number {
+  const top = ref && clusterAncestors(hierarchy, ref)[0];
+  return top ? indexHierarchy(hierarchy).colors.get(top.clusterId) ?? 0 : 0;
+}
+
+/** The clusters that share the most citations with this one, as far as the panel shows them. */
+export function relatedClusters(hierarchy: readonly ClusterLayer[], ref: ClusterRef): (ClusterBranch & { edgeCount: number })[] {
+  return (clusterAt(hierarchy, ref)?.bridges ?? []).flatMap(({ target_cluster_id, edge_count }) => {
+    const target = displayedCluster(hierarchy, { depth: ref.depth, clusterId: target_cluster_id });
+    const cluster = target && clusterAt(hierarchy, target);
+    return cluster ? [{ ref: target, cluster, edgeCount: edge_count }] : [];
+  }).slice(0, 5);
 }
 
 /** Formats the displayed cluster path breadcrumb from coarse to fine. */

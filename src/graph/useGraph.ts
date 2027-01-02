@@ -6,6 +6,7 @@ import { extend, graphFrom, MAX_PAPERS, roomFor, type PaperGraph } from "./model
 
 /** Enough to see a neighbourhood, and still few enough to read. */
 const FIRST = 300;
+const CLUSTERING = { layers: 3, include_labels: true };
 
 type Settled = { key: string } & (
   | { status: "error"; error: GraphError }
@@ -45,7 +46,7 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     async function load() {
       try {
         const answer = answers.current.get(key) ?? await exploreGraph(
-          { seeds, k: hops, max_nodes: FIRST, layers: 3, include_labels: true }, controller.signal);
+          { seeds, k: hops, max_nodes: FIRST, ...CLUSTERING }, controller.signal);
         if (controller.signal.aborted) return;
         answers.current.set(key, answer);
         const graph = graphFrom(answer);
@@ -73,10 +74,10 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     }
     setExploring(id);
     try {
-      // Incremental expansion preserves the existing cluster hierarchy rather than merging local IDs,
-      // so skip multi-layer clustering and LLM naming for this hop.
+      // A graph keeps the clusters of its first answer that had papers, so later ones need no layers or names.
+      const clustering = state.graph.papers.size ? { layers: 1, include_labels: false } : CLUSTERING;
       const answer = await exploreGraph(
-        { seeds: [id], k: 1, max_nodes: roomFor(state.graph, id), layers: 1, include_labels: false }, controller.signal);
+        { seeds: [id], k: 1, max_nodes: roomFor(state.graph, id), ...clustering }, controller.signal);
       if (controller.signal.aborted) return;
       if (!answer.nodes.length) {
         notify("This paper isn’t in the citation data yet.");

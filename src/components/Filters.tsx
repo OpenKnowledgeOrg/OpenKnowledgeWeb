@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ChevronDown, ChevronLeft, Database, FileText, FlaskConical, ListFilter, Map,
   MessageCircle, Package, Sigma, Wrench, X,
@@ -35,7 +35,10 @@ interface Props {
   state: SearchState;
   onNavigate: (next: SearchState) => void;
   notify: (message: string) => void;
-  graph: boolean;
+  /** On the graph page the filters share their panel with its topics and papers. */
+  graph?: { percent: number; onReset: () => void; sections: ReactNode } | undefined;
+  collapsed: boolean;
+  onCollapsed: (collapsed: boolean) => void;
   /** Below 1024 px the filters are in this dialog. */
   dialog: RefObject<HTMLDialogElement | null>;
   /** The page's latest message, shown in the dialog since it covers the page's. */
@@ -49,16 +52,16 @@ export function activeFilters({ yearFrom, yearTo, citationMin, citationMax, open
 }
 
 /** Opens the dialog, below 1024 px only. */
-export function FilterButton({ state, onOpen, className }: { state: SearchState; onOpen: () => void; className: string }) {
-  const count = activeFilters(state);
+export function FilterButton({ id, count, label = "Filters", onOpen, className }: { id?: string; count: number; label?: string; onOpen: () => void; className: string }) {
   return (
     <button
+      id={id}
       aria-haspopup="dialog"
       onClick={onOpen}
       className={`lg:hidden py-1.5 text-xs font-semibold text-ink hover:opacity-85 flex items-center gap-1.5 shrink-0 ${className}`}
     >
       <ListFilter className="w-3.5 h-3.5 text-[#757baf]" />
-      <span>Filters</span>
+      <span>{label}</span>
       {count > 0 && (
         <span className="font-mono-metric text-[10px] px-1.5 rounded-full bg-black/10 dark:bg-white/10">
           {count}<span className="sr-only"> active</span>
@@ -68,10 +71,78 @@ export function FilterButton({ state, onOpen, className }: { state: SearchState;
   );
 }
 
-function Frame({ dialog, notice, collapsed, children }: Pick<Props, "dialog" | "notice"> & { collapsed: boolean; children: ReactNode }) {
+/** A foldable part of the graph's panel. `action` is a small control at the end of its heading. */
+export function Section({ id, title, count, action, note, open, onOpen, className = "", children }: {
+  id: string;
+  title: string;
+  count: ReactNode;
+  action?: ReactNode;
+  /** One line below the heading, also while it is folded. */
+  note?: ReactNode;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`flex flex-col ${open ? className : "shrink-0"}`}>
+      {/* The whole row folds it, except for the action. */}
+      <div className="relative flex items-center gap-2 min-h-6 shrink-0 text-ink">
+        <button id={id} type="button" onClick={() => onOpen(!open)} aria-expanded={open} className="flex items-center gap-2 after:absolute after:inset-0">
+          <span className="type-h6 text-sec">{title}</span>
+          <span className="font-mono-metric text-[10px] font-semibold">{count}</span>
+        </button>
+        <div className="relative ml-auto flex items-center">{action}</div>
+        <ChevronDown aria-hidden="true" className={`w-4 h-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </div>
+      {note && <p className="text-[11px] text-sec shrink-0">{note}</p>}
+      {open && children}
+    </section>
+  );
+}
+
+/** For a list that goes back to where it was scrolled to after its section was folded. */
+export function useKeptScroll<T extends HTMLElement>(open: boolean) {
+  const ref = useRef<T>(null);
+  const top = useRef(0);
+  useLayoutEffect(() => { if (open && ref.current) ref.current.scrollTop = top.current; }, [open]);
+  return { ref, onScroll: () => { if (ref.current) top.current = ref.current.scrollTop; } };
+}
+
+function summary({ yearFrom, yearTo, citationMin, citationMax }: SearchState, percent: number) {
+  const range = (from: number | null, to: number | null) => from === to ? String(from) : from === null ? `up to ${to}` : to === null ? `from ${from}` : `${from}–${to}`;
+  const text = [
+    yearFrom === null && yearTo === null ? "any year" : `years ${range(yearFrom, yearTo)}`,
+    citationMin === null && citationMax === null ? "any citations" : `citations ${range(citationMin, citationMax)}`,
+    ...percent < 100 ? [`score top ${percent}%`] : [],
+  ].join(", ");
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
+function Frame({ dialog, notice, collapsed, graph, children }: Pick<Props, "dialog" | "notice" | "collapsed" | "graph"> & { children: ReactNode }) {
   const dismiss = useDismiss(() => dialog.current?.close());
-  // As Tailwind's lg.
-  if (useMedia("(min-width: 64rem)")) {
+  const wide = useMedia("(min-width: 64rem)"); // As Tailwind's lg.
+  if (graph) {
+    const name = "Filters, topics and papers";
+    if (wide) return (
+      <aside id="left-sidebar" aria-label={name} style={{ display: collapsed ? "none" : undefined }}
+        className="w-72 h-full shrink-0 pl-4 py-4 relative z-10 pointer-events-none">
+        <div className={`pointer-events-auto ok-panel rounded-2xl p-4 flex flex-col gap-3 max-h-full overflow-y-auto ${graph.sections ? "h-full" : ""}`}>{children}</div>
+      </aside>
+    );
+    return (
+      <dialog ref={dialog} aria-label={name} {...dismiss}
+        className={`ok-panel m-auto rounded-2xl p-4 w-[360px] max-h-[85dvh] open:flex flex-col gap-3 backdrop:bg-black/30 motion-safe:open:animate-[reveal_180ms_ease-out] ${graph.sections ? "h-[85dvh]" : ""}`}>
+        <div className="flex items-center justify-between shrink-0">
+          <h2 className="type-h5 text-ink">Filters &amp; papers</h2>
+          <button className="text-mut p-1 -m-1" onClick={() => dialog.current?.close()} aria-label="Close filters and papers"><X size={20} /></button>
+        </div>
+        {children}
+        <p role="status" className="shrink-0 ok-recessed text-xs text-sec rounded-lg p-2 empty:hidden">{notice}</p>
+      </dialog>
+    );
+  }
+  if (wide) {
     return (
       <aside id="left-sidebar" aria-label="Filters" style={{ display: collapsed ? "none" : undefined }}
         className="w-72 shrink-0 p-4 overflow-y-auto max-h-[calc(100vh-4rem)] sticky top-16 z-10 space-y-4 pointer-events-none">
@@ -151,13 +222,14 @@ function Archetypes({ notify }: Pick<Props, "notify">) {
   );
 }
 
-export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Props) {
-  const [collapsed, setCollapsed] = useState(false);
+export function Filters({ state, onNavigate, notify, graph, collapsed, onCollapsed, dialog, notice }: Props) {
+  // In a very low window the topics and papers need the room.
+  const [open, setOpen] = useState(() => window.matchMedia("(min-height: 37.5rem)").matches);
   // Show edits immediately, coalesce slider events and discard pending edits on navigation.
   const [edit, setEdit] = useState<{ origin: SearchState; next: SearchState } | null>(null);
   const filters = edit?.origin === state ? edit.next : state;
   const { yearFrom, openAccess } = filters;
-  const count = activeFilters(filters);
+  const count = activeFilters(filters) + Number(graph !== undefined && graph.percent < 100);
 
   const ranges = [
     ["year", "PUBLICATION YEAR", "yearFrom", "yearTo", 1000, 9999, "2015", "2026"],
@@ -177,21 +249,15 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
 
   function reset() {
     setEdit(null);
+    if (graph) return graph.onReset();
     onNavigate({ ...state, yearFrom: null, yearTo: null, citationMin: null, citationMax: null,
       openAccess: "any", offset: 0 });
     notify("All filters reset");
   }
 
-  return (
+  const resetButton = <button onClick={reset} className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-primary-text)" }}>Reset</button>;
+  const fields = (
     <>
-      <Frame dialog={dialog} notice={notice} collapsed={collapsed}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="type-h6 text-mut">FILTERS</span>
-            <span id="active-filter-count" className="font-mono-metric text-[10px] px-1.5 py-0.5 rounded-full ok-recessed text-ink">{count}</span>
-          </div>
-          <button onClick={reset} className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-primary-text)" }}>Reset</button>
-        </div>
         {RANKING_SLIDERS && ranking.map(([id, label, max, step, value, text]) => (
           <div key={id} className="space-y-1.5" title="Adjusting the ranking isn't available yet.">
             <div className="flex items-center justify-between text-xs">
@@ -278,9 +344,35 @@ export function Filters({ state, onNavigate, notify, graph, dialog, notice }: Pr
             ))}
           </div>
         </div>}
+    </>
+  );
+
+  return (
+    <>
+      <Frame dialog={dialog} notice={notice} collapsed={collapsed} graph={graph}>
+        {graph ? (
+          <>
+            <Section id="graph-filters" title="FILTERS" count={count} action={resetButton}
+              note={open ? undefined : summary(filters, graph.percent)} open={open} onOpen={setOpen} className="shrink-0">
+              <div className="mt-2 space-y-3">{fields}</div>
+            </Section>
+            {graph.sections}
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="type-h6 text-mut">FILTERS</span>
+                <span id="active-filter-count" className="font-mono-metric text-[10px] px-1.5 py-0.5 rounded-full ok-recessed text-ink">{count}</span>
+              </div>
+              {resetButton}
+            </div>
+            {fields}
+          </>
+        )}
       </Frame>
-      <div className="hidden lg:block shrink-0 relative z-30 pointer-events-none">
-        <button onClick={() => setCollapsed(!collapsed)} title="Toggle filters sidebar"
+      <div className={`hidden lg:block shrink-0 relative z-30 pointer-events-none ${graph ? "w-0" : ""}`}>
+        <button onClick={() => onCollapsed(!collapsed)} title={graph ? "Toggle sidebar" : "Toggle filters sidebar"}
           aria-controls="left-sidebar" aria-expanded={!collapsed}
           className="pointer-events-auto edge-handle flex items-center justify-center w-6 h-12 rounded-r-xl sticky top-[50vh] -translate-y-1/2 -ml-1">
           <span id="left-edge-chevron" className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "rotate-180" : ""}`}>

@@ -17,9 +17,11 @@ const {
   hiddenPapers,
   MAX_PAPERS,
   parentCluster,
+  relatedClusters,
   relation,
   roomFor,
   subClusters,
+  topicColor,
   unclusteredCount,
 } = await load("./src/graph/model.ts");
 const { arrange, byYear } = await load("./src/graph/layout.ts");
@@ -171,7 +173,7 @@ test("cluster hierarchy collapses middle wrappers, computes hydrated stats, and 
   const subs = subClusters(initial.hierarchy, { depth: 0, clusterId: 0 });
   assert.deepEqual(subs.map(({ ref }) => ref), [{ depth: 2, clusterId: 0 }, { depth: 2, clusterId: 1 }]);
   assert.equal(clusterDisplayLabel(subs[0].cluster), "Link Prediction");
-  assert.equal(clusterDisplayLabel(subs[1].cluster), "Cluster 2");
+  assert.equal(clusterDisplayLabel(subs[1].cluster), "Topic 2");
   assert.deepEqual(parentCluster(initial.hierarchy, { depth: 2, clusterId: 0 }), { depth: 0, clusterId: 0 });
 
   const hidden = new Set(["2"]);
@@ -185,7 +187,7 @@ test("cluster hierarchy collapses middle wrappers, computes hydrated stats, and 
   const zeros = { ...initial, papers: new Map(["1", "2"].map((id) => [id, { ...initial.papers.get(id), ok_score: { total: 0, active_signals: id === "2" ? ["graph_authority"] : [] } }])) };
   assert.deepEqual(clusterRepresentatives(zeros, { depth: 2, clusterId: 0 }).map((p) => p.id), ["2", "1"]);
   assert.deepEqual(clusterForPaper(initial, "3"), { depth: 2, clusterId: 1 });
-  assert.equal(clusterBreadcrumb(initial.hierarchy, { depth: 2, clusterId: 1 }), "Graph Neural Networks › Cluster 2");
+  assert.equal(clusterBreadcrumb(initial.hierarchy, { depth: 2, clusterId: 1 }), "Graph Neural Networks › Topic 2");
   assert.equal(unclusteredCount(initial), 0);
 
   // Incremental expansion carries incompatible local cluster_path ([0]) which must not leak.
@@ -204,43 +206,50 @@ test("cluster hierarchy collapses middle wrappers, computes hydrated stats, and 
   assert.equal(unclusteredCount(expanded), 1);
 });
 
-test("paper links, breadcrumbs, and bridges resolve to the deepest displayed cluster when the final layer is unchanged", () => {
-  // Layer 1 splits root 0 into 1:0 and 1:1; final layer 2 leaves 1:0 and 1:1 unsplit (single-child wrappers).
+test("related topics lead to the topics that the panel shows, and back", () => {
+  // Layer 2 splits only A, so B is a cluster there too, but the panel shows it in layer 1.
+  const bridge = (target_cluster_id, edge_count) => ({ target_cluster_id, edge_count, weight: edge_count });
   const hierarchy = [
-    { depth: 0, clusters: [cluster(0, null, ["1", "2", "3", "4"], { label: "Root Topic" })] },
-    {
-      depth: 1,
-      clusters: [
-        cluster(0, 0, ["1", "2"], { label: "Subtopic A", bridges: [{ target_cluster_id: 1, edge_count: 3, weight: 3 }] }),
-        cluster(1, 0, ["3", "4"], { label: "Subtopic B", bridges: [{ target_cluster_id: 0, edge_count: 3, weight: 3 }] }),
-      ],
-    },
-    {
-      depth: 2,
-      clusters: [
-        cluster(0, 0, ["1", "2"], { label: "Subtopic A", bridges: [] }),
-        cluster(1, 1, ["3", "4"], { label: "Subtopic B", bridges: [] }),
-      ],
-    },
+    { depth: 0, clusters: [cluster(0, null, ["1", "2", "3", "4"], { label: "Root" })] },
+    { depth: 1, clusters: [
+      cluster(0, 0, ["1", "2"], { label: "A", bridges: [bridge(1, 4)] }),
+      cluster(1, 0, ["3", "4"], { label: "B", bridges: [bridge(0, 4)] }),
+    ] },
+    { depth: 2, clusters: [
+      cluster(0, 0, ["1"], { label: "A1", bridges: [bridge(2, 3), bridge(1, 1), bridge(9, 1)] }),
+      cluster(1, 0, ["2"], { label: "A2", bridges: [bridge(0, 1)] }),
+      cluster(2, 1, ["3", "4"], { label: "B", bridges: [bridge(0, 3)] }),
+    ] },
   ];
-  const graph = graphFrom(
-    answer(
-      [paper("1", 0, 2021, [0, 0, 0]), paper("2", 1, 2022, [0, 0, 0]), paper("3", 1, 2023, [0, 1, 1]), paper("4", 1, 2024, [0, 1, 1])],
-      [["1", "3"]],
-      false,
-      hierarchy,
-    ),
-  );
+  const graph = graphFrom(answer([paper("1", 0, 2021, [0, 0, 0]), paper("3", 1, 2023, [0, 1, 2])], [["1", "3"]], false, hierarchy));
+  const related = (ref) => relatedClusters(hierarchy, ref).map(({ ref, cluster, edgeCount }) => [ref, cluster.label, edgeCount]);
+  const start = clusterForPaper(graph, "1");
+  assert.deepEqual(start, { depth: 2, clusterId: 0 });
+  assert.deepEqual(related(start), [[{ depth: 1, clusterId: 1 }, "B", 3], [{ depth: 2, clusterId: 1 }, "A2", 1]]);
 
-  // Panel stops at layer 1 because layer 2 adds no splits.
-  assert.deepEqual(subClusters(graph.hierarchy, { depth: 0, clusterId: 0 }).map(({ ref }) => ref),
-    [{ depth: 1, clusterId: 0 }, { depth: 1, clusterId: 1 }]);
-  assert.deepEqual(subClusters(graph.hierarchy, { depth: 1, clusterId: 0 }), []);
+  const [there] = relatedClusters(hierarchy, start);
+  assert.deepEqual(there.ref, clusterForPaper(graph, "3"));
+  assert.equal(clusterBreadcrumb(hierarchy, there.ref), "Root › B");
+  const [back] = relatedClusters(hierarchy, there.ref);
+  assert.deepEqual(back.ref, { depth: 1, clusterId: 0 });
+  assert.deepEqual(subClusters(hierarchy, back.ref).map(({ ref }) => ref), [start, { depth: 2, clusterId: 1 }]);
+  assert.deepEqual(clusterAncestors(hierarchy, start), [{ depth: 0, clusterId: 0 }, back.ref, start]);
+  assert.deepEqual(displayedCluster(hierarchy, { depth: 2, clusterId: 2 }), there.ref);
+});
 
-  // Paper link resolves to displayed layer 1 (which retains its bridges), not hidden layer 2.
-  const ref = clusterForPaper(graph, "1");
-  assert.deepEqual(ref, { depth: 1, clusterId: 0 });
-  assert.deepEqual(clusterAncestors(graph.hierarchy, ref), [{ depth: 0, clusterId: 0 }, { depth: 1, clusterId: 0 }]);
-  assert.equal(clusterBreadcrumb(graph.hierarchy, ref), "Root Topic › Subtopic A");
-  assert.deepEqual(displayedCluster(graph.hierarchy, { depth: 2, clusterId: 1 }), { depth: 1, clusterId: 1 });
+test("topics get their colours by size, sub-topics their parent's, and there are only eight", () => {
+  const sizes = [1, 3, 2, 3, 4, 5, 6, 7, 8, 9];
+  const top = sizes.map((size, id) => cluster(id, null, [], { size }));
+  const hierarchy = [{ depth: 0, clusters: top }, { depth: 1, clusters: [cluster(0, 9, []), cluster(1, 9, []), cluster(2, 0, []), cluster(3, 0, [])] }];
+  const at = (clusterId, depth = 0) => topicColor(hierarchy, { depth, clusterId });
+  assert.deepEqual(sizes.map((_, id) => at(id)), [0, 7, 0, 8, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual([0, 1, 2, 3].map((id) => at(id, 1)), [1, 1, 0, 0]);
+  assert.equal(topicColor(hierarchy, undefined), 0);
+});
+
+test("a graph that was empty takes the topics of the first paper added", () => {
+  const hierarchy = [{ depth: 0, clusters: [cluster(0, null, ["1", "2"])] }];
+  const { graph } = extend(graphFrom(answer([], [])), answer([paper("1", 0, 2020, [0]), paper("2", 1, 2021, [0])], [["1", "2"]], false, hierarchy), "1");
+  assert.deepEqual(graph.hierarchy, hierarchy);
+  assert.deepEqual(clusterForPaper(graph, "2"), { depth: 0, clusterId: 0 });
 });

@@ -117,17 +117,22 @@ export function ReportLink({ reference }: { reference: string | undefined }) {
   );
 }
 
-/**
- * The button on every page, placed after its content. It has its own room at the end of the page and sticks to the
- * window before that, so it never covers the last controls. Nothing while the server stores no feedback.
- */
-export function FeedbackButton({ raised = false }: { raised?: boolean }) {
+const places = {
+  // Has its own room at the end of the page and sticks to the window before that, so it never covers the last controls.
+  page: "sticky bottom-5 self-end shrink-0 mt-2 mr-4 mb-5 z-40 ok-float rounded-full px-3.5 py-2",
+  raised: "fixed right-4 bottom-20 z-40 ok-float rounded-full px-3.5 py-2",
+  /** The last one in the graph's zoom bar. */
+  bar: "h-8 px-2.5 ml-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5",
+};
+
+/** The button on every page, after its content. Nothing while the server stores no feedback. */
+export function FeedbackButton({ place = "page" }: { place?: keyof typeof places }) {
   if (!useFeedback()) return null;
   return (
     <button
       type="button"
       onClick={() => openFeedback()}
-      className={`${raised ? "fixed right-4 bottom-20" : "sticky bottom-5 self-end shrink-0 mt-2 mr-4 mb-5"} z-40 ok-float rounded-full px-3.5 py-2 text-xs font-semibold text-ink inline-flex items-center gap-1.5 hover:opacity-90`}
+      className={`${places[place]} text-xs font-semibold text-ink inline-flex items-center gap-1.5 hover:opacity-90`}
     >
       <MessageSquare className="w-3.5 h-3.5 text-[#757baf]" aria-hidden="true" />
       Feedback

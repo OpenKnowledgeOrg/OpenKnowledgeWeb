@@ -12,6 +12,7 @@ interface Props {
   /** Only the best papers up to this share are shown, all of them at 100. */
   percent: number;
   onPercent: (percent: number) => void;
+  className: string;
 }
 
 /** The first answer's papers never leave the graph. */
@@ -31,36 +32,35 @@ function shareText(graph: PaperGraph | undefined, percent: number) {
   const { kept, of, lowest } = topShare(graph, percent);
   const text = `Top ${percent}%: ${lowest === null ? "no scored papers to rank"
     : `${kept} of ${of} ranked ${of === 1 ? "paper" : "papers"}, lowest score ${lowest.toFixed(1)}`}`;
-  return `${text}. ${hasLater(graph) ? "Min Score never hides starting papers or those added later." : "Starting papers always stay."}`;
+  return `${text}. ${hasLater(graph) ? "Starting papers and those added later always stay." : "Starting papers always stay."}`;
 }
 
-function NerdView({ graph, percent, onPercent }: Pick<Props, "graph" | "percent" | "onPercent">) {
+function Cutoff({ graph, percent, onPercent }: Pick<Props, "graph" | "percent" | "onPercent">) {
   const id = useId();
   const text = shareText(graph, percent);
   return (
-    <div className="space-y-3">
-      <div>
-        <label htmlFor={id} className="font-medium text-ink">Min Score</label>
-        <input id={id} type="range" min={0} max={95} step={5} value={100 - percent} aria-valuetext={text}
-          onChange={(event) => onPercent(100 - event.target.valueAsNumber)} className="block w-full" />
-        <p className="text-[11px] text-sec">{text}</p>
-      </div>
-      <div>
-        <div className="font-medium text-ink">Semantic Sim</div>
-        <p className="text-[11px] text-sec">Not available yet. The graph has no similarity values.</p>
-      </div>
+    <div>
+      <label htmlFor={id} className="font-medium text-ink">Keep top-ranked papers</label>
+      <input id={id} type="range" min={0} max={95} step={5} value={100 - percent} aria-valuetext={text}
+        onChange={(event) => onPercent(100 - event.target.valueAsNumber)} className="block w-full" />
+      <p className="text-[11px] text-sec">{text}</p>
     </div>
   );
 }
 
-export function ScorePanel({ graph, preset, onPreset, percent, onPercent }: Props) {
+export function ScorePanel({ graph, preset, onPreset, percent, onPercent, className }: Props) {
   const { button, panel } = usePopover();
-  const [nerdy, setNerdy] = useState(false);
+  const [more, setMore] = useState(false);
   const name = useId();
   return (
     <div>
-      <button {...button} className="ok-float px-3.5 py-1.5 rounded-full text-xs font-semibold text-ink hover:opacity-85">
-        Score: {PRESETS[preset].label}{percent < 100 && ` · top ${percent}%`}
+      <button {...button} className={className}>
+        {/* A phone has room for only one of the two. */}
+        <span>
+          <span className={percent < 100 ? "max-sm:sr-only" : ""}>Score<span className="max-sm:sr-only">: {PRESETS[preset].label}{percent < 100 && " · "}</span></span>
+          {percent < 100 && <span className="inline-block max-sm:capitalize">top {percent}%</span>}
+        </span>
+        <ChevronDown className="w-3.5 h-3.5 shrink-0" />
       </button>
       <div {...panel} role="group" aria-label="Score" className={`${PANEL} overflow-y-auto`}>
         <div className="space-y-3">
@@ -77,12 +77,12 @@ export function ScorePanel({ graph, preset, onPreset, percent, onPercent }: Prop
             ))}
           </fieldset>
           {graph && <p className="text-[11px] text-sec">{basis(graph)}</p>}
-          {graph && hasLater(graph) && <p className="text-[11px] text-sec">Papers added later are shown as rings and aren’t ranked.</p>}
-          <button onClick={() => setNerdy(!nerdy)} aria-expanded={nerdy} className="w-full flex items-center justify-between text-xs font-semibold text-ink">
-            Nerd view
-            <ChevronDown className={`w-4 h-4 transition-transform ${nerdy ? "rotate-180" : ""}`} />
+          {graph && <p className="text-[11px] text-sec">Larger dots have a higher score.{hasLater(graph) && " Papers added later are shown as rings and aren’t ranked."}</p>}
+          <button onClick={() => setMore(!more)} aria-expanded={more} className="w-full flex items-center justify-between text-xs font-semibold text-ink">
+            Score settings
+            <ChevronDown className={`w-4 h-4 transition-transform ${more ? "rotate-180" : ""}`} />
           </button>
-          {nerdy && <NerdView graph={graph} percent={percent} onPercent={onPercent} />}
+          {more && <Cutoff graph={graph} percent={percent} onPercent={onPercent} />}
         </div>
       </div>
     </div>
