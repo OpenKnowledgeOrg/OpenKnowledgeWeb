@@ -65,7 +65,7 @@ export function ScorePanel({ graph, preset, onPreset, percent, onPercent, classN
       <div {...panel} role="group" aria-label="Score" className={`${PANEL} overflow-y-auto`}>
         <div className="space-y-3">
           <fieldset className="space-y-2">
-            <legend className="type-h6 text-mut">OK-SCORE</legend>
+            <legend className="type-h6 text-sec">OK-SCORE</legend>
             {(Object.keys(PRESETS) as Preset[]).map((value) => (
               <label key={value} className="flex items-start gap-2">
                 <input type="radio" name={name} checked={value === preset} onChange={() => onPreset(value)} className="mt-0.5 accent-[#757baf]" />
@@ -77,7 +77,7 @@ export function ScorePanel({ graph, preset, onPreset, percent, onPercent, classN
             ))}
           </fieldset>
           {graph && <p className="text-[11px] text-sec">{basis(graph)}</p>}
-          {graph && <p className="text-[11px] text-sec">Larger dots have a higher score.{hasLater(graph) && " Papers added later are shown as rings and aren’t ranked."}</p>}
+          {graph && <p className="text-[11px] text-sec">Larger dots have a higher score, and starting papers are larger still.{hasLater(graph) && " Papers added later are shown as rings and aren’t ranked."}</p>}
           <button onClick={() => setMore(!more)} aria-expanded={more} className="w-full flex items-center justify-between text-xs font-semibold text-ink">
             Score settings
             <ChevronDown className={`w-4 h-4 transition-transform ${more ? "rotate-180" : ""}`} />

@@ -52,7 +52,7 @@ export function activeFilters({ yearFrom, yearTo, citationMin, citationMax, open
 }
 
 /** Opens the dialog, below 1024 px only. */
-export function FilterButton({ id, count, label = "Filters", onOpen, className }: { id?: string; count: number; label?: string; onOpen: () => void; className: string }) {
+export function FilterButton({ id, count, label = "Filters", onOpen, className }: { id?: string; count: number; label?: ReactNode; onOpen: () => void; className: string }) {
   return (
     <button
       id={id}
@@ -85,7 +85,7 @@ export function Section({ id, title, count, action, note, open, onOpen, classNam
   children: ReactNode;
 }) {
   return (
-    <section className={`flex flex-col ${open ? className : "shrink-0"}`}>
+    <section className={`flex flex-col ok-divider [section+&]:border-t [section+&]:pt-3 [section+&]:last-of-type:mt-auto ${open ? className : "shrink-0"}`}>
       {/* The whole row folds it, except for the action. */}
       <div className="relative flex items-center gap-2 min-h-6 shrink-0 text-ink">
         <button id={id} type="button" onClick={() => onOpen(!open)} aria-expanded={open} className="flex items-center gap-2 after:absolute after:inset-0">
@@ -272,7 +272,7 @@ export function Filters({ state, onNavigate, notify, graph, collapsed, onCollaps
         {ranges.map(([id, label, from, to, min, max, lowerHint, upperHint]) => (
           <div key={id} className="pt-3 border-t ok-divider space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="type-h6 text-mut">{label}</span>
+              <span className={`type-h6 ${graph ? "text-sec" : "text-mut"}`}>{label}</span>
               <span id={`val-${id}-range`} className="font-mono-metric text-sec">
                 {filters[from] ?? "Any"}{id === "year" ? "–" : " – "}{filters[to] ?? "Any"}
               </span>
@@ -330,7 +330,7 @@ export function Filters({ state, onNavigate, notify, graph, collapsed, onCollaps
         </div>}
         {CITATION_INTENTS && <div id="intent-filter-wrap" className={`pt-3 border-t ok-divider space-y-2 ${graph ? "" : "opacity-55"}`}>
           <div className="flex items-center justify-between">
-            <span className="type-h6 text-mut">CITATION INTENT</span>
+            <span className={`type-h6 ${graph ? "text-sec" : "text-mut"}`}>CITATION INTENT</span>
             {!graph && <span id="intent-lock-pill" className="text-[10px] font-mono-metric px-1.5 py-0.5 rounded ok-recessed text-mut">Graph only</span>}
           </div>
           <div id="sidebar-intent-list" className="space-y-1">

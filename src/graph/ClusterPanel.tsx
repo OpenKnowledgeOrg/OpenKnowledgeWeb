@@ -109,7 +109,7 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
             className="flex-1 min-w-0 py-1.5 max-lg:py-2.5 text-left flex items-start gap-2"
           >
             <TopicDot color={topicColor(graph.hierarchy, ref)} />
-            <span className={`flex-1 min-w-0 line-clamp-2 text-ink leading-snug ${isSelected ? "font-semibold" : ""}`}>{label}</span>
+            <span className={`flex-1 min-w-0 line-clamp-3 text-ink leading-snug ${isSelected ? "font-semibold" : ""}`}>{label}</span>
             <span className="shrink-0 font-mono-metric text-[10px] text-sec mt-0.5">{count}</span>
           </button>
         </div>
@@ -124,6 +124,7 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
 
   return (
     <Section id="graph-clusters" title="TOPICS" count={topClusters.length} note={open && "Grouped automatically from citations."} open={open} onOpen={onOpen} className="flex-initial min-h-24">
+      {open && <>
       <ul {...box} aria-labelledby="graph-clusters" className="mt-1.5 min-h-0 overflow-y-auto space-y-0.5 text-[11px] text-sec rounded-lg">
         {topClusters.map((cluster) =>
           renderBranch({ depth: 0, clusterId: cluster.cluster_id }, cluster),
@@ -136,6 +137,7 @@ export function ClusterPanel({ graph, hidden, selected, onSelect, onPreview, ope
           <span className="font-mono-metric text-[10px]">{added}</span>
         </div>
       )}
+      </>}
     </Section>
   );
 }

@@ -22,13 +22,16 @@ interface Dot {
 }
 type Line = Record<string, never>;
 interface Chosen { isSelected: boolean; isDimmed: boolean }
-interface Look { ink: string; card: string; line: string; page: string; fills: readonly string[]; edges: readonly string[]; crowded: boolean; quiet: boolean }
+interface Look { ink: string; card: string; line: string; page: string; fills: readonly string[]; edges: readonly string[]; crowded: boolean; quiet: boolean; focused: boolean }
 
 export interface CanvasHandle {
   zoom: (factor: number) => void;
   fit: () => void;
-  /** Brings a paper to the middle of the free room, one that is about to be added as soon as it is there. */
-  show: (id: CorpusId) => void;
+  /**
+   * Brings a paper to the middle of the free room, one that is about to be added as soon as it is there. With
+   * `covered`, only if it is not in that room.
+   */
+  show: (id: CorpusId, covered?: boolean) => void;
   /** Frames these papers, or all if none of them is visible. */
   focus: (ids: ReadonlySet<CorpusId>) => void;
 }
@@ -111,7 +114,8 @@ const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; halo
     {
       color: (_line, _state, { line }) => line,
       size: 1.2,
-      opacity: 0.55,
+      // Around a topic, the lines of the others would hide its own.
+      opacity: (_line, _state, { focused }) => focused ? 0.12 : 0.55,
       head: "arrow",
       visibility: (_line, { isHidden }) => isHidden ? "hidden" : "visible",
       depth: "edges",
@@ -131,7 +135,7 @@ const styles: StylesDeclaration<Dot, Line, Chosen, {}, Look, { rim: string; halo
 /** A hex colour, a third darker. */
 const darker = (hex: string) => `#${[1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.65).toString(16).padStart(2, "0")).join("")}`;
 
-function colors(): Omit<Look, "crowded" | "quiet"> {
+function colors(): Omit<Look, "crowded" | "quiet" | "focused"> {
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
   const fills = Array.from({ length: 9 }, (_, index) => color(`--c${index}`));
@@ -139,6 +143,11 @@ function colors(): Omit<Look, "crowded" | "quiet"> {
 }
 
 const duration = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450;
+
+const matches = (query: string) => window.matchMedia(query).matches;
+const layout = () => ["(min-width: 48rem)", "(min-width: 64rem)", "(min-width: 80rem)"].filter(matches).length;
+/** On a phone the other labels would cover the chosen paper. */
+const isQuiet = (selected: CorpusId | undefined) => selected !== undefined && !matches("(min-width: 48rem)");
 
 /** Room for the controls that lie over the drawing. */
 interface Margins { top: number; right: number; bottom: number; left: number }
@@ -187,27 +196,33 @@ interface Props {
   /** This browser cannot draw it. */
   onFail: () => void;
   margins: () => Margins;
+  /** The window has become so much wider or narrower that the controls are elsewhere. */
+  onLayout: () => void;
   /** The whole graph comes into view whenever this changes. */
   frame: string;
   label: string;
   ref: Ref<CanvasHandle>;
 }
 
-export function GraphCanvas({ graph, places, radius, years, hidden, highlighted, selected, onSelect, onFail, margins, frame, label, ref }: Props) {
+export function GraphCanvas({ graph, places, radius, years, hidden, highlighted, selected, onSelect, onFail, margins, onLayout, frame, label, ref }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const axis = useRef<HTMLDivElement>(null);
   const view = useRef<View>(undefined);
   const framed = useRef("");
   const awaited = useRef<CorpusId>(undefined);
-  const latest = useRef({ onSelect, onFail, margins, years });
-  latest.current = { onSelect, onFail, margins, years };
+  const latest = useRef({ onSelect, onFail, margins, onLayout, years, selected });
+  latest.current = { onSelect, onFail, margins, onLayout, years, selected };
 
-  const show = useCallback((id: CorpusId) => {
+  const show = useCallback((id: CorpusId, covered = false) => {
     const sigma = view.current;
     awaited.current = sigma?.getGraph().hasNode(id) ? undefined : id;
     if (!sigma || awaited.current) return;
     const at = sigma.graphToViewport(sigma.getGraph().getNodeAttributes(id));
     const { top, right, bottom, left } = latest.current.margins();
+    const { width, height } = sigma.getDimensions();
+    // The margins are wider than what lies there, and a paper near them can stay.
+    const slack = 12;
+    if (covered && at.x > left - slack && at.x < width - right + slack && at.y > top - slack && at.y < height - bottom + slack) return;
     const { x, y } = sigma.viewportToFramedGraph({ x: at.x - (left - right) / 2, y: at.y - (top - bottom) / 2 });
     void sigma.getCamera().animate({ x, y }, { duration: duration() || 1 });
   }, []);
@@ -230,7 +245,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
         primitives,
         styles,
         customNodeState: { isSelected: false, isDimmed: false },
-        customGraphState: { ...colors(), crowded: false, quiet: false },
+        customGraphState: { ...colors(), crowded: false, quiet: false, focused: false },
         settings: {
           itemSizesReference: "screen",
           // Dots shrink a little on the way out, but can still be seen and tapped.
@@ -269,9 +284,14 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
     });
     const theme = new MutationObserver(() => sigma.setGraphState(colors()));
     theme.observe(document.documentElement, { attributeFilter: ["class"] });
+    let before = layout();
     const size = new ResizeObserver(() => {
       sigma.resize();
       sigma.refresh({ partialGraph: { nodes: [], edges: [] }, skipIndexation: true });
+      if (layout() === before) return;
+      before = layout();
+      sigma.setGraphState({ quiet: isQuiet(latest.current.selected) });
+      latest.current.onLayout();
     });
     size.observe(container);
     return () => {
@@ -342,8 +362,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
       sigma.setEdgeState(edge, { isHidden, isHighlighted });
     });
     // Many bold lines would cover the papers.
-    // On a phone the other labels would cover the chosen paper.
-    sigma.setGraphState({ crowded: highlightedEdges > 80, quiet: selected !== undefined && sigma.getDimensions().width < 768 });
+    sigma.setGraphState({ crowded: highlightedEdges > 80, quiet: isQuiet(selected), focused: dimming });
   }, [graph, hidden, highlighted, selected]);
 
   return (
@@ -352,7 +371,7 @@ export function GraphCanvas({ graph, places, radius, years, hidden, highlighted,
         {years?.map(({ label }) => (
           <div key={label} className="absolute inset-y-0 left-0 w-0 invisible">
             <div className="absolute top-6 bottom-0 border-l-[1.5px] border-dashed ok-divider" />
-            <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono-metric text-[11px] text-mut">{label}</span>
+            <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono-metric text-[11px] text-sec">{label}</span>
           </div>
         ))}
       </div>

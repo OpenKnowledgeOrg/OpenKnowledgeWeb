@@ -57,12 +57,14 @@ export function ClusterInspector({
   onFolded,
   onClose,
 }: Props) {
+  const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const cluster = clusterAt(graph.hierarchy, clusterRef);
 
   useEffect(() => {
+    if (box.current) box.current.scrollTop = 0;
     if (cluster && takeFocus()) heading.current?.focus();
-  }, [clusterRef.depth, clusterRef.clusterId, cluster, takeFocus]);
+  }, [clusterRef.depth, clusterRef.clusterId, takeFocus]);
 
   if (!cluster) return null;
 
@@ -83,7 +85,7 @@ export function ClusterInspector({
   const related = relatedClusters(graph.hierarchy, clusterRef);
 
   return (
-    <div id="graph-inspector" data-folded={folded || undefined} className={INSPECTOR_SHELL}>
+    <div ref={box} id="graph-inspector" data-folded={folded || undefined} className={INSPECTOR_SHELL}>
       <InspectorHead closeLabel="Close topic details" {...{ folded, onFolded, onClose }}>
         <TopicDot color={topicColor(graph.hierarchy, clusterRef)} className="" /> {parentRef ? "SUB-TOPIC" : "TOPIC"}
       </InspectorHead>
@@ -123,7 +125,7 @@ export function ClusterInspector({
       {!stats.visible && hiddenBy && (
         <div className="space-y-2">
           <p role="status" className="text-xs text-ink">
-            All papers of this topic are hidden by {hiddenBy}, so the graph shows the others. To see them again, widen or reset what is set.
+            All papers of this topic are hidden by {hiddenBy}, so the graph shows the others. Broaden your filters or reset them to see these again.
           </p>
           <button type="button" onClick={onReset} className={INSPECTOR_ACTION}>Reset filters and score cutoff</button>
         </div>

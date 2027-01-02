@@ -79,6 +79,7 @@ interface Props {
 }
 
 export function NodeInspector({ node, relation, later, clusterLabel, topic, onOpenCluster, takeFocus, exploring, onExplore, folded, onFolded, onClose, notify }: Props) {
+  const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const paper = useDetails(node.id);
   const { ok_score: score } = node;
@@ -87,10 +88,11 @@ export function NodeInspector({ node, relation, later, clusterLabel, topic, onOp
   const missing = rows.filter(({ text }) => text === null).map(({ label }) => label.toLowerCase()).join(", ");
   const authors = paper?.authors?.filter(Boolean) ?? [];
   useEffect(() => {
+    box.current!.scrollTop = 0;
     if (takeFocus?.()) heading.current?.focus();
   }, [node.id, takeFocus]);
   return (
-    <div id="graph-inspector" data-folded={folded || undefined} className={INSPECTOR_SHELL}>
+    <div ref={box} id="graph-inspector" data-folded={folded || undefined} className={INSPECTOR_SHELL}>
       <InspectorHead closeLabel="Close paper details" {...{ folded, onFolded, onClose }}>SELECTED PAPER</InspectorHead>
       <h2 ref={heading} tabIndex={-1} className="type-h5 text-ink">{titleOf(node)}</h2>
       <div className="text-xs text-sec">
@@ -100,7 +102,7 @@ export function NodeInspector({ node, relation, later, clusterLabel, topic, onOp
       </div>
       <div className="flex items-center gap-2 font-mono-metric text-xs">
         <span className="px-2 py-0.5 rounded ok-recessed text-ink">Score {scored ? score.display_score.toFixed(1) : "—"}</span>
-        <span className="text-mut">{node.citation_count?.toLocaleString() ?? "—"} citations</span>
+        <span className="text-sec">{node.citation_count?.toLocaleString() ?? "—"} citations</span>
       </div>
       <dl className="space-y-1 text-[11px]">
         {rows.map(({ signal, label, text }) => text && <ScoreRow key={signal} label={label} text={text} />)}
@@ -124,7 +126,7 @@ export function NodeInspector({ node, relation, later, clusterLabel, topic, onOp
         {paper === undefined ? "Loading the abstract…"
           : paper?.abstract || (paper?.text_hidden ? <AbstractLink paper={paper} /> : "Abstract unavailable")}
       </p>
-      {paper && <p className="text-xs text-mut">Semantic Scholar · {paper.release || "release not stated"}
+      {paper && <p className="text-xs text-sec">Semantic Scholar · {paper.release || "release not stated"}
         {paper.abstract_source === "openalex" && " · Abstract from OpenAlex"}</p>}
       <button className={`${INSPECTOR_ACTION} aria-disabled:opacity-60`} aria-disabled={!!exploring} onClick={onExplore}>
         <GitFork className="w-3.5 h-3.5 text-[#757baf]" /> {exploring === node.id ? "Loading its citations…" : "Expand from Here"}

@@ -21,8 +21,9 @@ const asGraphError = (error: unknown) =>
 function place(signal: AbortSignal, graph: PaperGraph, old?: Places): Promise<Places> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
-    const end = (settle: () => void) => { worker.terminate(); settle(); };
-    signal.addEventListener("abort", () => end(() => reject(signal.reason)));
+    const abort = () => end(() => reject(signal.reason));
+    const end = (settle: () => void) => { signal.removeEventListener("abort", abort); worker.terminate(); settle(); };
+    signal.addEventListener("abort", abort);
     worker.onmessage = ({ data }: MessageEvent<Places>) => end(() => resolve(data));
     worker.onerror = (event) => end(() => reject(event));
     worker.postMessage([graph, old, STAGE] satisfies Parameters<typeof arrange>);

@@ -75,6 +75,15 @@ export function topShare(graph: PaperGraph, percent: number): { kept: number; of
   return { kept: scores.filter(({ total }) => total >= last.total).length, of, lowest: last.display_score, hidden: new Set(hidden.map(({ id }) => id)) };
 }
 
+/** What the visible papers are, such as "1 starting + 30 ranked". With a cutoff the count alone would look wrong. */
+export function breakdown(graph: PaperGraph, papers: readonly GraphNode[]): string {
+  const counts = { starting: 0, ranked: 0, "without a score": 0, "added later": 0 };
+  for (const { id, ok_score } of papers) {
+    counts[graph.seeds.has(id) ? "starting" : !graph.first.has(id) ? "added later" : isScored(ok_score) ? "ranked" : "without a score"]++;
+  }
+  return Object.entries(counts).filter(([, count]) => count).map(([name, count]) => `${count} ${name}`).join(" + ");
+}
+
 /** Signals that were measured for at least one paper of the first answer, those that this version does not know last. */
 export function liveSignals(graph: PaperGraph): ReportedSignal[] {
   const active = new Set([...graph.papers.values()].flatMap(({ id, ok_score }) => graph.first.has(id) ? ok_score.active_signals : []));
