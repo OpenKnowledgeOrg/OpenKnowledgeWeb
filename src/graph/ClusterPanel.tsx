@@ -6,6 +6,7 @@ import {
   clusterAncestors,
   clusterDisplayLabel,
   clusterStats,
+  displayedCluster,
   subClusters,
   topicColor,
   generatedName,
@@ -51,7 +52,11 @@ export function ClusterPanel({ graph, names, onNames, hidden, selected, onSelect
   }));
   const expandedKeys = expanded.hierarchy === graph.hierarchy ? expanded.keys : EMPTY_KEYS;
   const options = useMemo(() => (["short", "long"] as const).filter((mode) =>
-    graph.hierarchy.some((layer) => layer.clusters.some((c) => generatedName(c, mode))),
+    graph.hierarchy.some((layer, depth) => layer.clusters.some((cluster) => {
+      if (!generatedName(cluster, mode)) return false;
+      const ref = { depth, clusterId: cluster.cluster_id };
+      return sameRef(displayedCluster(graph.hierarchy, ref), ref);
+    })),
   ), [graph.hierarchy]);
   const topClusters = graph.hierarchy[0]?.clusters ?? [];
   const added = useMemo(() => unclusteredCount(graph, hidden), [graph, hidden]);

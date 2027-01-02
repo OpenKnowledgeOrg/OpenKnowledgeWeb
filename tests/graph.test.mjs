@@ -179,6 +179,20 @@ test("topic names switch on the same hierarchy and keep keyword-only branches", 
     "Graph Networks for Ranking and Predicting Citation Links (AI) › Topic 1");
 });
 
+test("names on a skipped single child do not enable the topic selector", async () => {
+  const { ClusterPanel } = await load("./src/graph/ClusterPanel.tsx");
+  const ids = ["1", "2"];
+  const graph = graphFrom(answer([paper("1", 0), paper("2", 1)], [], false, [
+    { depth: 0, clusters: [cluster(0, null, ids)] },
+    { depth: 1, clusters: [cluster(0, 0, ids, {
+      label_source: "llm", label: "Citation Link Prediction", long_label: "Graph Networks for Ranking and Predicting Citation Links",
+    })] },
+  ]));
+  const html = renderToStaticMarkup(createElement(ClusterPanel, { graph, names: "long", open: true, hidden: new Set() }));
+  assert.match(html, /Topic 1/);
+  assert.doesNotMatch(html, /Topic names|AI writes names/);
+});
+
 test("the inspector marks generated names and links, omitting legacy summaries", async () => {
   const { ClusterInspector } = await load("./src/graph/ClusterInspector.tsx");
   const long = "Graph Networks for Ranking and Predicting Citation Links in Scientific Paper Collections";
