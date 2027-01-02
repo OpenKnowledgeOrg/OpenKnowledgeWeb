@@ -62,6 +62,8 @@
   --sage-text: #567d6c;
   --rose-text: #8f4c5d;
 
+  /* Topics in the graph, the largest first. 0 is for papers and topics without a colour. */
+  --c0: #6b6f78;
   --c1: #8ea99d;
   --c2: #a17a9d;
   --c3: #757baf;
@@ -95,6 +97,8 @@
 
 html.dark {
   color-scheme: dark;
+
+  --c0: #8b909b;
 
   --bg-canvas: #111318;
   --bg-card: #1a1d26;
@@ -231,6 +235,28 @@ body {
 .ok-recessed-soft {
   background-color: var(--bg-recessed-soft);
   border: none !important;
+}
+
+/* The same dot as in the graph. Its edge has the contrast that some of the colours lack. */
+.topic-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--topic);
+  box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--topic) 65%, black);
+  forced-color-adjust: none;
+}
+
+.topic-dot[data-later] {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--topic);
+}
+
+/* A tint alone is too weak to show which row is chosen. */
+.ok-row-selected {
+  background-color: var(--bg-recessed);
+  box-shadow: inset 3px 0 0 var(--accent-primary-text);
 }
 
 .ok-divider {
@@ -516,12 +542,32 @@ h1:focus-visible { outline: none; }
   #home-header button { white-space: nowrap; }
 }
 
-@media (max-width: 767px) {
+/* Below the toolbar or beside it, and always above the zoom bar. */
+#graph-inspector {
+  --top: calc(var(--toolbar, 3rem) + 1.75rem);
+  --room: calc(100% - var(--top) - 4.5rem);
+  top: var(--top);
+  max-height: var(--room);
+}
+@media (min-width: 80rem) {
+  #graph-inspector { --top: 1rem; }
+}
+/* Only details over the drawing can be folded. */
+#graph-inspector .ok-fold { display: none; }
+/* As `isBeside` in GraphPage.tsx. */
+@media (width < 48rem) and ((width < 36rem) or (height > 30rem)) {
+  /* A fixed height, so that the drawing knows what stays free below it, and in a low window not less than it needs. */
   #graph-inspector {
-    top: calc(var(--toolbar) + 1.375rem);
-    max-height: max(9rem, calc(100% - 15.875rem - var(--toolbar)));
-    z-index: 25;
+    left: 1rem;
+    width: auto;
+    max-width: none;
+    --height: max(3.25rem, min(max(10rem, var(--room) / 2), var(--room) - 7rem));
+    height: var(--height);
   }
+  #graph-inspector .ok-fold { display: block; }
+  #graph-inspector[data-folded] { height: auto; max-height: var(--height); }
+  #graph-inspector[data-folded] > :not(:first-child) { margin-block-end: 0; }
+  #graph-inspector[data-folded] > :not(:first-child, h2, :has(h2, [role="status"])) { display: none; }
 }
 
 /* The feedback form, in the app's colours. Set fully for both themes, since the form follows the system theme otherwise. */

@@ -33,8 +33,8 @@ export const SIGNAL_LABELS: Record<SignalName, string> = {
 export interface ScoreRow {
   signal: ReportedSignal;
   label: string;
-  /** For example "80% × 50% weight", "Assumed 40% × 25% weight" if it was not measured, or "Not available". */
-  text: string;
+  /** For example "80% × 50% weight", "Assumed 40% × 25% weight" if it was not measured. Null without a value. */
+  text: string | null;
   /** What the signal adds to the total before any retraction factor, null if it has no value. */
   contribution: number | null;
   explanation: string;
@@ -53,7 +53,7 @@ export function formatScoreBreakdown(score: NodeOKScore): ScoreRow[] {
     .map(({ signal, normalized, assumed, weight_effective, contribution, explanation }): ScoreRow => {
       const label = signalLabel(signal);
       const value = normalized ?? assumed;
-      if (value === null) return { signal, label, text: "Not available", contribution: null, explanation };
+      if (value === null) return { signal, label, text: null, contribution: null, explanation };
       const text = `${percent(value)} × ${percent(weight_effective)} weight`;
       return { signal, label, text: normalized === null ? `Assumed ${text}` : text, contribution, explanation };
     })

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent, type SyntheticEvent, type ToggleEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent, type RefObject, type SyntheticEvent, type ToggleEvent } from "react";
 
 const GAP = 8;
 
@@ -8,9 +8,9 @@ export const PANEL = "ok-float rounded-2xl p-3.5 text-left text-xs font-normal t
 /**
  * A panel at the button that opens it, on the browser's popover: it closes with Escape, a click outside or when
  * another one opens, and lies above everything, also above a dialog it is in. The panel is next to its button in
- * the page, so Tab goes from one to the other.
+ * the page, so Tab goes from one to the other. With `bar`, it stays clear of that whole bar around the button.
  */
-export function usePopover() {
+export function usePopover(bar?: RefObject<HTMLElement | null>) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -21,12 +21,15 @@ export function usePopover() {
     function place() {
       const { style, offsetWidth, offsetHeight } = panel.current!;
       const at = button.current!.getBoundingClientRect();
+      // A wider window may have no use for the button.
+      if (!at.width) return panel.current!.hidePopover();
       const width = document.documentElement.clientWidth;
-      const above = at.top - 2 * GAP;
-      const below = window.innerHeight - at.bottom - 2 * GAP;
+      const { top, bottom } = bar?.current?.getBoundingClientRect() ?? at;
+      const above = top - 2 * GAP;
+      const below = window.innerHeight - bottom - 2 * GAP;
       style.maxHeight = `${Math.max(above, below)}px`;
       style.left = `${Math.max(GAP, Math.min(at.right, width - GAP) - offsetWidth)}px`;
-      style.top = `${offsetHeight <= below || below >= above ? at.bottom + GAP : at.top - GAP - offsetHeight}px`;
+      style.top = `${offsetHeight <= below || below >= above ? bottom + GAP : top - GAP - offsetHeight}px`;
     }
     place();
     // Called before the panel is first painted, and when its content changes.
@@ -39,7 +42,7 @@ export function usePopover() {
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [open]);
+  }, [open, bar]);
 
   return {
     /** Closes the panel and goes back to its button. */

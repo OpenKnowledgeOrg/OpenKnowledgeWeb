@@ -1,36 +1,67 @@
-import { ChevronDown, Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Minus, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CorpusId } from "../api/graphTypes";
 import type { Paper } from "../api/types";
-import { FilterButton } from "../components/Filters";
+import { activeFilters, FilterButton, Filters } from "../components/Filters";
 import { PANEL, usePopover } from "../components/overlay";
 import { CITATION_INTENTS, GRAPH_HULLS } from "../features";
-import type { GraphScope, SearchState } from "../search/params";
+import { FeedbackButton } from "../feedback/Feedback";
+import { EMPTY_STATE, type GraphScope, type SearchState } from "../search/params";
 import type { SearchResult } from "../search/useSearch";
+import { useMedia } from "../useMedia";
 import { useAccount } from "../user/Session";
-import { GraphCanvas, type CanvasHandle } from "./GraphCanvas";
+import { GraphCanvas, LOW_AND_WIDE, type CanvasHandle } from "./GraphCanvas";
+import { ClusterInspector } from "./ClusterInspector";
+import { ClusterPanel, TopicDot } from "./ClusterPanel";
 import { byYear, radiusOf } from "./layout";
-import { hiddenPapers, relation, shorten, titleOf, type PaperGraph } from "./model";
+import {
+  clusterAt,
+  clusterBreadcrumb,
+  clusterForPaper,
+  hiddenPapers,
+  relation,
+  titleOf,
+  topicColor,
+  type TopicNames,
+  type ClusterRef,
+  type PaperGraph,
+} from "./model";
 import { NodeInspector } from "./NodeInspector";
-import { PaperList } from "./PaperList";
+import { PaperList, Partial } from "./PaperList";
 import { topShare, withPreset, type Preset, type Sort } from "./score";
 import { ScorePanel } from "./ScorePanel";
+import { savedTopicNames, saveTopicNames } from "./topicPreference";
 import { useGraph } from "./useGraph";
 
-const accent = "bg-[#757baf] text-white";
-const pill = "ok-float px-3.5 py-1.5 rounded-full text-xs font-semibold text-ink hover:opacity-85";
+const accent = "bg-[var(--accent-fill)] text-white";
+const tool = "h-8 px-2.5 max-sm:px-2 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5";
+const plain = `${tool} text-ink hover:bg-black/5 dark:hover:bg-white/5`;
 const intents = [
   ["uses", "#757baf"], ["extends", "#8ea99d"], ["differences", "#a35f70"],
   ["motivation", "#d4b344"], ["similarities", "#6e91b0"], ["future work", "#aea96e"],
   ["background", "var(--graph-edge-bg)"],
 ] as const;
 
+/** On a phone the score panel says the same. */
+function MarkLegend() {
+  return (
+    <div className="ok-float rounded-xl px-3 py-1 w-max max-md:hidden text-[11px] text-sec">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-current" />Size: OK-Score, starting papers larger
+      </span>
+      <span className="flex items-center gap-1.5">
+        <TopicDot color={0} later className="" />Added later, not ranked
+      </span>
+    </div>
+  );
+}
+
 function Legend() {
   const [open, setOpen] = useState(true);
   return (
     <div className="ok-float rounded-2xl p-3 w-48">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center justify-between text-xs font-semibold text-ink">
-        <span className="type-h6 text-mut">INTENT LEGEND</span>
+        <span className="type-h6 text-sec">INTENT LEGEND</span>
         <ChevronDown className={`w-4 h-4 transition-transform ${open ? "" : "rotate-180"}`} />
       </button>
       {open && <div id="graph-legend-body" className="mt-2 space-y-1.5 text-[11px] text-sec">
@@ -53,22 +84,22 @@ function AddPaper({ papers, graph, exploring, onAdd }: {
   const { button, panel, close } = usePopover();
   return (
     <div>
-      <button {...button} className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 ${accent}`}>
-        <Plus size={14} /> Add Paper
+      <button {...button} className={`${tool} hover:opacity-95 ${accent}`}>
+        <Plus size={14} /><span className="max-sm:sr-only">Add<span className="sr-only"> paper</span></span>
       </button>
       <div {...panel} role="group" aria-label="Add paper" className={`${PANEL} overflow-y-auto`}>
         <div className="space-y-2">
-          <div className="type-h6 text-mut">INJECT PAPER INTO GRAPH</div>
+          <div className="type-h6 text-sec">ADD PAPER</div>
           {!graph ? <p className="text-xs text-sec">There is no graph yet.</p>
             : !papers.length && <p className="text-xs text-sec">Search for a paper above. The results can then be added here.</p>}
           {graph && papers.map((paper) => (
             <div key={paper.id} className="ok-recessed-soft rounded-xl p-2.5 space-y-1.5">
               <div className="text-xs font-semibold text-ink">{titleOf(paper)}</div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono-metric text-mut">{paper.year ?? "Year unknown"} · {paper.citation_count?.toLocaleString() ?? "—"} citations</span>
+                <span className="text-[10px] font-mono-metric text-sec">{paper.year ?? "Year unknown"} · {paper.citation_count?.toLocaleString() ?? "—"} citations</span>
                 <button aria-disabled={!!exploring} onClick={() => { close(); onAdd(paper.id); }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 aria-disabled:opacity-60 ${accent}`}>
-                  {graph.papers.has(paper.id) ? "Highlight Node" : "+ Inject"}
+                  {graph.papers.has(paper.id) ? "Show paper" : "Add"}
                 </button>
               </div>
             </div>
@@ -81,6 +112,33 @@ function AddPaper({ papers, graph, exploring, onAdd }: {
 
 const NONE: ReadonlySet<CorpusId> = new Set();
 
+type Selection =
+  | { kind: "none" }
+  | { kind: "paper"; id: CorpusId }
+  | { kind: "cluster"; ref: ClusterRef };
+
+type Bring = "always" | "covered" | undefined;
+
+const sameSelection = (a: Selection, b: Selection) =>
+  a.kind === b.kind &&
+  (a.kind === "none" ||
+    (a.kind === "paper" && b.kind === "paper" && a.id === b.id) ||
+    (a.kind === "cluster" && b.kind === "cluster" && a.ref.depth === b.ref.depth && a.ref.clusterId === b.ref.clusterId));
+
+const isWide = () => window.matchMedia("(min-width: 48rem)").matches;
+/** Whether the details are beside the drawing. On a phone they are above it, unless it lies on its side. See styles.css. */
+const isBeside = () => window.matchMedia(`(min-width: 48rem), ${LOW_AND_WIDE}`).matches;
+
+function CutNote({ note, bar }: { note: string; bar: RefObject<HTMLElement | null> }) {
+  const { button, panel } = usePopover(bar);
+  return (
+    <>
+      <button {...button} type="button" className="lg:hidden shrink-0 h-8 px-1.5 ml-auto rounded-lg flex items-center gap-1 text-[11px] text-sec hover:text-ink"><Partial /></button>
+      <div {...panel} role="note" className={PANEL}>{note}</div>
+    </>
+  );
+}
+
 interface Props {
   scope: GraphScope;
   onScope: (scope: GraphScope) => void;
@@ -89,27 +147,48 @@ interface Props {
   /** The search behind the graph. */
   result: SearchResult;
   filters: SearchState;
-  onFilters: () => void;
+  onFilters: (next: SearchState) => void;
+  collapsed: boolean;
+  onCollapsed: (collapsed: boolean) => void;
   notify: (message: string) => void;
+  notice: string;
 }
 
-export default function GraphPage({ scope, onScope, paper, result, filters, onFilters, notify }: Props) {
+export default function GraphPage({ scope, onScope, paper, result, filters, onFilters, collapsed, onCollapsed, notify, notice }: Props) {
   const papers = result.status === "success" ? result.response.data : [];
   const [hops, setHops] = useState(2);
   const [timeline, setTimeline] = useState(false);
   const [preset, setPreset] = useState<Preset>("balanced");
   const [percent, setPercent] = useState(100);
   const [sort, setSort] = useState<Sort>("closest");
-  // Until someone picks a paper or none, the one in the address or the one that the graph starts from is selected.
-  const [picked, setPicked] = useState<{ key: string; id: CorpusId | undefined }>();
-  const [listed, setListed] = useState(false);
+  // Until someone picks a paper, cluster or none, the one in the address or the one that the graph starts from is selected.
+  // `bring` also moves the drawing there, always or only if the controls would cover it.
+  const [picked, setPicked] = useState<{ key: string; selection: Selection; bring: Bring }>();
+  const [names, setNames] = useState(savedTopicNames);
+  function chooseNames(next: TopicNames) {
+    setNames(next);
+    saveTopicNames(next);
+  }
+  const [preview, setPreview] = useState<ClusterRef>();
+  const [topicsOpen, setTopicsOpen] = useState(true);
+  const [papersOpen, setPapersOpen] = useState(false);
+  const [dialogs, setDialogs] = useState(0);
+  const [folded, setFolded] = useState(false);
+  // Otherwise only one of the two lists is open at a time.
+  const roomy = useMedia("(min-width: 64rem) and (min-height: 50rem)");
   const [undrawable, setUndrawable] = useState(false);
   const { csrf, accountsAvailable, signIn } = useAccount();
   const canvas = useRef<CanvasHandle>(null);
   const page = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
-  // In a narrow window the toolbar wraps, and the inspector and the years start below it.
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fullTitle = useRef<HTMLSpanElement>(null);
+  const [titleClosed, setTitleClosed] = useState(false);
+  const focusInspector = useRef(false);
+  /** What opened the details, which gets the focus back. */
+  const opener = useRef<HTMLElement>(undefined);
+  // In a narrow window the toolbar wraps, and the details and the years start below it.
   useEffect(() => {
     const bar = toolbar.current!;
     const observer = new ResizeObserver(() => page.current!.style.setProperty("--toolbar", `${bar.offsetHeight}px`));
@@ -128,24 +207,120 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   const radius = useMemo(() => scored ? radiusOf(scored) : () => 0, [scored]);
   const years = useMemo(() => timeline && ready ? byYear(ready.graph, ready.places) : undefined, [timeline, ready]);
   // On a phone the inspector covers most of the drawing, so it waits for a tap.
-  const first = graph && window.matchMedia("(min-width: 768px)").matches
+  const first = graph && isWide()
     ? seeds.find((id) => graph.seeds.has(id)) ?? [...graph.seeds][0] : undefined;
-  const selected = ready && picked?.key === ready.key ? picked.id : paper && graph?.papers.has(paper) ? paper : first;
+  const selection: Selection = ready && picked?.key === ready.key
+    ? picked.selection
+    : paper && graph?.papers.has(paper)
+      ? { kind: "paper", id: paper }
+      : first !== undefined
+        ? { kind: "paper", id: first }
+        : { kind: "none" };
+  const selected = selection.kind === "paper" ? selection.id : undefined;
   const node = selected !== undefined && !hidden.has(selected) ? scored?.papers.get(selected) : undefined;
+  const activeClusterRef = selection.kind === "cluster" ? selection.ref : undefined;
+  const activeCluster = graph && activeClusterRef ? clusterAt(graph.hierarchy, activeClusterRef) : undefined;
+  const previewed = graph && preview ? clusterAt(graph.hierarchy, preview) : undefined;
+  const [shownMembers, highlighted] = useMemo(() => [activeCluster, previewed ?? activeCluster].map((cluster) =>
+    cluster && new Set(cluster.member_ids.filter((id) => !hidden.has(id)))), [activeCluster, previewed, hidden]);
+  const nodeClusterRef = graph && node ? clusterForPaper(graph, node.id) : undefined;
+  const nodeClusterText = graph && nodeClusterRef ? clusterBreadcrumb(graph.hierarchy, nodeClusterRef, names) : undefined;
 
   const key = ready?.key;
-  const select = useCallback((id: CorpusId | undefined) => { if (key !== undefined) setPicked({ key, id }); }, [key]);
-  const pick = useCallback((id: CorpusId) => { select(id); canvas.current?.show(id); }, [select]);
-  const now = useRef({ selected, hidden });
-  now.current = { selected, hidden };
+  const setSelection = useCallback((next: Selection, bring?: Bring) => {
+    setPreview(undefined);
+    const active = document.activeElement;
+    if (!active?.closest("#graph-inspector")) {
+      opener.current = active instanceof HTMLElement && page.current?.contains(active) ? active : undefined;
+    }
+    if (key !== undefined) setPicked({ key, selection: next, bring });
+  }, [key]);
+  const select = useCallback((id: CorpusId | undefined) => {
+    setSelection(id === undefined ? { kind: "none" } : { kind: "paper", id }, isWide() ? "covered" : "always");
+    opener.current = undefined;
+  }, [setSelection]);
+  const closeDialog = () => dialog.current?.close();
+  const pick = (id: CorpusId) => setSelection({ kind: "paper", id }, "always");
+  function pickCluster(ref: ClusterRef) {
+    setSelection({ kind: "cluster", ref }, "always");
+    closeDialog();
+  }
+  // Once the details are on the page, which take a part of the room. A topic without visible papers shows what is left.
+  const empty = shownMembers?.size === 0;
+  useEffect(() => {
+    if (!picked?.bring || picked.key !== key) return;
+    if (picked.selection.kind === "paper") canvas.current?.show(picked.selection.id, picked.bring === "covered");
+    else if (shownMembers) canvas.current?.focus(shownMembers);
+  }, [picked, empty]);
+  // The details have grown over the drawing.
+  useEffect(() => {
+    if (folded) return;
+    if (node) canvas.current?.show(node.id, true);
+    else if (shownMembers) canvas.current?.focus(shownMembers);
+  }, [folded]);
+  function reset() {
+    // A copy, since a draft in Filters belongs to the state it was made in and would come back with it.
+    onFilters({ ...EMPTY_STATE });
+    setPercent(100);
+    notify("All filters reset");
+  }
+  const topicsShown = topicsOpen && (roomy || !papersOpen);
+  /** Goes back to what opened them, or else to their section, or to what opens that. */
+  function closeDetails() {
+    const back = opener.current;
+    setSelection({ kind: "none" });
+    for (const at of [back, activeClusterRef ? "#graph-clusters" : "#graph-papers", "#graph-view-panel", "#view-graph [aria-controls=left-sidebar]"]) {
+      const control = typeof at === "string" ? document.querySelector<HTMLElement>(at) : at;
+      control?.focus();
+      if (control && document.activeElement === control) return;
+    }
+  }
+
+  useEffect(() => {
+    function leave({ key, target, defaultPrevented }: KeyboardEvent) {
+      // A dialog or panel that is open closes first.
+      if (key !== "Escape" || defaultPrevented || document.querySelector("dialog:modal, :popover-open")) return;
+      if (fullTitle.current?.getClientRects().length) return setTitleClosed(true);
+      if (!node && !activeCluster) return;
+      if (target === document.body || page.current?.contains(target as Node)) closeDetails();
+    }
+    document.addEventListener("keydown", leave);
+    return () => document.removeEventListener("keydown", leave);
+  });
+
+  const takeInspectorFocus = useCallback(() => {
+    if (!focusInspector.current) return false;
+    focusInspector.current = false;
+    return true;
+  }, []);
+  function openClusterFromInspector(ref: ClusterRef) {
+    focusInspector.current = true;
+    pickCluster(ref);
+  }
+  function openPaperFromInspector(id: CorpusId) {
+    focusInspector.current = true;
+    pick(id);
+  }
+
+  const currentSelection = useRef<{ key: string | undefined; selection: Selection }>({ key, selection });
+  currentSelection.current = { key, selection };
+  const currentHidden = useRef(hidden);
+  currentHidden.current = hidden;
   async function expand(id: CorpusId) {
-    const before = now.current.selected;
+    const before = currentSelection.current;
     const found = await explore(id);
-    // Whoever has picked another paper in the meantime stays there, and a filter can hide this one by now.
-    if (found && now.current.selected === before && !now.current.hidden.has(found)) pick(found);
+    // Whoever has picked another paper or cluster in the meantime stays there, and a filter can hide this one by now.
+    if (
+      found &&
+      currentSelection.current.key === before.key &&
+      sameSelection(currentSelection.current.selection, before.selection) &&
+      !currentHidden.current.has(found)
+    ) {
+      pick(found);
+    }
   }
   function add(id: CorpusId) {
-    if (hidden.has(id)) notify("Paper already in graph, but Min Score or a filter hides it");
+    if (hidden.has(id)) notify("Paper already in graph, but the score cutoff or a filter hides it");
     else if (graph?.papers.has(id)) {
       notify("Paper already in graph — highlighted");
       pick(id);
@@ -153,7 +328,9 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
   }
 
   const own = graph?.papers.get([...graph.seeds][0]!) ?? papers.find((paper) => paper.id === scope);
-  const title = scope === "results" ? "All Results" : own ? shorten(titleOf(own), 34) : `Paper ${scope}`;
+  const title = scope === "results" ? "All Results" : own ? titleOf(own) : `Paper ${scope}`;
+  const filtered = activeFilters(filters) > 0;
+  const hiddenBy = [filtered && "your filters", percent < 100 && "the score cutoff"].filter(Boolean).join(" and ") || undefined;
   const reached = graph ? Math.max(0, ...[...graph.papers.values()].map((paper) => paper.hop)) : 0;
   const note = graph?.cut
     ? `Only a part: there are more papers or citations than fit here${reached < hops ? ", so further hops are missing" : ""}.` : undefined;
@@ -171,64 +348,81 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
     : !graph.citations.size && graph.papers.size === graph.seeds.size ? { text: "No citations are known here yet.", low: true }
     : undefined;
 
+  const sections = scored && scored.papers.size > 0 && (
+    <>
+      {scored.hierarchy.length > 0 && (
+        <ClusterPanel graph={scored} names={names} onNames={chooseNames} hidden={hidden} selected={activeClusterRef} onSelect={pickCluster} onPreview={setPreview}
+          open={topicsShown}
+          onOpen={(open) => { setTopicsOpen(open); if (open && !roomy) setPapersOpen(false); }} />
+      )}
+      <PaperList graph={scored} names={names} hidden={hidden} selected={node?.id} note={note} percent={percent} preset={preset} onSelect={pick} onDone={closeDialog}
+        sort={sort} onSort={setSort} open={papersOpen} onOpen={setPapersOpen} shown={dialogs} />
+    </>
+  );
+
   return (
-    <section ref={page} id="view-graph" className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
-      {/* Fills the whole workspace, also behind the filters, so nothing in between may be positioned or transformed. */}
+    <section ref={page} id="view-graph" className="flex-1 flex min-h-0 h-full overflow-hidden">
+      {/* Fills the whole workspace, also behind the sidebar, so nothing in between may be positioned or transformed. */}
       <div className="absolute inset-0 graph-dot-grid">
         {ready && ready.graph.papers.size > 0 && !undrawable && (
-          <GraphCanvas ref={canvas} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
-            hidden={hidden} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
+          <GraphCanvas ref={canvas} names={names} graph={ready.graph} places={years?.places ?? ready.places} years={years?.years} radius={radius}
+            hidden={hidden} highlighted={highlighted} selected={node?.id} onSelect={select} onFail={() => setUndrawable(true)}
             frame={`${ready.key}/${timeline}`}
+            onLayout={() => shownMembers ? canvas.current?.focus(shownMembers) : canvas.current?.fit()}
             label={`Citation graph with ${ready.graph.papers.size} papers and ${ready.graph.citations.size} citations. The list of papers says how each one relates to the starting ${ready.graph.seeds.size > 1 ? "papers" : "paper"}, but not which others it cites.`}
             margins={() => {
-              const wide = window.matchMedia("(min-width: 768px)").matches;
-              const side = wide ? 64 : 24;
+              const beside = isBeside();
+              const side = isWide() ? 64 : 24;
+              // In a low window the corner with the zoom bar has to do without a margin of its own.
+              const low = window.matchMedia("(max-height: 30rem)").matches;
+              const details = area.current!.querySelector<HTMLElement>("#graph-inspector");
               return {
-                top: (toolbar.current?.offsetHeight ?? 0) + (timeline ? 56 : 34), bottom: wide ? 48 : 116, left: (area.current?.offsetLeft ?? 0) + side,
-                right: window.matchMedia("(min-width: 1024px)").matches && node ? 390 : side,
+                top: !beside && details ? details.offsetTop + details.offsetHeight + 20 : toolbar.current!.offsetHeight + (timeline ? 64 : low ? 24 : 36),
+                bottom: low ? 16 : 76,
+                left: area.current!.offsetLeft + side,
+                right: beside && details ? details.offsetWidth + 16 + side : side,
               };
             }} />
         )}
       </div>
+      <Filters state={filters} onNavigate={onFilters} notify={notify} dialog={dialog} notice={notice}
+        collapsed={collapsed} onCollapsed={onCollapsed} graph={{ percent, onReset: reset, sections }} />
       <div ref={area} id="graph-container" className="flex-1 min-w-0 h-full overflow-hidden relative pointer-events-none">
-        <div ref={toolbar} className="absolute top-3.5 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-30 pointer-events-none">
-          <div className="ok-float rounded-full px-3.5 py-1.5 flex items-center gap-2 pointer-events-auto">
-            <span className="shrink-0 w-2 h-2 rounded-full bg-[#757baf]" />
-            <span className="type-h6 text-mut">SCOPE:</span>
-            <h1 className="text-xs font-semibold text-ink">{title}</h1>
-            {scope !== "results" && (
-              <button onClick={() => onScope("results")} className="px-2 py-0.5 rounded-full ok-recessed text-[11px] font-semibold text-sec hover:text-ink">Clear</button>
-            )}
-            {note && (
-              <span title={note} className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono-metric font-semibold bg-[rgba(212,179,68,0.22)] text-[#8d7319] dark:text-[#d4bd6a]">
-                {graph!.papers.size} papers
-              </span>
-            )}
+        {/* Beside the details in a wide window. */}
+        <div ref={toolbar} className="ok-float rounded-2xl p-1 absolute top-4 left-4 max-w-[calc(100%-2rem)] xl:max-w-[calc(100%-22rem)] max-md:right-4 flex flex-wrap md:flex-nowrap items-center gap-x-1 z-30 pointer-events-auto">
+          <div onBlur={() => setTitleClosed(false)} onMouseLeave={() => setTitleClosed(false)} className="min-w-0 max-md:w-full flex items-center gap-1 pl-2.5">
+            <h1 className="text-xs font-semibold text-ink truncate max-w-56">{title}</h1>
+            {scope !== "results" && <>
+              <button onClick={() => onScope("results")} aria-label="Return to all results" title="Return to all results"
+                className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-sec hover:text-ink hover:bg-black/5 dark:hover:bg-white/5"><X size={14} /></button>
+              <span ref={fullTitle} aria-hidden="true" className={`hidden ${titleClosed ? "" : "[h1:hover~&]:block [:focus-visible+&]:block"} absolute top-full left-0 mt-2 w-max max-w-80 ok-float rounded-xl px-3 py-2 text-xs text-ink`}>{title}</span>
+            </>}
+            {note && <CutNote note={note} bar={toolbar} />}
+            <FilterButton id="graph-view-panel" label={<>Filters &amp; papers<span className="sr-only">, with topics</span></>} count={activeFilters(filters) + Number(percent < 100)}
+              onOpen={() => { dialog.current?.showModal(); setDialogs((count) => count + 1); }} className={`h-8 px-2.5 max-sm:px-1.5 rounded-lg whitespace-nowrap ${note ? "" : "ml-auto"}`} />
           </div>
-          <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-            <div role="group" aria-label="Hops" className="ok-float rounded-full p-1 flex items-center gap-0.5 text-[11px] font-semibold">
-              <span className="px-2.5 text-mut">Hops</span>
+          <div className="shrink-0 max-md:w-full flex items-center md:gap-1 max-md:justify-between">
+            <div role="group" aria-label="Hops" className="flex items-center gap-0.5 text-xs font-semibold md:border-l ok-divider">
+              <span className="px-2.5 max-sm:pr-1.5 text-sec font-normal">Hops</span>
               {[1, 2, 3].map((n) => <button key={n} aria-pressed={n === hops} onClick={() => setHops(n)}
-                className={`w-6 h-6 rounded-full ${n === hops ? accent : "text-sec"}`}>{n}</button>)}
+                className={`w-7 h-7 rounded-lg ${n === hops ? accent : "text-sec hover:text-ink"}`}>{n}</button>)}
             </div>
-            <button className={pill} aria-pressed={timeline} onClick={() => setTimeline(!timeline)}>
-              Timeline: <span className="font-mono-metric">{timeline ? "ON" : "OFF"}</span>
-            </button>
-            {GRAPH_HULLS && <button className={pill} aria-disabled onClick={() => notify("Communities aren't available yet.")}>Hulls: <span className="font-mono-metric">OFF</span></button>}
-            <ScorePanel graph={scored} preset={preset} onPreset={setPreset} percent={percent} onPercent={setPercent} />
+            <button className={timeline ? `${tool} ${accent}` : plain} aria-pressed={timeline} onClick={() => setTimeline(!timeline)}>Timeline</button>
+            {GRAPH_HULLS && <button className={plain} aria-disabled onClick={() => notify("Communities aren't available yet.")}>Hulls</button>}
+            <ScorePanel graph={scored} preset={preset} onPreset={setPreset} percent={percent} onPercent={setPercent} className={plain} />
             <AddPaper papers={papers} graph={graph} exploring={exploring} onAdd={add} />
-            <FilterButton state={filters} onOpen={onFilters} className="px-3.5 rounded-full ok-float" />
           </div>
         </div>
         <div role="status" className={`absolute left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-2rem)] text-center text-xs text-sec ${problem && "low" in problem ? "top-[62%]" : "top-1/2"}`}>
           {problem?.text}
-          {problem?.action && <button onClick={problem.action.run} className={`${pill} block mx-auto mt-3 pointer-events-auto`}>{problem.action.label}</button>}
+          {problem?.action && <button onClick={problem.action.run} className={`${plain} ok-float mx-auto mt-3 pointer-events-auto`}>{problem.action.label}</button>}
         </div>
-        <div className="pointer-events-auto absolute bottom-4 left-4 z-20 w-60 max-w-[calc(100%-10rem)] space-y-2">
-          {CITATION_INTENTS && <Legend />}
-          {scored && scored.papers.size > 0 && <PaperList graph={scored} hidden={hidden} selected={node?.id} note={note} onSelect={pick}
-            sort={sort} onSort={setSort} open={listed} onOpen={setListed} />}
-        </div>
+        {graph && graph.papers.size > 0 && !undrawable && (
+          <div className="absolute bottom-4 left-4 z-10 space-y-2">
+            {CITATION_INTENTS && <div className="pointer-events-auto"><Legend /></div>}
+            <MarkLegend />
+          </div>
+        )}
         <div className="ok-float rounded-xl p-1 flex items-center gap-0.5 pointer-events-auto absolute bottom-4 right-4 z-20">
           {[1.18, 0.85, 0].map((factor) => (
             <button key={factor} title={factor === 0 ? "Reset Zoom & Pan" : factor > 1 ? "Zoom In" : "Zoom Out"}
@@ -237,10 +431,30 @@ export default function GraphPage({ scope, onScope, paper, result, filters, onFi
               {factor === 0 ? "Fit" : factor > 1 ? <Plus size={16} /> : <Minus size={16} />}
             </button>
           ))}
+          <FeedbackButton place="bar" />
         </div>
-        {graph && node && <NodeInspector node={node} relation={relation(graph, node.id)} later={!graph.first.has(node.id)} exploring={exploring}
-          onExplore={() => void expand(node.id)} notify={notify}
-          onClose={() => { select(undefined); document.getElementById("graph-papers")?.focus(); }} />}
+        {graph && node && <NodeInspector node={node} relation={relation(graph, node.id)} later={!graph.first.has(node.id)}
+          clusterLabel={nodeClusterText} topic={topicColor(graph.hierarchy, nodeClusterRef)}
+          onOpenCluster={nodeClusterRef ? () => openClusterFromInspector(nodeClusterRef) : undefined}
+          takeFocus={takeInspectorFocus}
+          exploring={exploring} onExplore={() => void expand(node.id)} notify={notify}
+          folded={folded} onFolded={setFolded} onClose={closeDetails} />}
+        {scored && !node && activeClusterRef && activeCluster && (
+          <ClusterInspector
+            graph={scored}
+            names={names}
+            clusterRef={activeClusterRef}
+            hidden={hidden}
+            hiddenBy={hiddenBy}
+            onReset={reset}
+            takeFocus={takeInspectorFocus}
+            onSelectCluster={openClusterFromInspector}
+            onSelectPaper={openPaperFromInspector}
+            folded={folded}
+            onFolded={setFolded}
+            onClose={closeDetails}
+          />
+        )}
       </div>
     </section>
   );

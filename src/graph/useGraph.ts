@@ -6,6 +6,7 @@ import { extend, graphFrom, MAX_PAPERS, roomFor, type PaperGraph } from "./model
 
 /** Enough to see a neighbourhood, and still few enough to read. */
 const FIRST = 300;
+const CLUSTERING = { layers: 3, include_labels: true };
 
 type Settled = { key: string } & (
   | { status: "error"; error: GraphError }
@@ -20,8 +21,9 @@ const asGraphError = (error: unknown) =>
 function place(signal: AbortSignal, graph: PaperGraph, old?: Places): Promise<Places> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
-    const end = (settle: () => void) => { worker.terminate(); settle(); };
-    signal.addEventListener("abort", () => end(() => reject(signal.reason)));
+    const abort = () => end(() => reject(signal.reason));
+    const end = (settle: () => void) => { signal.removeEventListener("abort", abort); worker.terminate(); settle(); };
+    signal.addEventListener("abort", abort);
     worker.onmessage = ({ data }: MessageEvent<Places>) => end(() => resolve(data));
     worker.onerror = (event) => end(() => reject(event));
     worker.postMessage([graph, old, STAGE] satisfies Parameters<typeof arrange>);
@@ -45,7 +47,7 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     async function load() {
       try {
         const answer = answers.current.get(key) ?? await exploreGraph(
-          { seeds, k: hops, max_nodes: FIRST, layers: 1, include_labels: false }, controller.signal);
+          { seeds, k: hops, max_nodes: FIRST, ...CLUSTERING }, controller.signal);
         if (controller.signal.aborted) return;
         answers.current.set(key, answer);
         const graph = graphFrom(answer);
@@ -73,8 +75,10 @@ export function useGraph(seeds: CorpusId[], hops: number, notify: (message: stri
     }
     setExploring(id);
     try {
+      // A graph keeps the clusters of its first answer that had papers, so later ones need no layers or names.
+      const clustering = state.graph.papers.size ? { layers: 1, include_labels: false } : CLUSTERING;
       const answer = await exploreGraph(
-        { seeds: [id], k: 1, max_nodes: roomFor(state.graph, id), layers: 1, include_labels: false }, controller.signal);
+        { seeds: [id], k: 1, max_nodes: roomFor(state.graph, id), ...clustering }, controller.signal);
       if (controller.signal.aborted) return;
       if (!answer.nodes.length) {
         notify("This paper isn’t in the citation data yet.");

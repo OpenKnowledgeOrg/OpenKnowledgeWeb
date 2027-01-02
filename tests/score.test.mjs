@@ -4,7 +4,7 @@ import test from "node:test";
 import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(path, { configFile: false })).module;
-const { isScored, liveSignals, PRESETS, reweight, sortPapers, topShare } = await load("./src/graph/score.ts");
+const { breakdown, isScored, liveSignals, PRESETS, reweight, sortPapers, topShare } = await load("./src/graph/score.ts");
 const { extend, graphFrom } = await load("./src/graph/model.ts");
 const { radiusOf } = await load("./src/graph/layout.ts");
 /** Invented papers run through the released Hub scorer. */
@@ -76,4 +76,12 @@ test("a minimum score keeps ties, starting papers and papers added later", () =>
   assert.equal(topShare(grown, 100).hidden.size, 0);
   // Without a ranked paper there is nothing to compare with.
   assert.equal(topShare(graphFrom(answer([paper(s, 0, 0.2), paper(d, 1), paper(e, 1)])), 25).hidden.size, 0);
+});
+
+test("the count names starting papers, ranked ones, those without a score and those added later apart", () => {
+  const paper = (id, scored) => ({ id, ok_score: { active_signals: scored ? ["graph_authority"] : [] } });
+  const papers = [paper("1", true), paper("2", false), paper("3", false), paper("4", true), paper("5", true)];
+  const graph = { seeds: new Set(["1"]), first: new Set(["1", "2", "3", "4"]) };
+  assert.equal(breakdown(graph, papers), "1 starting + 1 ranked + 2 without a score + 1 added later");
+  assert.equal(breakdown(graph, papers.slice(0, 3)), "1 starting + 2 without a score");
 });

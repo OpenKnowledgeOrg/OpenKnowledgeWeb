@@ -181,7 +181,7 @@ export function Results({ state, result, selected, onSelect, onRetry, onSearch, 
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <FilterButton state={state} onOpen={onFilters} className="px-3 rounded-xl ok-recessed" />
+            <FilterButton count={filters} onOpen={onFilters} className="px-3 rounded-xl ok-recessed" />
             <select
               id="list-sort-select"
               aria-label="Sort results"

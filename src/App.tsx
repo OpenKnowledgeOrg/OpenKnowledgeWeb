@@ -28,6 +28,7 @@ function GraphMissing() {
     <section id="view-graph" className="m-auto p-4 text-center text-xs text-sec">
       <h1 className="type-h5 text-ink">Graph</h1>
       <p role="alert">The graph view could not be loaded. Check your connection and reload the page.</p>
+      <FeedbackButton place="raised" />
     </section>
   );
 }
@@ -134,6 +135,7 @@ export function App() {
   const theme = useTheme();
   // The graph has filters of its own: they hide papers in it and leave the search as it is.
   const [graphFilters, setGraphFilters] = useState(EMPTY_STATE);
+  const [collapsed, setCollapsed] = useState(false);
   const [message, setMessage] = useState("");
   const timer = useRef<number>(undefined);
   const filters = useRef<HTMLDialogElement>(null);
@@ -218,13 +220,13 @@ export function App() {
               </main>
             ) : view === "library" ? <main className="flex-1 flex flex-col"><LibraryPage onSearch={submit} /></main> : (
               <div id="workspace-shell" className={`flex-1 flex min-h-0 relative ${canvas ? "overflow-hidden" : ""}`}>
-                <Filters state={graph ? graphFilters : state} onNavigate={graph ? setGraphFilters : navigate} notify={notify} graph={!!graph}
-                  dialog={filters} notice={message} />
+                {!graph && <Filters state={state} onNavigate={navigate} notify={notify} dialog={filters} notice={message}
+                  collapsed={collapsed} onCollapsed={setCollapsed} />}
                 <main id="workspace-main" className={`flex-1 min-w-0 flex flex-col ${canvas ? "p-0 overflow-hidden h-full" : "p-4 sm:p-6"}`}>
                   {graph ? (
                     <Suspense fallback={<p role="status" className="m-auto text-xs text-sec">Loading the citation graph…</p>}>
                       <GraphPage key={graph} scope={graph} onScope={openGraph} paper={paper} result={result} filters={graphFilters}
-                        onFilters={() => filters.current?.showModal()} notify={notify} />
+                        onFilters={setGraphFilters} collapsed={collapsed} onCollapsed={setCollapsed} notify={notify} notice={message} />
                     </Suspense>
                   ) : view === "clusters" ? <Exploration onNavigate={open} notify={notify} /> :
                     <Results state={state} result={result} selected={paper} onSelect={selectPaper} onRetry={retry} onSearch={submit} onNavigate={open} notify={notify} notice={message}
@@ -235,7 +237,7 @@ export function App() {
           </AuthorLinks>
         )}
         {bib && <BibImport onClose={() => setBib(false)} notice={message} />}
-        <FeedbackButton raised={canvas} />
+        {view !== "graph" && <FeedbackButton place={canvas ? "raised" : "page"} />}
         <div role="status" id="toast-wrap" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[95vw] w-max">
           {message && <div className="ok-float rounded-full px-4 py-2 text-xs font-semibold text-ink flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#757baf] shrink-0" />{message}
